@@ -1,8 +1,18 @@
 # Kern0: the bootstrap subset
 
-Kern0 is the part of Kern that the bootstrap compiler needs to compile itself. Stage 0 is
-written in Rust and compiles Kern0; stage 1 is the same compiler written in Kern0. Once stage 1
-compiles itself, stage 0 is deleted. Every Kern0 program is a Kern program.
+Kern0 is the part of Kern that the compiler needs to compile itself. Every Kern0 program is a
+Kern program.
+
+## Bootstrap
+
+The first compiler, stage 0, was written in Rust and compiled Kern0. Stage 1 is the same compiler
+written in Kern0, in `compiler/`. Once stage 1 compiled itself to a fixed point (two successive
+builds generate identical LLVM IR), stage 0 was deleted; it remains in the git history.
+
+The compiler is now built from a seed: `bootstrap/kern.ll` is the compiler's own LLVM IR.
+`./bootstrap.sh` compiles the seed with clang, rebuilds the compiler from its sources, rebuilds it
+once more with the result, and checks the fixed point. `./bootstrap.sh --update-seed` replaces the
+seed after a change to the compiler. `tests/run.sh` runs the bootstrap and the tests.
 
 ## Lexical structure
 
@@ -57,18 +67,18 @@ Precedence from low to high: `or`, `and`, `not`, comparisons, `until` and `throu
 `Int` (64-bit), `Float` (64-bit), `Bool`, `String` (immutable bytes), `List[T]`,
 `Map[T]` (string keys), `Optional[T]`, user structs and enums. No user generics.
 
-## Implementation in stage 0
+## Implementation
 
 - Every value occupies 8 bytes: `Int`, `Float` and `Bool` directly, everything else as a pointer.
   Generic containers are therefore uniform.
 - Structs, enums, lists and maps live on the heap and are never freed. Programs that respect
   Kern's move rules cannot tell the difference from value semantics.
-- A small C runtime provides strings, lists, maps, files and process control. Stage 1 replaces
-  it with Kern code over raw memory primitives.
+- A small C runtime, `runtime/runtime.c`, provides strings, lists, maps, files and process
+  control. It is temporary: it will be replaced by Kern library code over raw memory primitives.
 
-## Proofs in stage 0
+## Proofs
 
-`kern0 prove FILE` translates every `theorem` in FILE, and the pure functions it uses, to Lean 4,
+`kern prove FILE` translates every `theorem` in FILE, and the pure functions it uses, to Lean 4,
 and Lean's kernel checks them. `proof by automation` becomes a fixed tactic: unfold the
 definitions, normalise, split every `if`, then `omega`.
 

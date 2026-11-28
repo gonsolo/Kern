@@ -3,6 +3,7 @@
 from compiler.lexer import tokenize
 from compiler.parser import parse
 from compiler.codegen import generate
+from compiler.prove import prove
 
 function fail_with_items(message: String) -> List[Item]:
     print_error(message)
@@ -77,5 +78,6 @@ function main(arguments: List[String]) -> Int:
         else if arguments[i] == "--runtime": runtime = arguments[i + 1]
         i += 2
     if command == "build": return build(main_path, root, output, runtime)
+    if command == "prove": return prove(main_path, load_program(main_path, root))
     print_error(usage)
     return 2

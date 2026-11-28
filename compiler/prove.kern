@@ -1,0 +1,220 @@
+# Theorems to Lean 4. Only pure functions over Int and Bool are translated; Int is read as the
+# mathematical integers, so "no overflow" is an assumption (docs/book/kern0.md).
+
+from compiler.ast import Item
+
+lean_toolchain = "leanprover/lean4:v4.34.1"
+
+struct Translation:
+    lean: String
+    names: List[String]
+
+function list_contains(items: List[String], name: String) -> Bool:
+    for item in items:
+        if item == name: return true
+    return false
+
+function add_unique(items: List[String], name: String):
+    if not list_contains(items, name): items.append(name)
+
+function followed_by(first: List[Stmt], rest: List[Stmt], start: Int) -> List[Stmt]:
+    mutable result = List[Stmt]()
+    for statement_ast in first:
+        result.append(statement_ast)
+    for i in start until rest.length:
+        result.append(rest[i])
+    return result
+
+struct Prover:
+    path: String
+    functions: Map[Function]
+
+    function fail(self, message: String):
+        print_error(self.path + ": " + message)
+        exit(1)
+
+    function lean_type(self, name: Optional[TypeName]) -> String:
+        match name:
+            case present(type_name):
+                if type_name.name == "Int" or type_name.name == "Bool": return type_name.name
+                self.fail("proofs support Int and Bool, not " + type_name.name)
+            case missing: self.fail("missing type")
+        return ""
+
+    function expression(self, expr: Expr, used: List[String]) -> String:
+        match expr.kind:
+            case integer(value):
+                if value < 0: return "(" + string(value) + ")"
+                return string(value)
+            case boolean(value): return string(value)
+            case name(value): return value
+            case unary(operator, operand):
+                inner = self.expression(operand, used)
+                if operator == "-": return "(-" + inner + ")"
+                return "(!" + inner + ")"
+            case binary(operator, left, right):
+                a = self.expression(left, used)
+                b = self.expression(right, used)
+                if operator == "+" or operator == "-" or operator == "*": return "(" + a + " " + operator + " " + b + ")"
+                if operator == "/": return "(Int.tdiv " + a + " " + b + ")"
+                if operator == "%": return "(Int.tmod " + a + " " + b + ")"
+                if operator == "==" or operator == "!=": return "(" + a + " " + operator + " " + b + ")"
+                if operator == "<" or operator == "<=" or operator == ">" or operator == ">=":
+                    return "(decide (" + a + " " + operator + " " + b + "))"
+                if operator == "and": return "(" + a + " && " + b + ")"
+                if operator == "or": return "(" + a + " || " + b + ")"
+                if operator == "=": return "(" + a + " = " + b + ")"
+                self.fail(operator + " is not supported in proofs")
+            case call(callee, arguments): return self.call(callee, arguments, used)
+            case _: self.fail("this expression is not supported in proofs")
+        return ""
+
+    function call(self, callee: Expr, arguments: List[Argument], used: List[String]) -> String:
+        mutable name = ""
+        match callee.kind:
+            case name(value): name = value
+            case _: self.fail("only plain function calls are supported in proofs")
+        if not self.functions.contains(name): self.fail("unknown function " + name)
+        function_ast = self.functions[name]
+        add_unique(used, name)
+        mutable ordered = List[String]()
+        for parameter in function_ast.parameters:
+            ordered.append("")
+        for i in 0 until arguments.length:
+            argument = arguments[i]
+            mutable index = i
+            match argument.label:
+                case present(label):
+                    index = -1
+                    for j in 0 until function_ast.parameters.length:
+                        if function_ast.parameters[j].name == label: index = j
+                    if index < 0: self.fail(name + " has no parameter " + label)
+                case missing: pass
+            ordered[index] = self.expression(argument.value, used)
+        mutable parts = List(name)
+        for i in 0 until ordered.length:
+            if ordered[i] != "":
+                parts.append(ordered[i])
+            else:
+                default = function_ast.parameters[i].default
+                    otherwise return self.missing_parameter(name, function_ast.parameters[i].name)
+                parts.append(self.expression(default, used))
+        return "(" + join(parts, " ") + ")"
+
+    function missing_parameter(self, function_name: String, parameter: String) -> String:
+        self.fail(function_name + " needs " + parameter)
+        return ""
+
+    # A body becomes nested `let` and `if` expressions.
+    function body(self, statements: List[Stmt], used: List[String]) -> String:
+        if statements.length == 0: self.fail("a function in a proof must return a value on every path")
+        first = statements[0]
+        match first.kind:
+            case return_value(value):
+                returned = value
+                    otherwise return self.unsupported(first.line)
+                return self.expression(returned, used)
+            case bind(name, is_mutable, ty, value, fallback):
+                if is_mutable or fallback.is_present: return self.unsupported(first.line)
+                bound = self.expression(value, used)
+                return "(let " + name + " := " + bound + "; " + self.body(followed_by(List[Stmt](), statements, 1), used) + ")"
+            case branch(condition, then, else_body):
+                test = self.expression(condition, used)
+                yes = self.body(followed_by(then, statements, 1), used)
+                no = self.body(followed_by(else_body, statements, 1), used)
+                return "(if " + test + " then " + yes + " else " + no + ")"
+            case nothing: return self.body(followed_by(List[Stmt](), statements, 1), used)
+            case _: return self.unsupported(first.line)
+
+    function unsupported(self, line: Int) -> String:
+        self.fail("line " + string(line) + ": only bindings, if and return are supported in proofs")
+        return ""
+
+    function definition(self, function_ast: Function, used: List[String]) -> String:
+        mutable header = "def " + function_ast.name
+        for parameter in function_ast.parameters:
+            header = header + " (" + parameter.name + " : " + self.lean_type(parameter.ty) + ")"
+        result = self.lean_type(function_ast.result)
+        text = self.body(function_ast.body, used)
+        if list_contains(used, function_ast.name):
+            self.fail(function_ast.name + " is recursive; recursion in proofs needs a decreasing measure")
+        return header + " : " + result + " :=\n  " + text + "\n"
+
+    function proposition(self, expr: Expr, used: List[String]) -> String:
+        text = self.expression(expr, used)
+        match expr.kind:
+            case binary(operator, left, right):
+                if operator == "=": return text
+            case _: pass
+        return "(" + text + " = true)"
+
+function translate_theorems(items: List[Item], path: String) -> Translation:
+    functions = Map[Function]()
+    for item in items:
+        match item:
+            case function_item(value): functions[value.name] = value
+            case _: pass
+    prover = Prover(path: path, functions: functions)
+    mutable definitions = List[String]()
+    defined = Map[Bool]()
+    mutable theorems = List[String]()
+    mutable names = List[String]()
+    for item in items:
+        match item:
+            case theorem_item(theorem_ast):
+                mutable used = List[String]()
+                mutable binders = ""
+                for i in 0 until theorem_ast.variable_names.length:
+                    ty = prover.lean_type(Optional.present(theorem_ast.variable_types[i]))
+                    binders = binders + " (" + theorem_ast.variable_names[i] + " : " + ty + ")"
+                mutable statement_text = prover.proposition(theorem_ast.claim, used)
+                match theorem_ast.assumption:
+                    case present(assumption): statement_text = prover.proposition(assumption, used) + " → " + statement_text
+                    case missing: pass
+                # Every function the theorem uses, dependencies first.
+                mutable order = List[String]()
+                mutable index = 0
+                while index < used.length:
+                    name = used[index]
+                    inner = List[String]()
+                    text = prover.definition(functions[name], inner)
+                    for dependency in inner:
+                        add_unique(used, dependency)
+                    if not defined.contains(name):
+                        order.append(text)
+                        defined[name] = true
+                    index += 1
+                mutable i = order.length - 1
+                while i >= 0:
+                    definitions.append(order[i])
+                    i -= 1
+                if not theorem_ast.automatic:
+                    prover.fail("theorem " + theorem_ast.name + ": equation chains are not supported yet")
+                unfold = join(used, ", ")
+                tactic = "intros\n  simp only [" + unfold + "] at *\n  first\n    | omega\n    | decide\n    | (simp at *; done)\n    | (simp at *; omega)\n    | (simp at *; (repeat' split) <;> (try simp at *) <;> omega)"
+                mutable quantified = statement_text
+                if binders != "": quantified = "∀" + binders + ", " + statement_text
+                theorems.append("theorem " + theorem_ast.name + " : " + quantified + " := by\n  " + tactic + "\n")
+                names.append(theorem_ast.name)
+            case _: pass
+    return Translation(lean: join(definitions, "\n") + "\n" + join(theorems, "\n"), names: names)
+
+function prove(main: String, items: List[Item]) -> Int:
+    translation = translate_theorems(items, main)
+    if translation.names.length == 0:
+        print(main + ": no theorems")
+        return 0
+    lean_path = "/tmp/kern-proof.lean"
+    output_path = "/tmp/kern-proof.out"
+    if not write_file(lean_path, translation.lean):
+        print_error(lean_path + ": cannot write the file")
+        return 1
+    status = run("lean +" + lean_toolchain + " " + lean_path + " > " + output_path + " 2>&1")
+    if status == 0:
+        for name in translation.names:
+            print("proved " + name)
+        return 0
+    output = read_file(output_path)
+        otherwise return 1
+    print_error(main + ": Lean rejected a proof:\n" + output + "\n--- generated Lean ---\n" + translation.lean)
+    return 1
