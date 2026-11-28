@@ -4,7 +4,7 @@
 
 ## 1. Overview and goals
 
-Kern is a systems language for GPU computing that reads like text, manages memory through ownership, differentiates programs automatically, and lets programmers prove properties that a small trusted kernel checks. It targets rendering, simulation and machine learning, where speed and correctness both matter.
+Kern is a systems language for GPU computing that reads like text, manages memory through ownership, differentiates programs automatically, and lets programmers prove properties that a small trusted kernel checks. It targets rendering, simulation and machine learning, where speed and correctness both matter, and the whole stack beneath them: one language for scene descriptions (§15), renderers such as path tracing, BDPT, VCM and SPPM on CPU and GPU, the user-space and kernel drivers (§12), and the GPU hardware itself (§11).
 
 Goals:
 
@@ -14,6 +14,7 @@ Goals:
 - **Differentiable:** gradients of ordinary functions, with the core transformation proven correct once for the whole language.
 - **Provable:** routine properties are checked automatically; deep properties are proven and machine-checked.
 - **Small:** the language provides mechanisms; everything else is library code (§2).
+- **One stack:** a register map or data format is defined once and shared by hardware, drivers and renderer (§13).
 - **Checkable:** most code will be written by AI and reviewed by people. Types, effects and specifications make that code cheap to check.
 
 Non-goals: Python compatibility, dynamic typing, and a garbage collector.
@@ -23,12 +24,12 @@ Non-goals: Python compatibility, dynamic typing, and a garbage collector.
 1. **Source code reads like text.** Keywords are whole words: `function`, `mutable`, `move`, `uses`. No `fn`, `mut`, `^` or `!`.
 2. **The common case needs no annotation.** Parameters are read-only by default; types are inferred inside functions; most functions carry no proofs.
 3. **Square brackets mean compile time.** Anything in `[ ]` is known when compiling and costs nothing at runtime: `Film[width, height]`, `Pdf[SolidAngle]`.
-4. **Mechanisms in the language, concepts in libraries.** The language provides ownership, effects, dependent types, autodiff and verified transformations. Measures, units, coordinate spaces and schedule vocabularies are ordinary library code.
+4. **Mechanisms in the language, concepts in libraries.** The language provides ownership, effects, dependent types, autodiff and verified transformations. Measures, units, coordinate spaces, schedule vocabularies and hardware construction are ordinary library code.
 5. **Layers are optional.** Specifications, proofs and schedules are added where they pay off, never required.
 6. **Trust a small kernel, not the tools.** Tactics, solvers, optimisers and AI-written proofs may be wrong; they are checked by the proof kernel. Everything else that is trusted is listed and named (§7).
-7. **Written by machines, read by people.** The checker, not the reader, catches mistakes. Public signatures are written out in full, with their effects and specifications, so a reviewer can judge a function without reading its body. There is one way to write each thing, holes in unfinished code are explained by the compiler (§7), and diagnostics are structured data (§14).
+7. **Written by machines, read by people.** The checker, not the reader, catches mistakes. Public signatures are written out in full, with their effects and specifications, so a reviewer can judge a function without reading its body. There is one way to write each thing, holes in unfinished code are explained by the compiler (§7), and diagnostics are structured data (§17).
 
-**What the language itself contains:** structs, enums and traits; closures; ownership and the argument conventions; compile-time parameters, dependent types and compile-time execution; effects and handlers; specifications and proofs; autodiff; kernels and the memory model; and the mechanism for schedules. Everything else, including `Optional`, `Result`, tensors, `parallel`, random number generators, measures and units, is library code built on these.
+**What the language itself contains:** structs, enums and traits; closures; ownership and the argument conventions; compile-time parameters, dependent types and compile-time execution; effects and handlers; specifications and proofs; autodiff; kernels and the memory model; the mechanism for schedules; data layout; and modules as order-independent declaration blocks for hardware. Everything else, including `Optional`, `Result`, tensors, `parallel`, random number generators, measures and units, signals and registers, driver effects and register maps, is library code built on these.
 
 ## 3. Syntax basics
 
@@ -184,6 +185,7 @@ function main() uses Files, Console, Submit { ... }
 | `Panic` | may stop with an error |
 
 - **Where code runs is not an effect.** A pure function such as `shade` runs on the host and on the GPU alike. Code that only runs on the GPU says so with `on GPU` or `kernel` (§9); the host side that launches it uses `Submit`.
+- **Libraries define effects.** The table lists the standard ones; drivers add `Sleep`, `Allocate[…]` and `Mmio` (§12). A signature or a block can exclude an effect, as an interrupt handler excludes `Sleep`.
 - **For the reader:** the signature shows what a function does without reading its body.
 - **For the compiler:** only pure functions can be proven or freely parallelised. Differentiation also accepts `Random`, under fixed randomness (§8).
 - **Handlers** decide where an effect comes from. A fixed seed makes a render reproducible:
@@ -446,7 +448,108 @@ schedule blur3 for GPU {
 - **In libraries, later:** schedule vocabularies such as image-processing schedules (Halide-style), tensor layouts (CuTe-style) and ray-tracing data layouts.
 - Proofs apply to the algorithm; the schedule cannot invalidate them.
 
-## 11. Standard library
+## 11. Hardware
+
+Hardware is a library, the way Chisel is a Scala library, not a second language inside Kern. Elaboration is ordinary compile-time Kern code that builds a circuit value. The language adds only what turns Chisel's silent mistakes into type errors.
+
+```kern
+module Counter[width: Natural, domain: Clock] {
+    input enable: Signal[Bool, domain]
+    output count: Signal[UInt[width], domain]
+
+    count = state                                // order does not matter
+    let state = register(initial: UInt[width](0), domain)
+    state.next = select(enable, state.wrapping_add(1), state)
+}
+```
+
+**In the language:**
+- **Elaboration values and circuit values are different types.** `UInt[8]` is a number at compile time; `Signal[UInt[8], domain]` is a wire in the circuit. Multiplicity 0 (§4) already separates the two. `if` needs a `Bool`, so `if enable` on a `Signal[Bool]` is a type error: use `select` or `when`. Equality on signals returns a `Signal[Bool]`, so the same rule catches `==` written for Chisel's `===`. An `if` on an elaboration value is generate-time branching.
+- **Widths are dependent types:** `UInt[log2(depth)]`. `+` only applies where the result provably fits; otherwise the code says `widening_add` or `wrapping_add` by name, instead of Chisel's easily confused `+` and `+&`.
+- **Every output is driven exactly once:** outputs are linear values, checked where the module is defined, instead of Chisel's last-connect-wins and a late "not fully initialized" error.
+- **A module body is a declaration block:** a module is a graph, not a sequence, so names resolve regardless of order. This avoids Chisel's errors from using a signal before its `val`, which come from running a Scala class body top to bottom.
+- **Clock and reset domains are in the type:** `Signal[T, domain]`. Crossing domains goes through library synchronisers (asynchronous FIFO, two-flop synchroniser); anything else is a type error. Clock-domain crossings and reset trees cause the hardest tapeout problems.
+
+**In libraries:** `register`, wires, `when`, `Decoupled[T]` ready/valid interfaces with a protocol specification, queues, arbiters, state machines, memories, register maps (§13) and generators parameterised at compile time. Memories state their read-during-write and reset behaviour explicitly, because FPGA block-RAM inference otherwise fails silently.
+
+**Backend:** CIRCT (its HW, Comb, Seq and FIRRTL dialects) through MLIR, the same infrastructure as the GPU path, never Verilog directly. That gives Verilog through firtool, fast compiled simulation through arcilator, and Verilator. Trace ports are first-class outputs, because some flows strip debug prints and assertions.
+
+**Testing and proofs:**
+- **The golden model is the specification:** `fma(a, b, c)` is a pure Kern function, and the pipelined hardware FMA is checked against it, by property tests in simulation and by bounded model checking (SymbiYosys or CIRCT's verification dialects). Today this needs a separate C++ simulator.
+- **Interface contracts** are `requires` and `ensures` on ports, such as "valid stays high until ready". They become assertions in simulation and properties for formal verification.
+- **Pipelining is a schedule (§10):** `schedule fma for Hardware { pipeline(stages: 4) }` gives a circuit proven equivalent to `fma`, with latency 4. Plain construction of registers and wires stays the base, because a GPU needs exact control over cycles. High-level synthesis is deferred.
+- **Few configurations:** each configuration flag multiplies the testing; one design is the goal.
+
+**First target:** Borg, an open GPU whose whole stack, from compiler to RTL, is visible, today written in Chisel.
+
+## 12. Drivers
+
+Kern replaces C and Rust in drivers through its existing mechanisms: effects for execution context, ownership for buffers that move between CPU and device, and linear types for locks. The driver effects (`Sleep`, `Allocate[…]`, `Mmio`) are library-defined (§6).
+
+**Linux kernel driver:**
+- **No runtime and no allocator by default.** Allocation is an effect that says its context: `uses Allocate[Atomic]` or `uses Allocate[Sleepable]`, the kernel's GFP flags.
+- **Execution context is checked when compiling.** An interrupt handler's signature leaves out `Sleep`, so calling anything that sleeps is an effect error; a spinlock's block may not use `Sleep` either. This is `might_sleep` and lockdep, before the code runs. Lock guards are linear values.
+- **dma_fence signalling sections** forbid allocation and waiting on other fences while signalling. GPU drivers get this wrong often; as an effect restriction, it is checked.
+- **MMIO:** `Mmio[Map]` with volatile `read` and `write`. Ordering is explicit: `write` and `write_relaxed` are different operations, and barriers are named.
+- **DMA as ownership typestate:**
+
+```kern
+let buffer: DmaBuffer[Commands, CpuOwned] = device.allocate_streaming(count: 256)
+buffer.write(commands)
+let on_device = buffer.sync_for_device()          // moves: the CPU can no longer touch it
+device.registers.ring_start.write(on_device.address)
+...
+let buffer = on_device.sync_for_cpu()             // back to the CPU
+```
+
+  Coherent and streaming mappings are separate types. This is the same idea as GPU job submission owning its buffers (§9).
+- **UAPI structs** use `layout C` with explicit padding and are shared with user space (§13).
+- **No unwinding:** `Panic` becomes a `WARN` or an error return.
+- **Mainline Linux accepts only C and Rust.** A Kern kernel driver either stays out of tree, or Kern emits C or Rust for that target. Importing kernel headers, with their macros and static inline functions, is the hardest part; Rust for Linux needs C helper shims for it.
+
+**Mesa user-space Vulkan driver:**
+- **C ABI in both directions.** The `vk*` entry points are generated from `vk.xml` by compile-time reflection (§5), where Mesa uses Python scripts. Mesa's runtime structs (`vk_device`, `vk_queue`, `vk_image`) are embedded as the first field of the driver's structs; Kern checks the way back to the containing struct (`container_of`), which is a raw cast in C and Rust drivers today. Callbacks are function pointers with the C ABI.
+- **Vulkan's threading rules become borrow rules.** "Externally synchronized" parameters are `mutable` borrows: recording a command buffer is an exclusive borrow, and submitting it to a queue is a move. Rules the specification states only in prose are checked.
+- **Shader compiler:** either use NIR through its C API, to keep Mesa's library of compiler passes, or take SPIR-V directly into Kern's own IR.
+- **Build:** Mesa uses meson, so Kern emits static libraries and C headers, or provides a meson language module.
+
+## 13. Shared definitions for hardware and software
+
+One Kern definition of each register map and data format generates the hardware, the kernel driver and the user-space code, so they cannot disagree. Borg already does a weaker form of this: SystemRDL generates the MMIO registers for Chisel and a C header, which removed a whole class of bugs.
+
+```kern
+struct BorgRegisters layout(registers) {
+    seq_trigger: Strobe at 0x40
+    seq_busy: ReadOnly[Bool] at 0x40
+    desc_flush: Strobe at 0x48                   // clears the sampler's descriptor caches
+    framebuffer_origin: Register[Origin] at 0x50
+}
+
+struct Origin layout(bits: 32) { x: UInt[16], y: UInt[16] }
+
+struct TextureDescriptor layout(words: 16, align: 64) {
+    base: DeviceAddress
+    width_minus_one: UInt[16]
+    height_minus_one: UInt[12]
+    type: TextureType
+    levels_minus_one: UInt[4] at word 2 bits 10
+    level_offsets: Array[UInt[32], 12] at word 4
+}
+```
+
+Library code, run at compile time over these definitions, generates:
+
+- the hardware register file, with strobes and decoded fields as `Signal`s;
+- typed accessors for the kernel and user space: `registers.framebuffer_origin.write(x: 3, y: 4)`;
+- an allocator that hands out only `Aligned[64]` addresses for tables of `TextureDescriptor`;
+- the documentation;
+- while the rest of the stack has not moved to Kern, Chisel, Rust and C code from the same source.
+
+**Why alignment belongs in the definition:** Borg's texture-descriptor cache tags entries by 64-byte line, so descriptors must be 64-byte aligned. That contract lived only in the RTL. The driver allocated descriptor tables with 4-byte alignment, two descriptors in one line read as the same one, and the intermittent failure on the board took a day to find. With `align: 64` in the shared definition, the driver's allocation is a type error.
+
+Command formats, draw lists, state blocks and descriptor tables belong in the same scheme; they are where hardware and driver disagree most often. The language provides only `layout` (bit positions, words, alignment and C layout) and compile-time reflection; `Strobe`, `ReadOnly`, `Register` and all generators are library code.
+
+## 14. Standard library
 
 These concepts are ordinary library code, built on the language's mechanisms.
 
@@ -473,7 +576,7 @@ let weight = light_pdf + material_pdf
                                       help: convert with to_area(material_pdf, geometry)
 ```
 
-## 12. Scene descriptions
+## 15. Scene descriptions
 
 A scene is Kern code: a function that returns a `Scene`, built from library types. pbrt-v4's scene format maps onto ordinary language features:
 
@@ -517,11 +620,11 @@ function killeroo_simple() -> Scene uses Files {
 - **Mistakes found before rendering:** a misspelled or mistyped parameter, a missing one, an angle in the wrong unit, a colour in an unstated colour space, a point where a normal belongs. pbrt reports some of these at load time and silently ignores others.
 - **Instancing is sharing:** `killeroo` is one immutable value placed twice; nothing is copied (§4). The 225,000 `ObjectInstance` lines in the pbrt-v4 scenes become reuse of a `let`.
 - **Bulk data stays binary.** The pbrt-v4 scenes take 21 GB, almost all geometry: 75,000 `plymesh` shapes and 5.9 million `curve` shapes written out as text. In Kern, meshes and curves are loaded from binary files, or generated by Kern code: fur grown by a function instead of written out curve by curve.
-- **Scenes load without a compile step.** A scene runs in the reference interpreter (§14), or is compiled once and cached by content hash. It is pure except for `uses Files`, so loading is reproducible and can run in parallel.
+- **Scenes load without a compile step.** A scene runs in the reference interpreter (§17), or is compiled once and cached by content hash. It is pure except for `uses Files`, so loading is reproducible and can run in parallel.
 - **Scenes are differentiable.** A scene parameter can be `differentiable`, so inverse rendering optimises roughness, colours or positions of the scene description itself (§8).
 - **Converter:** a `pbrt-to-kern` tool translates pbrt-v4 files mechanically, writing inline geometry out as PLY. The pbrt-v4 scenes then serve as a test corpus: render each scene with pbrt and with the Kern renderer, and compare.
 
-## 13. Worked example: a path tracer
+## 16. Worked example: a path tracer
 
 ```kern
 function render(scene: Scene, camera: Camera, mutable film: Film) uses Random on GPU {
@@ -561,9 +664,9 @@ function trace(differentiable scene: Scene, first_ray: Ray) -> Color
 - Russian roulette stops paths with low throughput. The survival probability is computed from detached throughput, so dividing by it changes the estimate's variance but adds no gradient.
 - `trace_replay` is the custom derivative: path replay backpropagation, which retraces each path with the same random numbers instead of storing a tape.
 
-## 14. Implementation strategy and prior art
+## 17. Implementation strategy and prior art
 
-The compiler has one front end and three outputs: proofs, gradients and GPU code.
+The compiler has one front end and four outputs: proofs, gradients, CPU and GPU code, and hardware.
 
 ```
             Kern source
@@ -575,8 +678,9 @@ The compiler has one front end and three outputs: proofs, gradients and GPU code
    translation       autodiff          lowering
    to pure code      (linearize,       to MLIR
         │            transpose)            │
-   Lean 4 kernel          │          GPU code:
-   checks proofs     back into core   Vulkan first
+   Lean 4 kernel          │          CPU (LLVM), GPU
+   checks proofs     back into core   (Vulkan first),
+                                      hardware (CIRCT)
 ```
 
 - **Reference semantics as a test oracle:** the translation to pure code gives an executable reference interpreter for free. Every kernel runs both on the GPU and in the interpreter, and the outputs are compared. Most driver bugs are found this way, so the test harness comes before the optimiser.
@@ -609,10 +713,15 @@ Most parts exist and can be reused:
 | Compile-time execution | Mojo, Zig | code generation without macros |
 | In-place reuse | Koka | pure updates without copies |
 | Content-addressed code | Unison | proof caching |
+| Hardware as a library | Chisel on Scala | elaboration as compile-time code |
+| Hardware IR and simulation | CIRCT, firtool, arcilator, Verilator | hardware backend |
+| Register maps | SystemRDL, PeakRDL | shared definitions (§13) |
+| Kernel drivers | Rust for Linux | bindings, helper shims, safe abstractions |
+| User-space driver | Mesa, NIR | Vulkan runtime, shader compiler passes |
 
 **Suggested first step:** a prototype as a Lean 4 domain-specific language covering `Pdf` measure types, the power heuristic and its theorem. Then a small path tracer that compiles to the GPU through MLIR and SPIR-V.
 
-## 15. Open questions and next steps
+## 18. Open questions and next steps
 
 - **Name:** "Kern" is a working name. "Kerning" in typography and existing projects with similar names may collide.
 - **Division by zero:** Lean gives 1 / 0 = 0, Float32 gives ∞. Either division is partial and every division carries a proof obligation, or the real semantics models ∞ explicitly. A BVH slab test is correct in Float32 but needs an almost-everywhere argument over ℝ (axis-parallel rays form a null set).
@@ -620,15 +729,17 @@ Most parts exist and can be reused:
 - **User-defined schedules:** are user-defined, verified transformations needed in v1, or are the built-in ones enough?
 - **Graphics stages:** what form vertex, fragment and ray-tracing stages take, next to `kernel`.
 - **Effects as capabilities:** implement `uses` through ownership of capability values (as Scala 3's capture checking does) instead of a separate effect system? A `Random` generator is already an owned resource; this would remove one mechanism from the language.
-- **Builder blocks:** scenes (§12) pass a builder into the block and call `add`. Swift's result builders collect each expression in a block instead, which reads better for scenes and for hardware, at the cost of one more mechanism.
+- **Builder blocks:** scenes (§15) pass a builder into the block and call `add`. Swift's result builders collect each expression in a block instead, which reads better for scenes and for hardware, at the cost of one more mechanism.
 - **Evolution:** editions as in Rust, so syntax can change without breaking old code, and packages from different editions link together.
 - **Floating-point proofs:** which automation (interval arithmetic, FPTaylor-style bounds) should the standard library offer?
 - **Interoperability:** C ABI first, then calls into CUDA and C++ libraries.
+- **Kernel driver route:** stay out of tree, or emit C or Rust so a driver can go into mainline Linux? And how to import kernel headers with their macros and static inline functions?
+- **Mesa shader compiler:** build on NIR through its C API, or compile SPIR-V with Kern's own IR?
 - **Tooling:** reproducible package manager, language server, formatter, GPU debugger, fast incremental compilation with proof caching.
 
 Deferred past v1:
 
-- Hardware generation (bit-precise types, register-transfer output), possibly as a separate project that shares the core language. An open GPU such as Borg, whose whole stack from compiler to RTL is visible, would be a natural end-to-end target for "verified down to the hardware".
+- High-level synthesis; hardware is built from registers and wires, plus pipelining schedules (§11).
 - The NVIDIA and AMD backends.
 - Schedule vocabularies in libraries.
 - A `Network` effect, which the target domains do not need.
@@ -638,6 +749,8 @@ Next steps:
 
 1. Write the Lean 4 prototype for measures and the power heuristic.
 2. Specify the ownership rules precisely and their translation to pure code.
-3. Build the differential test harness: reference interpreter against GPU.
-4. Prototype `parallel for` lowering through MLIR to SPIR-V.
-5. Port a small part of Gonzales as the first real program.
+3. Define Borg's register maps and data formats in Kern (§13) and generate Chisel, Rust and C from them. This pays off at once, while the hardware stays in Chisel and the drivers in Rust.
+4. Build the differential test harness: reference interpreter against GPU.
+5. Prototype `parallel for` lowering through MLIR to SPIR-V.
+6. Port a small part of Gonzales as the first real program.
+7. After the GPU compute path works: the hardware library, a pbrt-to-kern converter, then the drivers.
