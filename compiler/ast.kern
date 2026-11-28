@@ -61,6 +61,7 @@ enum ExprKind:
     case unary(operator: String, operand: Expr)
     case range(start: Expr, end: Expr, inclusive: Bool)
     case generic(base: Expr, arguments: List[TypeName])
+    case gradient(call: Expr, variable: String)
 
 struct Expr:
     kind: ExprKind

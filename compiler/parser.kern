@@ -551,6 +551,13 @@ struct Parser:
         if token.kind == "integer": return expression(ExprKind.integer(token.integer), line)
         if token.kind == "float": return expression(ExprKind.floating(token.floating), line)
         if token.kind == "text": return expression(ExprKind.text(token.text), line)
+        if token.kind == "identifier" and token.text == "gradient" and self.is_kind("identifier") and self.peek().text == "of":
+            self.advance()
+            call = self.parse_postfix()
+            self.expect_keyword("with")
+            if self.expect_ident() != "respect": self.fail("expected 'with respect to'")
+            if self.expect_ident() != "to": self.fail("expected 'with respect to'")
+            return expression(ExprKind.gradient(call, self.expect_ident()), line)
         if token.kind == "identifier": return expression(ExprKind.name(token.text), line)
         if token.kind == "keyword" and token.text == "true": return expression(ExprKind.boolean(true), line)
         if token.kind == "keyword" and token.text == "false": return expression(ExprKind.boolean(false), line)

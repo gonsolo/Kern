@@ -19,6 +19,11 @@ struct Signature:
     parameters: List[ParameterInfo]
     result: String
     is_external: Bool
+    tracked: Bool = false
+
+struct Pending:
+    function_ast: Function
+    signature: Signature
 
 struct StructInfo:
     fields: List[ParameterInfo]
@@ -80,6 +85,16 @@ function unify_types(a: String, b: String) -> Optional[String]:
     if a == b: return Optional.present(a)
     return Optional.missing
 
+# Tracked types: Real for Float, Name~ for a struct with floats. This undoes the mapping.
+function untracked_type(ty: String) -> String:
+    if ty == "Real": return "Float"
+    prefix = wrapped(ty)
+    if prefix != "": return prefix + untracked_type(inner_type(ty, prefix)) + "]"
+    if ty.length > 1 and ty.byte(ty.length - 1) == 126: return ty.slice(0, ty.length - 1)
+    return ty
+
+differentiable_externals = List("sqrt", "sin", "cos", "tan", "pow")
+
 function runtime_returns(name: String) -> Bool:
     for function_info in runtime_functions:
         if function_info.name == name: return function_info.returns
@@ -106,6 +121,10 @@ struct Generator:
     function_order: List[String]
     constants: Map[ConstantInfo]
     value_structs: Map[Bool]
+    function_asts: Map[Function]
+    method_asts: Map[Function]
+    instances: Map[Signature]
+    pending: List[Pending]
     strings: List[String]
     output: List[String]
     mutable body: List[String]
@@ -117,6 +136,9 @@ struct Generator:
     mutable result: String = "Unit"
     mutable terminated: Bool = false
     mutable line: Int = 0
+    mutable tracked_locals: Map[Bool]
+    mutable discovering: Bool = false
+    mutable discovered: Bool = false
 
     function fail(self, message: String):
         print_error(self.path + ":" + string(self.line) + ": " + message)
@@ -238,8 +260,10 @@ struct Generator:
                     info = self.structs[name]
                     for method in methods:
                         info.methods[method.name] = self.signature(method, name + "." + method.name, name, false)
+                        self.method_asts[name + "." + method.name] = method
                 case function_item(value):
                     self.functions[value.name] = self.signature(value, value.name, "", false)
+                    self.function_asts[value.name] = value
                     self.function_order.append(value.name)
                 case external_item(value):
                     self.functions[value.name] = self.signature(value, value.name, "", true)
@@ -273,6 +297,11 @@ struct Generator:
                     for method in methods:
                         self.emit_function(method, self.structs[name].methods[method.name])
                 case _: pass
+        mutable next_pending = 0
+        while next_pending < self.pending.length:
+            waiting = self.pending[next_pending]
+            self.emit_function(waiting.function_ast, waiting.signature)
+            next_pending += 1
         if not self.functions.contains("main"):
             print_error(self.path + ": no main function")
             exit(1)
@@ -331,7 +360,28 @@ struct Generator:
         if ty == "Unit": return "i64"
         return self.llvm_type(ty)
 
+    # A tracked instance is generated until no mutable local turns out to need tracking, then once
+    # more for real; the trial runs are thrown away.
     function emit_function(mutable self, function_ast: Function, signature: Signature):
+        self.tracked_locals = Map[Bool]()
+        if signature.tracked:
+            mutable round = 0
+            while round < 8:
+                saved_strings = self.strings.length
+                saved_count = self.string_count
+                self.discovering = true
+                self.discovered = false
+                self.function_body(function_ast, signature)
+                while self.strings.length > saved_strings:
+                    self.strings.pop()
+                self.string_count = saved_count
+                self.discovering = false
+                if not self.discovered: break
+                round += 1
+        text = self.function_body(function_ast, signature)
+        self.output.append(text)
+
+    function function_body(mutable self, function_ast: Function, signature: Signature) -> String:
         self.line = function_ast.line
         self.begin_function(signature.result)
         mutable parameters = List[String]()
@@ -355,7 +405,127 @@ struct Generator:
                 self.out("  call void @kern_panic(i64 " + message + ")")
                 self.out("  unreachable")
         header = "define internal " + self.result_type(signature.result) + " " + signature.llvm
-        self.output.append(header + "(" + join(parameters, ", ") + ") {\nentry:\n" + join(self.allocas, "\n") + "\n" + join(self.body, "\n") + "\n}\n")
+        return header + "(" + join(parameters, ", ") + ") {\nentry:\n" + join(self.allocas, "\n") + "\n" + join(self.body, "\n") + "\n}\n"
+
+    function contains_float(self, ty: String, enclosing: List[String]) -> Bool:
+        if ty == "Float": return true
+        prefix = wrapped(ty)
+        if prefix != "": return self.contains_float(inner_type(ty, prefix), enclosing)
+        if not self.structs.contains(ty): return false
+        for outer in enclosing:
+            if outer == ty: return false
+        enclosing.append(ty)
+        mutable found = false
+        for field in self.structs[ty].fields:
+            if self.contains_float(field.ty, enclosing): found = true
+        enclosing.pop()
+        return found
+
+    function is_tracked(self, ty: String) -> Bool:
+        return untracked_type(ty) != ty
+
+    function tracked_type(mutable self, ty: String) -> String:
+        if ty == "Float": return "Real"
+        prefix = wrapped(ty)
+        if prefix != "": return prefix + self.tracked_type(inner_type(ty, prefix)) + "]"
+        if self.structs.contains(ty) and not self.is_tracked(ty) and self.contains_float(ty, List[String]()):
+            twin = ty + "~"
+            if not self.structs.contains(twin):
+                info = StructInfo(fields: List[ParameterInfo](), methods: Map[Signature]())
+                self.structs[twin] = info
+                if self.is_value(ty): self.value_structs[twin] = true
+                for field in self.structs[ty].fields:
+                    info.fields.append(ParameterInfo(name: field.name, ty: self.tracked_type(field.ty), default: field.default))
+            return twin
+        return ty
+
+    function needs_library(self, name: String) -> Signature:
+        if not self.functions.contains(name): self.fail("differentiation needs `from library.tape import Real`")
+        return self.functions[name]
+
+    function call_library(mutable self, name: String, values: List[Value]) -> Value:
+        return self.call_signature(self.needs_library(name), values)
+
+    # A plain value where a tracked one is expected: floats become constants on no tape entry.
+    function promote(mutable self, value: Value, target: String) -> Value:
+        if value.ty == target: return value
+        if target == "Real" and value.ty == "Float":
+            self.needs_library("real_constant")
+            first = self.emit("insertvalue { i64, i64 } poison, i64 " + value.operand + ", 0")
+            return Value(operand: self.emit("insertvalue { i64, i64 } " + first + ", i64 -1, 1"), ty: "Real")
+        if self.is_value(value.ty) and self.is_value(target):
+            return self.convert_fields(value, target, "promote")
+        self.fail("cannot track a value of type " + value.ty)
+        return value
+
+    function detach_value(mutable self, value: Value) -> Value:
+        if value.ty == "Real": return Value(operand: self.emit("extractvalue { i64, i64 } " + value.operand + ", 0"), ty: "Float")
+        if not self.is_tracked(value.ty): return value
+        if self.is_value(value.ty): return self.convert_fields(value, untracked_type(value.ty), "detach")
+        self.fail("cannot detach a value of type " + value.ty)
+        return value
+
+    # Tape variables for every float in a value.
+    function variables(mutable self, value: Value) -> Value:
+        if value.ty == "Float": return self.call_library("real_variable", List(value))
+        if not self.contains_float(value.ty, List[String]()): return value
+        if self.is_value(value.ty): return self.convert_fields(value, self.tracked_type(value.ty), "variables")
+        self.fail("gradient of needs a value struct or Float, not " + value.ty)
+        return value
+
+    # The adjoint of every tracked float, in the shape of the original value.
+    function collect(mutable self, value: Value) -> Value:
+        if value.ty == "Real": return self.call_library("real_adjoint", List(value))
+        if not self.is_tracked(value.ty): return value
+        return self.convert_fields(value, untracked_type(value.ty), "collect")
+
+    function convert_fields(mutable self, value: Value, target: String, how: String) -> Value:
+        source_llvm = self.llvm_type(value.ty)
+        target_llvm = self.llvm_type(target)
+        source_fields = self.structs[value.ty].fields
+        target_fields = self.structs[target].fields
+        mutable aggregate = "poison"
+        for i in 0 until source_fields.length:
+            field = Value(operand: self.emit("extractvalue " + source_llvm + " " + value.operand + ", " + string(i)), ty: source_fields[i].ty)
+            mutable converted = field
+            if how == "promote": converted = self.promote(field, target_fields[i].ty)
+            else if how == "detach": converted = self.detach_value(field)
+            else if how == "variables": converted = self.variables(field)
+            else: converted = self.collect(field)
+            aggregate = self.emit("insertvalue " + target_llvm + " " + aggregate + ", " + self.llvm_type(converted.ty) + " " + converted.operand + ", " + string(i))
+        return Value(operand: aggregate, ty: target)
+
+    # Whether a value of type `actual` may stand where `target` is declared, possibly by promotion.
+    function accepts(self, target: String, actual: String) -> Bool:
+        if unify_types(target, actual).is_present: return true
+        return self.is_tracked(target) and unify_types(untracked_type(target), actual).is_present
+
+    function coerce(mutable self, value: Value, target: String) -> Value:
+        unified = unify_types(target, value.ty)
+        match unified:
+            case present(ty): return Value(operand: value.operand, ty: ty)
+            case missing: pass
+        if self.accepts(target, value.ty): return self.promote(value, target)
+        self.mismatch(target, value.ty)
+        return value
+
+    # Storing into a local: a tracked value into a plain local marks the local as tracked when
+    # discovering, so that the next round declares it tracked.
+    function coerce_local(mutable self, value: Value, target: String, name: String) -> Value:
+        if self.accepts(target, value.ty): return self.coerce(value, target)
+        if self.discovering and self.is_tracked(value.ty) and unify_types(target, untracked_type(value.ty)).is_present:
+            if not self.tracked_locals.contains(name):
+                self.tracked_locals[name] = true
+                self.discovered = true
+            return self.detach_value(value)
+        self.mismatch(target, value.ty)
+        return value
+
+    function root_name(self, expr: Expr) -> String:
+        match expr.kind:
+            case name(text): return text
+            case field(object, field_name): return self.root_name(object)
+            case _: return ""
 
     function fresh(mutable self) -> String:
         self.temp += 1
@@ -486,9 +656,8 @@ struct Generator:
             case return_value(value):
                 match value:
                     case present(returned):
-                        computed = self.expression(returned)
-                        ty = self.check(self.result, computed.ty)
-                        self.out("  ret " + self.result_type(ty) + " " + computed.operand)
+                        computed = self.coerce(self.expression(returned), self.result)
+                        self.out("  ret " + self.result_type(computed.ty) + " " + computed.operand)
                     case missing:
                         if self.result != "Unit": self.fail("return needs a " + self.result)
                         self.out("  ret i64 0")
@@ -525,11 +694,10 @@ struct Generator:
         match fallback:
             case present(otherwise_statement): computed = self.unwrap_or(computed, otherwise_statement)
             case missing: pass
-        mutable actual = computed.ty
         mutable has_type = false
         match ty:
             case present(declared):
-                actual = self.check(self.resolve(declared), actual)
+                computed = self.coerce(computed, self.resolve(declared))
                 has_type = true
             case missing: pass
         existing = self.lookup(name)
@@ -537,20 +705,20 @@ struct Generator:
             match existing:
                 case present(local):
                     if not local.is_mutable: self.fail(name + " is not mutable")
-                    self.store(local.ty, computed.operand, local.slot)
-                    self.check(local.ty, actual)
+                    stored = self.coerce_local(computed, local.ty, name)
+                    self.store(local.ty, stored.operand, local.slot)
                 case missing: pass
             return
-        if actual == "Unit": self.fail(name + " would have no value")
-        slot = self.slot(actual)
-        self.store(actual, computed.operand, slot)
-        self.declare(name, Local(ty: actual, slot: slot, is_mutable: is_mutable))
+        if computed.ty == "Unit": self.fail(name + " would have no value")
+        if is_mutable and self.tracked_locals.contains(name):
+            computed = self.promote(computed, self.tracked_type(computed.ty))
+        slot = self.slot(computed.ty)
+        self.store(computed.ty, computed.operand, slot)
+        self.declare(name, Local(ty: computed.ty, slot: slot, is_mutable: is_mutable))
 
-    function combine(mutable self, operator: String, current: String, ty: String, value: Value) -> String:
-        if operator == "=":
-            self.check(ty, value.ty)
-            return value.operand
-        return self.arithmetic(operator.slice(0, 1), Value(operand: current, ty: ty), value).operand
+    function combine(mutable self, operator: String, current: Value, value: Value) -> Value:
+        if operator == "=": return value
+        return self.arithmetic(operator.slice(0, 1), current, value)
 
     # The address of a local, a field of a value struct in memory, or a field of a heap struct.
     function address_of(mutable self, target: Expr) -> Value:
@@ -599,12 +767,14 @@ struct Generator:
                 local = self.lookup(text)
                     otherwise return self.fail("unknown name " + text)
                 if not local.is_mutable: self.fail(text + " is not mutable")
-                current = self.load(local.ty, local.slot)
-                self.store(local.ty, self.combine(operator, current, local.ty, value), local.slot)
+                current = Value(operand: self.load(local.ty, local.slot), ty: local.ty)
+                stored = self.coerce_local(self.combine(operator, current, value), local.ty, text)
+                self.store(local.ty, stored.operand, local.slot)
             case field(object, field_name):
                 address = self.address_of(target)
-                current = self.load(address.ty, address.operand)
-                self.store(address.ty, self.combine(operator, current, address.ty, value), address.operand)
+                current = Value(operand: self.load(address.ty, address.operand), ty: address.ty)
+                stored = self.coerce_local(self.combine(operator, current, value), address.ty, self.root_name(target))
+                self.store(address.ty, stored.operand, address.operand)
             case index(container, index_ast):
                 container_value = self.expression(container)
                 index_value = self.expression(index_ast)
@@ -621,13 +791,12 @@ struct Generator:
                     runtime_set = "kern_map_set"
                 else:
                     self.fail("cannot index " + container_value.ty)
-                mutable current = "0"
+                mutable current = Value(operand: "0", ty: element)
                 if operator != "=":
                     word = self.call(runtime_get, List(container_value.operand, index_value.operand))
-                    current = self.unbox(word, element).operand
-                new = self.combine(operator, current, element, value)
-                stored = self.box(Value(operand: new, ty: element))
-                self.call(runtime_set, List(container_value.operand, index_value.operand, stored))
+                    current = self.unbox(word, element)
+                new = self.coerce(self.combine(operator, current, value), element)
+                self.call(runtime_set, List(container_value.operand, index_value.operand, self.box(new)))
             case _: self.fail("cannot assign to this expression")
 
     function if_statement(mutable self, condition: Expr, then: List[Stmt], else_body: List[Stmt]):
@@ -807,6 +976,15 @@ struct Generator:
         return self.emit("bitcast double " + operand + " to i64")
 
     function arithmetic(mutable self, operator: String, left: Value, right: Value) -> Value:
+        if left.ty == "Real" or right.ty == "Real":
+            a = self.coerce(left, "Real")
+            b = self.coerce(right, "Real")
+            mutable name = "real_add"
+            if operator == "-": name = "real_subtract"
+            else if operator == "*": name = "real_multiply"
+            else if operator == "/": name = "real_divide"
+            else if operator != "+": self.fail("cannot apply " + operator + " to Real")
+            return self.call_library(name, List(a, b))
         ty = self.check(left.ty, right.ty)
         if ty == "Int":
             mutable instruction = "add"
@@ -838,7 +1016,9 @@ struct Generator:
         if operator == ">": return "sgt"
         return "sge"
 
-    function compare(mutable self, operator: String, left: Value, right: Value) -> Value:
+    function compare(mutable self, operator: String, left_value: Value, right_value: Value) -> Value:
+        left = self.detach_value(left_value)
+        right = self.detach_value(right_value)
         ty = self.check(left.ty, right.ty)
         mutable condition = ""
         if ty == "Int" or ty == "Bool":
@@ -902,6 +1082,7 @@ struct Generator:
                 return self.compare(operator, left_value, right_value)
             case unary(operator, operand):
                 value = self.expression(operand)
+                if operator == "-" and value.ty == "Real": return self.call_library("real_negate", List(value))
                 if operator == "-" and value.ty == "Int":
                     return Value(operand: self.emit("sub i64 0, " + value.operand), ty: "Int")
                 if operator == "-" and value.ty == "Float":
@@ -912,7 +1093,26 @@ struct Generator:
                 self.fail("cannot apply " + operator + " to " + value.ty)
             case range(start, end, inclusive): self.fail("a range can only be looped over")
             case generic(base, arguments): self.fail("a generic type must be called, as in List[Int]()")
+            case gradient(call, variable): return self.gradient(call, variable)
         return Value(operand: "0", ty: "Unit")
+
+    # gradient of f(…, x, …) with respect to x: tape variables for the floats of x, evaluate,
+    # sweep backward, collect the adjoints in the shape of x.
+    function gradient(mutable self, call: Expr, variable: String) -> Value:
+        local = self.lookup(variable)
+            otherwise return self.no_address("unknown name " + variable)
+        if not self.contains_float(local.ty, List[String]()): self.fail(variable + " has no floats to differentiate")
+        self.call_library("tape_reset", List[Value]())
+        tracked = self.variables(Value(operand: self.load(local.ty, local.slot), ty: local.ty))
+        slot = self.slot(tracked.ty)
+        self.store(tracked.ty, tracked.operand, slot)
+        self.scopes.append(Map[Local]())
+        self.declare(variable, Local(ty: tracked.ty, slot: slot, is_mutable: false))
+        result = self.expression(call)
+        self.scopes.pop()
+        if result.ty != "Real" and result.ty != "Float": self.fail("gradient of needs a function that returns Float")
+        self.call_library("tape_backward", List(self.coerce(result, "Real")))
+        return self.collect(Value(operand: self.load(tracked.ty, slot), ty: tracked.ty))
 
     function logical(mutable self, operator: String, left: Expr, right: Expr) -> Value:
         result = self.slot("Bool")
@@ -984,7 +1184,8 @@ struct Generator:
         self.fail(what + " needs " + name)
         return List[Expr]()
 
-    # Mutable value-struct parameters receive the address of the argument.
+    # Mutable value-struct parameters receive the address of the argument. Tracked arguments keep
+    # their type, so that the caller can choose a tracked instance.
     function arrange(mutable self, parameters: List[ParameterInfo], arguments: List[Argument], what: String) -> List[Value]:
         expressions = self.arrange_expressions(parameters, arguments, what)
         mutable values = List[Value]()
@@ -992,12 +1193,43 @@ struct Generator:
             parameter = parameters[i]
             if parameter.by_reference:
                 address = self.address_of(expressions[i])
-                self.check(parameter.ty, address.ty)
-                values.append(Value(operand: address.operand, ty: "&" + parameter.ty))
+                if not unify_types(parameter.ty, untracked_type(address.ty)).is_present: self.mismatch(parameter.ty, address.ty)
+                values.append(Value(operand: address.operand, ty: "&" + address.ty))
             else:
                 computed = self.expression(expressions[i])
-                values.append(Value(operand: computed.operand, ty: self.check(parameter.ty, computed.ty)))
+                unified = unify_types(parameter.ty, computed.ty)
+                match unified:
+                    case present(ty): values.append(Value(operand: computed.operand, ty: ty))
+                    case missing:
+                        if not self.accepts(parameter.ty, untracked_type(computed.ty)): self.mismatch(parameter.ty, computed.ty)
+                        values.append(computed)
         return values
+
+    function plain_type(self, ty: String) -> String:
+        if starts_with(ty, "&"): return ty.slice(1, ty.length)
+        return ty
+
+    function needs_instance(self, signature: Signature, values: List[Value]) -> Bool:
+        for i in 0 until values.length:
+            if self.plain_type(values[i].ty) != signature.parameters[i].ty: return true
+        return false
+
+    # A version of a function for tracked argument types, generated after the current function.
+    function instance(mutable self, function_ast: Function, base: Signature, name: String, values: List[Value]) -> Signature:
+        mutable types = List[String]()
+        for value in values:
+            types.append(self.plain_type(value.ty))
+        key = name + "(" + join(types, ",") + ")"
+        if self.instances.contains(key): return self.instances[key]
+        mutable parameters = List[ParameterInfo]()
+        for i in 0 until base.parameters.length:
+            p = base.parameters[i]
+            parameters.append(ParameterInfo(name: p.name, ty: types[i], default: p.default, by_reference: p.by_reference))
+        signature = Signature(llvm: "@\"k." + key + "\"", parameters: parameters, result: self.tracked_type(base.result),
+                              is_external: false, tracked: true)
+        self.instances[key] = signature
+        self.pending.append(Pending(function_ast: function_ast, signature: signature))
+        return signature
 
     function plain_name(self, object: Expr) -> String:
         match object.kind:
@@ -1050,13 +1282,28 @@ struct Generator:
 
     function call_signature(mutable self, signature: Signature, values: List[Value]) -> Value:
         mutable list = List[String]()
-        for value in values:
+        for i in 0 until values.length:
+            value = values[i]
             if starts_with(value.ty, "&"): list.append("ptr " + value.operand)
-            else: list.append(self.llvm_type(value.ty) + " " + value.operand)
+            else:
+                coerced = self.coerce(value, signature.parameters[i].ty)
+                list.append(self.llvm_type(coerced.ty) + " " + coerced.operand)
         operand = self.emit("call " + self.result_type(signature.result) + " " + signature.llvm + "(" + join(list, ", ") + ")")
         return Value(operand: operand, ty: signature.result)
 
     function call_external(mutable self, signature: Signature, values: List[Value]) -> Value:
+        mutable tracked = false
+        for value in values:
+            if self.is_tracked(value.ty): tracked = true
+        if tracked:
+            mutable known = false
+            for name in differentiable_externals:
+                if name == signature.llvm: known = true
+            if not known: self.fail(signature.llvm + " has no derivative")
+            mutable reals = List[Value]()
+            for value in values:
+                reals.append(self.coerce(value, "Real"))
+            return self.call_library("real_" + signature.llvm, reals)
         mutable list = List[String]()
         for value in values:
             if value.ty == "Float": list.append("double " + self.to_double(value.operand))
@@ -1071,22 +1318,28 @@ struct Generator:
 
     function construct_struct(mutable self, name: String, arguments: List[Argument]) -> Value:
         values = self.arrange(self.structs[name].fields, arguments, name)
-        if self.is_value(name):
-            llvm = self.llvm_type(name)
-            mutable aggregate = "poison"
-            for i in 0 until values.length:
-                field_llvm = self.llvm_type(values[i].ty)
-                aggregate = self.emit("insertvalue " + llvm + " " + aggregate + ", " + field_llvm + " " + values[i].operand + ", " + string(i))
-            return Value(operand: aggregate, ty: name)
-        mutable words = 0
+        mutable ty = name
         for value in values:
+            if self.is_tracked(value.ty): ty = self.tracked_type(name)
+        fields = self.structs[ty].fields
+        mutable coerced = List[Value]()
+        for i in 0 until values.length:
+            coerced.append(self.coerce(values[i], fields[i].ty))
+        if self.is_value(ty):
+            llvm = self.llvm_type(ty)
+            mutable aggregate = "poison"
+            for i in 0 until coerced.length:
+                aggregate = self.emit("insertvalue " + llvm + " " + aggregate + ", " + self.llvm_type(coerced[i].ty) + " " + coerced[i].operand + ", " + string(i))
+            return Value(operand: aggregate, ty: ty)
+        mutable words = 0
+        for value in coerced:
             words += self.leaves(value.ty)
         object = self.allocate_words(words)
         base = self.pointer(object)
-        layout = self.heap_layout(name)
-        for i in 0 until values.length:
-            self.store(values[i].ty, values[i].operand, self.member_address(layout, base, i))
-        return Value(operand: object, ty: name)
+        layout = self.heap_layout(ty)
+        for i in 0 until coerced.length:
+            self.store(coerced[i].ty, coerced[i].operand, self.member_address(layout, base, i))
+        return Value(operand: object, ty: ty)
 
     function integer_operands(mutable self, name: String, arguments: List[Argument]) -> List[String]:
         mutable operands = List[String]()
@@ -1102,6 +1355,8 @@ struct Generator:
             signature = self.functions[name]
             values = self.arrange(signature.parameters, arguments, name)
             if signature.is_external: return self.call_external(signature, values)
+            if self.needs_instance(signature, values):
+                return self.call_signature(self.instance(self.function_asts[name], signature, name, values), values)
             return self.call_signature(signature, values)
         if self.structs.contains(name): return self.construct_struct(name, arguments)
         for builtin in builtins:
@@ -1110,7 +1365,7 @@ struct Generator:
                     self.fail(name + " takes " + string(builtin.parameters.length) + " arguments")
                 mutable operands = List[String]()
                 for i in 0 until arguments.length:
-                    computed = self.expression(arguments[i].value)
+                    computed = self.detach_value(self.expression(arguments[i].value))
                     self.check(builtin.parameters[i], computed.ty)
                     operands.append(computed.operand)
                 return Value(operand: self.call(builtin.runtime, operands), ty: builtin.result)
@@ -1122,9 +1377,12 @@ struct Generator:
             else if name == "shift_left": instruction = "shl"
             else if name == "shift_right": instruction = "lshr"
             return Value(operand: self.emit(instruction + " i64 " + operands[0] + ", " + operands[1]), ty: "Int")
+        if name == "detach":
+            if arguments.length != 1: self.fail("detach takes 1 argument")
+            return self.detach_value(self.expression(arguments[0].value))
         if name == "string":
             if arguments.length != 1: self.fail("string takes 1 argument")
-            value = self.expression(arguments[0].value)
+            value = self.detach_value(self.expression(arguments[0].value))
             if value.ty == "Int": return Value(operand: self.call("kern_string_from_int", List(value.operand)), ty: "String")
             if value.ty == "Float": return Value(operand: self.call("kern_string_from_float", List(value.operand)), ty: "String")
             if value.ty == "Bool": return Value(operand: self.call("kern_string_from_bool", List(value.operand)), ty: "String")
@@ -1158,20 +1416,30 @@ struct Generator:
         self.fail("unknown function " + name)
         return Value(operand: "0", ty: "Unit")
 
+    function method_signature(self, ty: String, method: String) -> Optional[Signature]:
+        original = untracked_type(ty)
+        if not self.structs.contains(original): return Optional.missing
+        methods = self.structs[original].methods
+        if not methods.contains(method): return Optional.missing
+        return Optional.present(methods[method])
+
     function method_call(mutable self, object: Expr, method: String, arguments: List[Argument]) -> Value:
         # A method that changes a value struct receives the address of a variable or field.
         object_type = self.static_type(object)
-        if self.is_value(object_type) and self.structs[object_type].methods.contains(method):
-            signature = self.structs[object_type].methods[method]
-            if signature.parameters[0].by_reference:
-                address = self.address_of(object)
-                return self.call_method(signature, Value(operand: address.operand, ty: "&" + object_type), arguments, method)
+        if self.is_value(object_type):
+            found = self.method_signature(object_type, method)
+            match found:
+                case present(signature):
+                    if signature.parameters[0].by_reference:
+                        address = self.address_of(object)
+                        return self.call_method(signature, Value(operand: address.operand, ty: "&" + address.ty), arguments, method)
+                case missing: pass
         value = self.expression(object)
         ty = value.ty
         if self.structs.contains(ty):
-            methods = self.structs[ty].methods
-            if not methods.contains(method): self.fail(ty + " has no method " + method)
-            signature = methods[method]
+            found = self.method_signature(ty, method)
+            signature = found
+                otherwise return self.no_method(ty, method)
             if signature.parameters[0].by_reference: self.fail(method + " changes its receiver, which must be a variable or field")
             return self.call_method(signature, value, arguments, method)
         mutable operands = List(value.operand)
@@ -1194,8 +1462,8 @@ struct Generator:
         if starts_with(ty, "List[") and method == "append":
             self.arity(method, types, 1)
             element = inner_type(ty, "List[")
-            self.check(element, types[0])
-            self.call("kern_list_append", List(value.operand, self.box(Value(operand: computed_values[0].operand, ty: element))))
+            stored = self.coerce(computed_values[0], element)
+            self.call("kern_list_append", List(value.operand, self.box(stored)))
             return Value(operand: "0", ty: "Unit")
         if starts_with(ty, "List[") and method == "pop":
             self.arity(method, types, 0)
@@ -1210,6 +1478,10 @@ struct Generator:
         self.fail(ty + " has no method " + method)
         return value
 
+    function no_method(self, ty: String, method: String) -> Value:
+        self.fail(ty + " has no method " + method)
+        return Value(operand: "", ty: "")
+
     function call_method(mutable self, signature: Signature, receiver: Value, arguments: List[Argument], method: String) -> Value:
         mutable rest = List[ParameterInfo]()
         for i in 1 until signature.parameters.length:
@@ -1217,6 +1489,10 @@ struct Generator:
         mutable values = List(receiver)
         for arranged in self.arrange(rest, arguments, method):
             values.append(arranged)
+        if self.needs_instance(signature, values):
+            owner = untracked_type(self.plain_type(receiver.ty))
+            function_ast = self.method_asts[owner + "." + method]
+            return self.call_signature(self.instance(function_ast, signature, owner + "." + method, values), values)
         return self.call_signature(signature, values)
 
     function arity(self, method: String, types: List[String], count: Int):
@@ -1225,6 +1501,8 @@ struct Generator:
 function generate(items: List[Item], path: String) -> String:
     mutable generator = Generator(path: path, structs: Map[StructInfo](), enums: Map[List[CaseInfo]](),
         functions: Map[Signature](), function_order: List[String](), constants: Map[ConstantInfo](),
-        value_structs: Map[Bool](), strings: List[String](), output: List[String](), body: List[String](),
-        allocas: List[String](), scopes: List[Map[Local]](), loops: List[LoopLabels]())
+        value_structs: Map[Bool](), function_asts: Map[Function](), method_asts: Map[Function](),
+        instances: Map[Signature](), pending: List[Pending](), strings: List[String](), output: List[String](),
+        body: List[String](), allocas: List[String](), scopes: List[Map[Local]](), loops: List[LoopLabels](),
+        tracked_locals: Map[Bool]())
     return generator.generate(items)

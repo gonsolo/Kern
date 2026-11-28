@@ -1,0 +1,40 @@
+# Reverse-mode gradients through loops, branches, methods and library functions.
+
+from library.tape import Real
+from library.math import sin, cos, sqrt, absolute
+from library.vector import Vector
+
+struct Point:
+    x: Float
+    y: Float
+
+function f(p: Point) -> Float:
+    mutable total = 0.0
+    for i in 0 until 3:
+        total = total + p.x * p.y * float(i)
+    if p.x > 0.0:
+        total = total + sin(p.x)
+    return total / p.y + sqrt(p.x * p.x + 1.0)
+
+function g(v: Vector) -> Float:
+    w = Vector(x: v.y, y: v.z, z: 2.0)
+    return v.cross(w).length() + detach(v.x) * v.x
+
+function report(name: String, computed: Float, expected: Float):
+    mutable verdict = "ok"
+    if absolute(computed - expected) > 0.000001: verdict = "WRONG"
+    print(name + ": " + verdict)
+
+function main(arguments: List[String]) -> Int:
+    p = Point(x: 1.5, y: 2.0)
+    gp = gradient of f(p) with respect to p
+    report("df/dx", gp.x, 3.0 + cos(1.5) / 2.0 + 1.5 / sqrt(1.5 * 1.5 + 1.0))
+    report("df/dy", gp.y, -sin(1.5) / 4.0)
+
+    v = Vector(x: 0.3, y: -1.2, z: 0.7)
+    gv = gradient of g(v) with respect to v
+    h = 0.000001
+    report("dg/dx", gv.x, (g(Vector(x: 0.3 + h, y: -1.2, z: 0.7)) - g(Vector(x: 0.3 - h, y: -1.2, z: 0.7))) / (2.0 * h) - 0.3)
+    report("dg/dy", gv.y, (g(Vector(x: 0.3, y: -1.2 + h, z: 0.7)) - g(Vector(x: 0.3, y: -1.2 - h, z: 0.7))) / (2.0 * h))
+    report("dg/dz", gv.z, (g(Vector(x: 0.3, y: -1.2, z: 0.7 + h)) - g(Vector(x: 0.3, y: -1.2, z: 0.7 - h))) / (2.0 * h))
+    return 0

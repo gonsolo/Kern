@@ -12,7 +12,7 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
 for expected in tests/kern0/*.expected; do
     name=$(basename "$expected" .expected)
-    if $kern build "tests/kern0/$name.kern" -o "$work/$name" && "$work/$name" > "$work/$name.out" && cmp -s "$work/$name.out" "$expected"; then
+    if $kern build "tests/kern0/$name.kern" --root . -o "$work/$name" && "$work/$name" > "$work/$name.out" && cmp -s "$work/$name.out" "$expected"; then
         pass "run $name"
     else
         fail "run $name"

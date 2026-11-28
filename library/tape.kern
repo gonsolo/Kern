@@ -1,0 +1,114 @@
+# Reverse-mode differentiation with a tape. The compiler turns arithmetic on tracked numbers into
+# calls to these functions; `gradient of` resets the tape, runs the function, and sweeps backward.
+
+from library.math import sqrt, sin, cos, tan, pow
+
+# A tracked number: its value and its entry on the tape, or -1 for a constant.
+struct Real:
+    value: Float
+    index: Int
+
+# Each entry depends on up to two earlier entries, with the partial derivatives as weights.
+struct Tape:
+    first: List[Int]
+    first_weight: List[Float]
+    second: List[Int]
+    second_weight: List[Float]
+    adjoint: List[Float]
+    mutable count: Int = 0
+
+tape = Tape(first: List[Int](), first_weight: List[Float](), second: List[Int](), second_weight: List[Float](), adjoint: List[Float]())
+
+function tape_reset():
+    tape.count = 0
+
+function tape_record(first: Int, first_weight: Float, second: Int, second_weight: Float) -> Int:
+    index = tape.count
+    if index < tape.first.length:
+        tape.first[index] = first
+        tape.first_weight[index] = first_weight
+        tape.second[index] = second
+        tape.second_weight[index] = second_weight
+    else:
+        tape.first.append(first)
+        tape.first_weight.append(first_weight)
+        tape.second.append(second)
+        tape.second_weight.append(second_weight)
+        tape.adjoint.append(0.0)
+    tape.count = index + 1
+    return index
+
+function real_variable(value: Float) -> Real:
+    return Real(value: value, index: tape_record(-1, 0.0, -1, 0.0))
+
+function real_constant(value: Float) -> Real:
+    return Real(value: value, index: -1)
+
+function real_unary(value: Float, operand: Real, weight: Float) -> Real:
+    if operand.index < 0: return real_constant(value)
+    return Real(value: value, index: tape_record(operand.index, weight, -1, 0.0))
+
+function real_binary(value: Float, a: Real, a_weight: Float, b: Real, b_weight: Float) -> Real:
+    if a.index < 0 and b.index < 0: return real_constant(value)
+    return Real(value: value, index: tape_record(a.index, a_weight, b.index, b_weight))
+
+function real_add(a: Real, b: Real) -> Real:
+    return real_binary(a.value + b.value, a, 1.0, b, 1.0)
+
+function real_subtract(a: Real, b: Real) -> Real:
+    return real_binary(a.value - b.value, a, 1.0, b, -1.0)
+
+function real_multiply(a: Real, b: Real) -> Real:
+    return real_binary(a.value * b.value, a, b.value, b, a.value)
+
+function real_divide(a: Real, b: Real) -> Real:
+    quotient = a.value / b.value
+    return real_binary(quotient, a, 1.0 / b.value, b, -quotient / b.value)
+
+function real_negate(a: Real) -> Real:
+    return real_unary(-a.value, a, -1.0)
+
+function real_sqrt(a: Real) -> Real:
+    root = sqrt(a.value)
+    return real_unary(root, a, 0.5 / root)
+
+function real_sin(a: Real) -> Real:
+    return real_unary(sin(a.value), a, cos(a.value))
+
+function real_cos(a: Real) -> Real:
+    return real_unary(cos(a.value), a, -sin(a.value))
+
+function real_tan(a: Real) -> Real:
+    t = tan(a.value)
+    return real_unary(t, a, 1.0 + t * t)
+
+function real_pow(a: Real, b: Real) -> Real:
+    result = pow(a.value, b.value)
+    mutable log_a = 0.0
+    if a.value > 0.0 and b.index >= 0: log_a = real_log_value(a.value)
+    return real_binary(result, a, b.value * pow(a.value, b.value - 1.0), b, result * log_a)
+
+external function log(x: Float) -> Float
+
+function real_log_value(x: Float) -> Float:
+    return log(x)
+
+# Propagates adjoints from `output` back to every entry it depends on.
+function tape_backward(output: Real):
+    for i in 0 until tape.count:
+        tape.adjoint[i] = 0.0
+    if output.index < 0: return
+    tape.adjoint[output.index] = 1.0
+    mutable i = output.index
+    while i >= 0:
+        g = tape.adjoint[i]
+        if g != 0.0:
+            a = tape.first[i]
+            if a >= 0: tape.adjoint[a] = tape.adjoint[a] + g * tape.first_weight[i]
+            b = tape.second[i]
+            if b >= 0: tape.adjoint[b] = tape.adjoint[b] + g * tape.second_weight[i]
+        i -= 1
+
+function real_adjoint(r: Real) -> Float:
+    if r.index < 0: return 0.0
+    return tape.adjoint[r.index]
