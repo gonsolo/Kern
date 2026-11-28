@@ -4,7 +4,7 @@
 from library.math import absolute, maximum
 from library.vector import Color
 from library.optimize import Adam, adam
-from renderer.scene import Walls
+from renderer.scene import Scene, Walls
 from renderer.cornell_scene import cornell_box, standard_walls
 from renderer.path_tracer import render, render_gradient
 from renderer.image import write_ppm
@@ -32,15 +32,28 @@ function mean_squared_error(image: List[Color], target: List[Color]) -> Float:
         total = total + dr * dr + dg * dg + db * db
     return total / float(image.length)
 
+# Frames share one seed, so that only the colours change from frame to frame.
+function write_frame(path: String, scene: Scene, walls: Walls):
+    frame_size = 128
+    write_ppm(path, render(scene, walls, frame_size, frame_size, 64, 9), frame_size, frame_size)
+
+function padded(n: Int) -> String:
+    mutable text = string(n)
+    while text.length < 4:
+        text = "0" + text
+    return text
+
 function main(arguments: List[String]) -> Int:
     size = 64
     mutable steps = 200
     mutable samples = 4
     mutable decay = 0.98
+    mutable frame_every = 0
     if arguments.length >= 3:
         samples = int(parse_float(arguments[0]))
         decay = parse_float(arguments[1])
         steps = int(parse_float(arguments[2]))
+    if arguments.length >= 4: frame_every = int(parse_float(arguments[3]))
     scene = cornell_box()
     mutable target_walls = standard_walls()
     target_walls = Walls(left: Color(red: 0.05, green: 0.10, blue: 0.60), right: target_walls.right,
@@ -50,6 +63,9 @@ function main(arguments: List[String]) -> Int:
     pixel_count = float(size * size)
 
     mutable parameters = to_list(standard_walls())
+    if frame_every > 0:
+        run("mkdir -p frames")
+        write_frame("frames/target.ppm", scene, target_walls)
     mutable optimizer = adam(15, 0.03, decay)
     # The result is the average over the last 50 steps: Adam steps by about the rate even where the
     # gradient is mostly noise, so weakly constrained walls wander.
@@ -59,6 +75,7 @@ function main(arguments: List[String]) -> Int:
         average.append(0.0)
     for step in 0 until steps:
         walls = from_list(parameters)
+        if frame_every > 0 and step % frame_every == 0: write_frame("frames/step_" + padded(step) + ".ppm", scene, walls)
         first = render(scene, walls, size, size, samples, 2 * step + 100)
         mutable residual = List[Color]()
         mutable loss = 0.0
@@ -76,6 +93,7 @@ function main(arguments: List[String]) -> Int:
             print("step " + string(step) + "  loss " + string(int(loss * 1000000.0)) + "e-6  left " + format(parameters, 0) + "  ceiling " + format(parameters, 3))
 
     parameters = average
+    if frame_every > 0: write_frame("frames/step_" + padded(steps) + ".ppm", scene, from_list(parameters))
     expected = to_list(target_walls)
     mutable worst = 0.0
     for i in 0 until 15:
