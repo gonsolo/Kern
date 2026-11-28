@@ -50,7 +50,7 @@ function build(main: String, root: String, output: String, runtime: String) -> I
     if not write_file(ir_path, ir):
         print_error(ir_path + ": cannot write the file")
         return 1
-    status = run("clang -O1 -w -o '" + output + "' '" + ir_path + "' '" + runtime + "'")
+    status = run("clang -O1 -w -lm -o '" + output + "' '" + ir_path + "' '" + runtime + "'")
     if status != 0:
         print_error("clang failed on " + ir_path)
         return 1

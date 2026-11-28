@@ -1,0 +1,63 @@
+# Value structs, references to them, boxing, bit operations and float externals.
+
+external function sqrt(x: Float) -> Float
+
+struct Vector:
+    x: Float
+    y: Float
+    z: Float
+
+    function plus(self, other: Vector) -> Vector:
+        return Vector(x: self.x + other.x, y: self.y + other.y, z: self.z + other.z)
+
+    function length(self) -> Float:
+        return sqrt(self.x * self.x + self.y * self.y + self.z * self.z)
+
+    function scale(mutable self, factor: Float):
+        self.x *= factor
+        self.y *= factor
+        self.z *= factor
+
+struct Ray:
+    origin: Vector
+    direction: Vector
+
+struct Named:
+    name: String
+    position: Vector
+
+function first_long(vectors: List[Vector], limit: Float) -> Optional[Vector]:
+    for v in vectors:
+        if v.length() > limit: return Optional.present(v)
+    return Optional.missing
+
+function stretch(mutable v: Vector):
+    v.scale(2.0)
+
+function main(arguments: List[String]) -> Int:
+    a = Vector(x: 3.0, y: 4.0, z: 0.0)
+    mutable b = a
+    b.scale(2.0)
+    print("a: " + string(a.length()) + " b: " + string(b.length()))
+    stretch(b)
+    print("b: " + string(b.length()))
+
+    mutable ray = Ray(origin: a, direction: Vector(x: 0.0, y: 0.0, z: 1.0))
+    ray.origin.x = 10.0
+    ray.direction.scale(3.0)
+    print("ray: " + string(ray.origin.x) + " " + string(ray.direction.z) + " a.x: " + string(a.x))
+
+    vectors = List(a, b, a.plus(b))
+    vectors[0] = Vector(x: 1.0, y: 0.0, z: 0.0)
+    long = first_long(vectors, 12.0)
+        otherwise return 1
+    print("long: " + string(long.length()) + " first: " + string(vectors[0].x))
+
+    named = Named(name: "point", position: a)
+    named.position.y = 1.0
+    print(named.name + ": " + string(named.position.y))
+
+    state = 0x9E3779B97F4A7C15
+    mixed = bit_xor(state, shift_right(state, 30))
+    print("bits: " + string(bit_and(mixed, 255)) + " " + string(shift_left(1, 10)) + " " + string(bit_or(8, 1)))
+    return 0

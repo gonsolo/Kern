@@ -12,6 +12,7 @@ struct ParameterInfo:
     name: String
     ty: String
     default: Optional[Expr]
+    by_reference: Bool = false
 
 struct Signature:
     llvm: String
@@ -104,6 +105,7 @@ struct Generator:
     functions: Map[Signature]
     function_order: List[String]
     constants: Map[ConstantInfo]
+    value_structs: Map[Bool]
     strings: List[String]
     output: List[String]
     mutable body: List[String]
@@ -147,6 +149,53 @@ struct Generator:
         self.fail("expected " + expected + ", found " + actual)
         return ""
 
+    # Value structs hold only numbers, booleans and other value structs. They live in registers
+    # and on the stack; everything else is a pointer to the heap.
+    function is_value(self, ty: String) -> Bool:
+        return self.value_structs.contains(ty)
+
+    function plain_data(self, ty: String, visiting: Map[Bool]) -> Bool:
+        if ty == "Int" or ty == "Float" or ty == "Bool": return true
+        if not self.structs.contains(ty) or visiting.contains(ty): return false
+        visiting[ty] = true
+        for field in self.structs[ty].fields:
+            if not self.plain_data(field.ty, visiting): return false
+        return true
+
+    function llvm_type(self, ty: String) -> String:
+        if not self.is_value(ty): return "i64"
+        mutable parts = List[String]()
+        for field in self.structs[ty].fields:
+            parts.append(self.llvm_type(field.ty))
+        return "{ " + join(parts, ", ") + " }"
+
+    # Every leaf is 8 bytes, so a layout's size is 8 bytes per leaf.
+    function leaves(self, ty: String) -> Int:
+        if not self.is_value(ty): return 1
+        mutable count = 0
+        for field in self.structs[ty].fields:
+            count += self.leaves(field.ty)
+        return count
+
+    function heap_layout(self, ty: String) -> String:
+        mutable parts = List[String]()
+        for field in self.structs[ty].fields:
+            parts.append(self.llvm_type(field.ty))
+        if parts.length == 0: return "{ i64 }"
+        return "{ " + join(parts, ", ") + " }"
+
+    function case_layout(self, fields: List[ParameterInfo]) -> String:
+        mutable parts = List("i64")
+        for field in fields:
+            parts.append(self.llvm_type(field.ty))
+        return "{ " + join(parts, ", ") + " }"
+
+    function case_size(self, fields: List[ParameterInfo]) -> Int:
+        mutable count = 1
+        for field in fields:
+            count += self.leaves(field.ty)
+        return count
+
     function generate(mutable self, items: List[Item]) -> String:
         # Pass 1: names of types, so that fields may refer to any type.
         for item in items:
@@ -156,7 +205,7 @@ struct Generator:
                 case enumeration(name, cases, line):
                     self.enums[name] = List[CaseInfo]()
                 case _: pass
-        # Pass 2: fields, cases and signatures.
+        # Pass 2: fields and cases.
         for item in items:
             match item:
                 case structure(name, fields, methods, line):
@@ -164,8 +213,6 @@ struct Generator:
                     info = self.structs[name]
                     for field in fields:
                         info.fields.append(ParameterInfo(name: field.name, ty: self.resolve(field.ty), default: field.default))
-                    for method in methods:
-                        info.methods[method.name] = self.signature(method, name + "." + method.name, name, false)
                 case enumeration(name, cases, line):
                     self.line = line
                     resolved = self.enums[name]
@@ -174,6 +221,18 @@ struct Generator:
                         for field in case_item.fields:
                             fields.append(ParameterInfo(name: field.name, ty: self.resolve(field.ty), default: Optional.missing))
                         resolved.append(CaseInfo(name: case_item.name, fields: fields))
+                case _: pass
+        for name in self.structs.keys():
+            if self.structs[name].fields.length > 0 and self.plain_data(name, Map[Bool]()):
+                self.value_structs[name] = true
+        # Pass 3: signatures.
+        for item in items:
+            match item:
+                case structure(name, fields, methods, line):
+                    self.line = line
+                    info = self.structs[name]
+                    for method in methods:
+                        info.methods[method.name] = self.signature(method, name + "." + method.name, name, false)
                 case function_item(value):
                     self.functions[value.name] = self.signature(value, value.name, "", false)
                     self.function_order.append(value.name)
@@ -181,7 +240,7 @@ struct Generator:
                     self.functions[value.name] = self.signature(value, value.name, "", true)
                     self.function_order.append(value.name)
                 case _: pass
-        # Pass 3: constants, initialised in order at startup.
+        # Pass 4: constants, initialised in order at startup.
         self.begin_function("Unit")
         for item in items:
             match item:
@@ -193,20 +252,21 @@ struct Generator:
                         case present(declared): constant_type = self.check(self.resolve(declared), computed.ty)
                         case missing: pass
                     global = "@\"constant." + name + "\""
-                    self.strings.append(global + " = internal global i64 0")
-                    self.out("  store i64 " + computed.operand + ", ptr " + global)
+                    llvm = self.llvm_type(constant_type)
+                    self.strings.append(global + " = internal global " + llvm + " zeroinitializer")
+                    self.out("  store " + llvm + " " + computed.operand + ", ptr " + global)
                     self.constants[name] = ConstantInfo(ty: constant_type, global: global)
                 case _: pass
         self.out("  ret void")
         self.output.append("define internal void @kern_initialise() {\nentry:\n" + join(self.allocas, "\n") + "\n" + join(self.body, "\n") + "\n}\n")
-        # Pass 4: function bodies.
+        # Pass 5: function bodies.
         for item in items:
             match item:
                 case function_item(value):
-                    self.emit_function(value, self.functions[value.name], "")
+                    self.emit_function(value, self.functions[value.name])
                 case structure(name, fields, methods, line):
                     for method in methods:
-                        self.emit_function(method, self.structs[name].methods[method.name], name)
+                        self.emit_function(method, self.structs[name].methods[method.name])
                 case _: pass
         if not self.functions.contains("main"):
             print_error(self.path + ": no main function")
@@ -221,14 +281,21 @@ struct Generator:
             if signature.is_external:
                 mutable parameters = List[String]()
                 for parameter in signature.parameters:
-                    parameters.append("i64")
-                ir.append("declare i64 @" + signature.llvm + "(" + join(parameters, ", ") + ")")
+                    parameters.append(self.external_type(parameter.ty))
+                ir.append("declare " + self.external_type(signature.result) + " @" + signature.llvm + "(" + join(parameters, ", ") + ")")
         ir.append("")
         ir.append(join(self.strings, "\n"))
         ir.append("")
         ir.append(join(self.output, "\n"))
         ir.append("define i64 @kern_main(i64 %arguments) {\nentry:\n  call void @kern_initialise()\n  %code = call i64 " + self.functions["main"].llvm + "(i64 %arguments)\n  ret i64 %code\n}\n")
         return join(ir, "\n")
+
+    # Floats cross into C as doubles; everything else as 64-bit integers.
+    function external_type(self, ty: String) -> String:
+        if ty == "Float": return "double"
+        if ty == "Unit": return "void"
+        if self.is_value(ty): self.fail("value structs cannot be passed to external functions")
+        return "i64"
 
     function signature(self, function_ast: Function, name: String, owner: String, is_external: Bool) -> Signature:
         mutable parameters = List[ParameterInfo]()
@@ -239,7 +306,8 @@ struct Generator:
                 case missing:
                     if owner != "" and parameter.name == "self": ty = owner
                     else: self.fail("parameter " + parameter.name + " needs a type")
-            parameters.append(ParameterInfo(name: parameter.name, ty: ty, default: parameter.default))
+            by_reference = parameter.is_mutable and self.is_value(ty)
+            parameters.append(ParameterInfo(name: parameter.name, ty: ty, default: parameter.default, by_reference: by_reference))
         result = self.resolve_optional(function_ast.result, "Unit")
         mutable llvm = "@\"k." + name + "\""
         if is_external: llvm = name
@@ -254,16 +322,25 @@ struct Generator:
         self.result = result
         self.terminated = false
 
-    function emit_function(mutable self, function_ast: Function, signature: Signature, owner: String):
+    function result_type(self, ty: String) -> String:
+        if ty == "Unit": return "i64"
+        return self.llvm_type(ty)
+
+    function emit_function(mutable self, function_ast: Function, signature: Signature):
         self.line = function_ast.line
         self.begin_function(signature.result)
         mutable parameters = List[String]()
         for i in 0 until signature.parameters.length:
             parameter = signature.parameters[i]
-            parameters.append("i64 %p" + string(i))
-            slot = self.slot()
-            self.out("  store i64 %p" + string(i) + ", ptr " + slot)
-            self.scopes[0][parameter.name] = Local(ty: parameter.ty, slot: slot, is_mutable: false)
+            if parameter.by_reference:
+                parameters.append("ptr %p" + string(i))
+                self.scopes[0][parameter.name] = Local(ty: parameter.ty, slot: "%p" + string(i), is_mutable: true)
+            else:
+                llvm = self.llvm_type(parameter.ty)
+                parameters.append(llvm + " %p" + string(i))
+                slot = self.slot(parameter.ty)
+                self.out("  store " + llvm + " %p" + string(i) + ", ptr " + slot)
+                self.scopes[0][parameter.name] = Local(ty: parameter.ty, slot: slot, is_mutable: false)
         self.block(function_ast.body)
         if not self.terminated:
             if signature.result == "Unit":
@@ -272,7 +349,8 @@ struct Generator:
                 message = self.string_literal(function_ast.name + " ends without returning a value")
                 self.out("  call void @kern_panic(i64 " + message + ")")
                 self.out("  unreachable")
-        self.output.append("define internal i64 " + signature.llvm + "(" + join(parameters, ", ") + ") {\nentry:\n" + join(self.allocas, "\n") + "\n" + join(self.body, "\n") + "\n}\n")
+        header = "define internal " + self.result_type(signature.result) + " " + signature.llvm
+        self.output.append(header + "(" + join(parameters, ", ") + ") {\nentry:\n" + join(self.allocas, "\n") + "\n" + join(self.body, "\n") + "\n}\n")
 
     function fresh(mutable self) -> String:
         self.temp += 1
@@ -282,10 +360,10 @@ struct Generator:
         self.temp += 1
         return hint + "." + string(self.temp)
 
-    function slot(mutable self) -> String:
+    function slot(mutable self, ty: String) -> String:
         self.temp += 1
         slot = "%slot" + string(self.temp)
-        self.allocas.append("  " + slot + " = alloca i64")
+        self.allocas.append("  " + slot + " = alloca " + self.llvm_type(ty))
         return slot
 
     function emit(mutable self, instruction: String) -> String:
@@ -341,32 +419,46 @@ struct Generator:
             self.statement(statement_ast)
         self.scopes.pop()
 
-    function field_address(mutable self, object: String, index: Int) -> String:
-        pointer = self.emit("inttoptr i64 " + object + " to ptr")
-        return self.emit("getelementptr i64, ptr " + pointer + ", i64 " + string(index))
+    function load(mutable self, ty: String, address: String) -> String:
+        return self.emit("load " + self.llvm_type(ty) + ", ptr " + address)
 
-    function load_field(mutable self, object: String, index: Int) -> String:
-        address = self.field_address(object, index)
-        return self.emit("load i64, ptr " + address)
+    function store(mutable self, ty: String, value: String, address: String):
+        self.out("  store " + self.llvm_type(ty) + " " + value + ", ptr " + address)
 
-    function store_field(mutable self, object: String, index: Int, value: String):
-        address = self.field_address(object, index)
-        self.out("  store i64 " + value + ", ptr " + address)
+    function pointer(mutable self, object: String) -> String:
+        return self.emit("inttoptr i64 " + object + " to ptr")
 
-    function allocate_object(mutable self, words: Int) -> String:
+    function member_address(mutable self, layout: String, base: String, index: Int) -> String:
+        return self.emit("getelementptr " + layout + ", ptr " + base + ", i32 0, i32 " + string(index))
+
+    function allocate_words(mutable self, words: Int) -> String:
         mutable size = 8 * words
         if size == 0: size = 8
         return self.call("kern_allocate", List(string(size)))
 
-    function store_local(mutable self, operand: String, slot: String):
-        self.out("  store i64 " + operand + ", ptr " + slot)
+    # Lists, maps and Optional hold 64-bit words; value structs go in a heap box there.
+    function box(mutable self, value: Value) -> String:
+        if not self.is_value(value.ty): return value.operand
+        object = self.allocate_words(self.leaves(value.ty))
+        self.store(value.ty, value.operand, self.pointer(object))
+        return object
 
-    # Optional values are [tag, value] with tag 1 when present.
+    function unbox(mutable self, operand: String, ty: String) -> Value:
+        if not self.is_value(ty): return Value(operand: operand, ty: ty)
+        return Value(operand: self.load(ty, self.pointer(operand)), ty: ty)
+
+    function tag_of(mutable self, object: String) -> String:
+        return self.load("Int", self.pointer(object))
+
+    function case_field(mutable self, object: String, fields: List[ParameterInfo], index: Int) -> Value:
+        address = self.member_address(self.case_layout(fields), self.pointer(object), index + 1)
+        return Value(operand: self.load(fields[index].ty, address), ty: fields[index].ty)
+
+    # Optional values are { tag, value } with tag 1 when present.
     function unwrap_or(mutable self, value: Value, fallback: Stmt) -> Value:
         if not starts_with(value.ty, "Optional["): self.fail("otherwise needs an Optional value, found " + value.ty)
-        inner = inner_type(value.ty, "Optional[")
-        tag = self.load_field(value.operand, 0)
-        present = self.truth(tag)
+        cases = self.cases_of(value.ty)
+        present = self.truth(self.tag_of(value.operand))
         missing_label = self.label("missing")
         present_label = self.label("present")
         self.conditional(present, present_label, missing_label)
@@ -374,7 +466,7 @@ struct Generator:
         self.block(List(fallback))
         if not self.terminated: self.fail("the statement after otherwise must leave (return, break, continue)")
         self.start_block(present_label)
-        return Value(operand: self.load_field(value.operand, 1), ty: inner)
+        return self.case_field(value.operand, cases[1].fields, 0)
 
     function statement(mutable self, statement_ast: Stmt):
         self.line = statement_ast.line
@@ -387,15 +479,14 @@ struct Generator:
                     case present(otherwise_statement): self.unwrap_or(computed, otherwise_statement)
                     case missing: pass
             case return_value(value):
-                mutable operand = "0"
                 match value:
                     case present(returned):
                         computed = self.expression(returned)
-                        self.check(self.result, computed.ty)
-                        operand = computed.operand
+                        ty = self.check(self.result, computed.ty)
+                        self.out("  ret " + self.result_type(ty) + " " + computed.operand)
                     case missing:
                         if self.result != "Unit": self.fail("return needs a " + self.result)
-                self.out("  ret i64 " + operand)
+                        self.out("  ret i64 0")
                 self.terminated = true
             case branch(condition, then, else_body): self.if_statement(condition, then, else_body)
             case repeat_while(condition, body):
@@ -441,13 +532,13 @@ struct Generator:
             match existing:
                 case present(local):
                     if not local.is_mutable: self.fail(name + " is not mutable")
+                    self.store(local.ty, computed.operand, local.slot)
                     self.check(local.ty, actual)
-                    self.store_local(computed.operand, local.slot)
                 case missing: pass
             return
         if actual == "Unit": self.fail(name + " would have no value")
-        slot = self.slot()
-        self.store_local(computed.operand, slot)
+        slot = self.slot(actual)
+        self.store(actual, computed.operand, slot)
         self.declare(name, Local(ty: actual, slot: slot, is_mutable: is_mutable))
 
     function combine(mutable self, operator: String, current: String, ty: String, value: Value) -> String:
@@ -456,6 +547,46 @@ struct Generator:
             return value.operand
         return self.arithmetic(operator.slice(0, 1), Value(operand: current, ty: ty), value).operand
 
+    # The address of a local, a field of a value struct in memory, or a field of a heap struct.
+    function address_of(mutable self, target: Expr) -> Value:
+        self.line = target.line
+        match target.kind:
+            case name(text):
+                local = self.lookup(text)
+                    otherwise return self.no_address("unknown name " + text)
+                return Value(operand: local.slot, ty: local.ty)
+            case field(object, field_name):
+                object_type = self.static_type(object)
+                if self.is_value(object_type):
+                    base = self.address_of(object)
+                    index = self.field_index(base.ty, field_name)
+                    address = self.member_address(self.llvm_type(base.ty), base.operand, index)
+                    return Value(operand: address, ty: self.field_type(base.ty, field_name))
+                object_value = self.expression(object)
+                index = self.field_index(object_value.ty, field_name)
+                address = self.member_address(self.heap_layout(object_value.ty), self.pointer(object_value.operand), index)
+                return Value(operand: address, ty: self.field_type(object_value.ty, field_name))
+            case _: return self.no_address("this expression has no address")
+
+    function no_address(self, message: String) -> Value:
+        self.fail(message)
+        return Value(operand: "", ty: "")
+
+    # The type of a name or field chain, without generating code.
+    function static_type(mutable self, expr: Expr) -> String:
+        match expr.kind:
+            case name(text):
+                found = self.lookup(text)
+                match found:
+                    case present(local): return local.ty
+                    case missing: pass
+                if self.constants.contains(text): return self.constants[text].ty
+            case field(object, field_name):
+                object_type = self.static_type(object)
+                if self.structs.contains(object_type): return self.field_type(object_type, field_name)
+            case _: pass
+        return ""
+
     function assign(mutable self, target: Expr, operator: String, value_ast: Expr):
         value = self.expression(value_ast)
         match target.kind:
@@ -463,31 +594,35 @@ struct Generator:
                 local = self.lookup(text)
                     otherwise return self.fail("unknown name " + text)
                 if not local.is_mutable: self.fail(text + " is not mutable")
-                current = self.emit("load i64, ptr " + local.slot)
-                self.store_local(self.combine(operator, current, local.ty, value), local.slot)
+                current = self.load(local.ty, local.slot)
+                self.store(local.ty, self.combine(operator, current, local.ty, value), local.slot)
             case field(object, field_name):
-                object_value = self.expression(object)
-                index = self.field_index(object_value.ty, field_name)
-                field_type = self.field_type(object_value.ty, field_name)
-                current = self.load_field(object_value.operand, index)
-                self.store_field(object_value.operand, index, self.combine(operator, current, field_type, value))
+                address = self.address_of(target)
+                current = self.load(address.ty, address.operand)
+                self.store(address.ty, self.combine(operator, current, address.ty, value), address.operand)
             case index(container, index_ast):
                 container_value = self.expression(container)
                 index_value = self.expression(index_ast)
+                mutable runtime_get = "kern_list_get"
+                mutable runtime_set = "kern_list_set"
+                mutable element = ""
                 if starts_with(container_value.ty, "List["):
                     self.check("Int", index_value.ty)
-                    mutable current = "0"
-                    if operator != "=": current = self.call("kern_list_get", List(container_value.operand, index_value.operand))
-                    new = self.combine(operator, current, inner_type(container_value.ty, "List["), value)
-                    self.call("kern_list_set", List(container_value.operand, index_value.operand, new))
+                    element = inner_type(container_value.ty, "List[")
                 else if starts_with(container_value.ty, "Map["):
                     self.check("String", index_value.ty)
-                    mutable current = "0"
-                    if operator != "=": current = self.call("kern_map_get", List(container_value.operand, index_value.operand))
-                    new = self.combine(operator, current, inner_type(container_value.ty, "Map["), value)
-                    self.call("kern_map_set", List(container_value.operand, index_value.operand, new))
+                    element = inner_type(container_value.ty, "Map[")
+                    runtime_get = "kern_map_get"
+                    runtime_set = "kern_map_set"
                 else:
                     self.fail("cannot index " + container_value.ty)
+                mutable current = "0"
+                if operator != "=":
+                    word = self.call(runtime_get, List(container_value.operand, index_value.operand))
+                    current = self.unbox(word, element).operand
+                new = self.combine(operator, current, element, value)
+                stored = self.box(Value(operand: new, ty: element))
+                self.call(runtime_set, List(container_value.operand, index_value.operand, stored))
             case _: self.fail("cannot assign to this expression")
 
     function if_statement(mutable self, condition: Expr, then: List[Stmt], else_body: List[Stmt]):
@@ -512,7 +647,7 @@ struct Generator:
             self.terminated = true
 
     function for_loop(mutable self, name: String, iterable: Expr, body: List[Stmt]):
-        counter = self.slot()
+        counter = self.slot("Int")
         mutable limit = ""
         mutable element_type = "Int"
         mutable list = ""
@@ -523,14 +658,14 @@ struct Generator:
                 self.check("Int", start_value.ty)
                 end_value = self.expression(end)
                 self.check("Int", end_value.ty)
-                self.store_local(start_value.operand, counter)
+                self.store("Int", start_value.operand, counter)
                 limit = end_value.operand
                 inclusive = is_inclusive
             case _:
                 list_value = self.expression(iterable)
                 if not starts_with(list_value.ty, "List["): self.fail("cannot loop over " + list_value.ty)
                 element_type = inner_type(list_value.ty, "List[")
-                self.store_local("0", counter)
+                self.store("Int", "0", counter)
                 limit = self.call("kern_list_length", List(list_value.operand))
                 list = list_value.operand
         head = self.label("for")
@@ -539,16 +674,16 @@ struct Generator:
         end_label = self.label("done")
         self.branch(head)
         self.start_block(head)
-        index = self.emit("load i64, ptr " + counter)
+        index = self.load("Int", counter)
         mutable comparison = "slt"
         if inclusive: comparison = "sle"
         more = self.emit("icmp " + comparison + " i64 " + index + ", " + limit)
         self.conditional(more, inside, end_label)
         self.start_block(inside)
-        mutable item = index
-        if list != "": item = self.call("kern_list_get", List(list, index))
-        slot = self.slot()
-        self.store_local(item, slot)
+        mutable item = Value(operand: index, ty: "Int")
+        if list != "": item = self.unbox(self.call("kern_list_get", List(list, index)), element_type)
+        slot = self.slot(element_type)
+        self.store(element_type, item.operand, slot)
         self.scopes.append(Map[Local]())
         self.declare(name, Local(ty: element_type, slot: slot, is_mutable: false))
         self.loops.append(LoopLabels(continue_label: step, break_label: end_label))
@@ -557,9 +692,9 @@ struct Generator:
         self.scopes.pop()
         self.branch(step)
         self.start_block(step)
-        current = self.emit("load i64, ptr " + counter)
+        current = self.load("Int", counter)
         next = self.emit("add i64 " + current + ", 1")
-        self.store_local(next, counter)
+        self.store("Int", next, counter)
         self.branch(head)
         self.start_block(end_label)
 
@@ -585,7 +720,7 @@ struct Generator:
         mutable tag = ""
         if by_case:
             cases = self.cases_of(value.ty)
-            tag = self.load_field(value.operand, 0)
+            tag = self.tag_of(value.operand)
         mutable all_done = true
         mutable has_default = false
         covered = Map[Bool]()
@@ -593,7 +728,7 @@ struct Generator:
             body_label = self.label("case")
             next_label = self.label("next")
             mutable binding_names = List[String]()
-            mutable binding_types = List[String]()
+            mutable binding_case = -1
             mutable conditions = List[String]()
             for pattern in arm.patterns:
                 match pattern:
@@ -608,9 +743,9 @@ struct Generator:
                             self.fail("case " + name + " has " + string(fields.length) + " fields")
                         if arm.patterns.length > 1 and bindings.length > 0:
                             self.fail("cases with bindings cannot be combined")
-                        for i in 0 until bindings.length:
-                            binding_names.append(bindings[i])
-                            binding_types.append(fields[i].ty)
+                        if bindings.length > 0:
+                            binding_names = bindings
+                            binding_case = index
                         covered[name] = true
                         conditions.append(self.emit("icmp eq i64 " + tag + ", " + string(index)))
                     case literal(literal_ast):
@@ -624,10 +759,10 @@ struct Generator:
             self.start_block(body_label)
             self.scopes.append(Map[Local]())
             for i in 0 until binding_names.length:
-                field = self.load_field(value.operand, i + 1)
-                slot = self.slot()
-                self.store_local(field, slot)
-                self.declare(binding_names[i], Local(ty: binding_types[i], slot: slot, is_mutable: false))
+                field = self.case_field(value.operand, cases[binding_case].fields, i)
+                slot = self.slot(field.ty)
+                self.store(field.ty, field.operand, slot)
+                self.declare(binding_names[i], Local(ty: field.ty, slot: slot, is_mutable: false))
             self.block(arm.body)
             self.scopes.pop()
             all_done = all_done and self.terminated
@@ -663,6 +798,9 @@ struct Generator:
     function to_double(mutable self, operand: String) -> String:
         return self.emit("bitcast i64 " + operand + " to double")
 
+    function from_double(mutable self, operand: String) -> String:
+        return self.emit("bitcast double " + operand + " to i64")
+
     function arithmetic(mutable self, operator: String, left: Value, right: Value) -> Value:
         ty = self.check(left.ty, right.ty)
         if ty == "Int":
@@ -681,7 +819,7 @@ struct Generator:
             a = self.to_double(left.operand)
             b = self.to_double(right.operand)
             result = self.emit(instruction + " double " + a + ", " + b)
-            return Value(operand: self.emit("bitcast double " + result + " to i64"), ty: "Float")
+            return Value(operand: self.from_double(result), ty: "Float")
         if ty == "String" and operator == "+":
             return Value(operand: self.call("kern_string_concat", List(left.operand, right.operand)), ty: "String")
         self.fail("cannot apply " + operator + " to " + ty)
@@ -729,11 +867,11 @@ struct Generator:
             case name(value):
                 found = self.lookup(value)
                 match found:
-                    case present(local): return Value(operand: self.emit("load i64, ptr " + local.slot), ty: local.ty)
+                    case present(local): return Value(operand: self.load(local.ty, local.slot), ty: local.ty)
                     case missing: pass
                 if self.constants.contains(value):
                     constant = self.constants[value]
-                    return Value(operand: self.emit("load i64, ptr " + constant.global), ty: constant.ty)
+                    return Value(operand: self.load(constant.ty, constant.global), ty: constant.ty)
                 self.fail("unknown name " + value)
             case field(object, field_name): return self.field_expression(object, field_name)
             case index(container, index_ast):
@@ -741,12 +879,12 @@ struct Generator:
                 index_value = self.expression(index_ast)
                 if starts_with(container_value.ty, "List["):
                     self.check("Int", index_value.ty)
-                    operand = self.call("kern_list_get", List(container_value.operand, index_value.operand))
-                    return Value(operand: operand, ty: inner_type(container_value.ty, "List["))
+                    word = self.call("kern_list_get", List(container_value.operand, index_value.operand))
+                    return self.unbox(word, inner_type(container_value.ty, "List["))
                 if starts_with(container_value.ty, "Map["):
                     self.check("String", index_value.ty)
-                    operand = self.call("kern_map_get", List(container_value.operand, index_value.operand))
-                    return Value(operand: operand, ty: inner_type(container_value.ty, "Map["))
+                    word = self.call("kern_map_get", List(container_value.operand, index_value.operand))
+                    return self.unbox(word, inner_type(container_value.ty, "Map["))
                 self.fail("cannot index " + container_value.ty)
             case call(callee, arguments): return self.call_expression(callee, arguments)
             case binary(operator, left, right):
@@ -762,9 +900,8 @@ struct Generator:
                 if operator == "-" and value.ty == "Int":
                     return Value(operand: self.emit("sub i64 0, " + value.operand), ty: "Int")
                 if operator == "-" and value.ty == "Float":
-                    d = self.to_double(value.operand)
-                    negated = self.emit("fneg double " + d)
-                    return Value(operand: self.emit("bitcast double " + negated + " to i64"), ty: "Float")
+                    negated = self.emit("fneg double " + self.to_double(value.operand))
+                    return Value(operand: self.from_double(negated), ty: "Float")
                 if operator == "not" and value.ty == "Bool":
                     return Value(operand: self.emit("xor i64 " + value.operand + ", 1"), ty: "Bool")
                 self.fail("cannot apply " + operator + " to " + value.ty)
@@ -773,10 +910,10 @@ struct Generator:
         return Value(operand: "0", ty: "Unit")
 
     function logical(mutable self, operator: String, left: Expr, right: Expr) -> Value:
-        result = self.slot()
+        result = self.slot("Bool")
         left_value = self.expression(left)
         self.check("Bool", left_value.ty)
-        self.store_local(left_value.operand, result)
+        self.store("Bool", left_value.operand, result)
         truth = self.truth(left_value.operand)
         right_label = self.label("right")
         end = self.label("logic")
@@ -785,25 +922,30 @@ struct Generator:
         self.start_block(right_label)
         right_value = self.expression(right)
         self.check("Bool", right_value.ty)
-        self.store_local(right_value.operand, result)
+        self.store("Bool", right_value.operand, result)
         self.branch(end)
         self.start_block(end)
-        return Value(operand: self.emit("load i64, ptr " + result), ty: "Bool")
+        return Value(operand: self.load("Bool", result), ty: "Bool")
 
     function construct_case(mutable self, ty: String, case_name: String, arguments: List[Argument]) -> Value:
         cases = self.cases_of(ty)
         index = self.case_index(cases, ty, case_name)
-        arranged = self.arrange(cases[index].fields, arguments, case_name)
-        object = self.allocate_object(1 + arranged.length)
-        self.store_field(object, 0, string(index))
-        for i in 0 until arranged.length:
-            self.store_field(object, i + 1, arranged[i].operand)
+        mutable fields = cases[index].fields
+        arranged = self.arrange(fields, arguments, case_name)
+        mutable result = ty
         if starts_with(ty, "Optional[") and case_name == "present":
-            return Value(operand: object, ty: "Optional[" + arranged[0].ty + "]")
-        return Value(operand: object, ty: ty)
+            result = "Optional[" + arranged[0].ty + "]"
+            fields = List(ParameterInfo(name: "value", ty: arranged[0].ty, default: Optional.missing))
+        object = self.allocate_words(self.case_size(fields))
+        base = self.pointer(object)
+        self.store("Int", string(index), base)
+        layout = self.case_layout(fields)
+        for i in 0 until arranged.length:
+            self.store(fields[i].ty, arranged[i].operand, self.member_address(layout, base, i + 1))
+        return Value(operand: object, ty: result)
 
     # Match positional, then labelled arguments to parameters; fill in defaults.
-    function arrange(mutable self, parameters: List[ParameterInfo], arguments: List[Argument], what: String) -> List[Value]:
+    function arrange_expressions(mutable self, parameters: List[ParameterInfo], arguments: List[Argument], what: String) -> List[Expr]:
         mutable slots = List[Optional[Expr]]()
         for parameter in parameters:
             slots.append(Optional.missing)
@@ -823,25 +965,34 @@ struct Generator:
             if index >= parameters.length: self.fail("too many arguments for " + what)
             if slots[index].is_present: self.fail(parameters[index].name + " given twice to " + what)
             slots[index] = Optional.present(argument.value)
-        mutable values = List[Value]()
+        mutable expressions = List[Expr]()
         for i in 0 until parameters.length:
             parameter = parameters[i]
             mutable chosen = slots[i]
             if not chosen.is_present: chosen = parameter.default
             given = chosen
                 otherwise return self.missing_argument(what, parameter.name)
-            computed = self.expression(given)
-            values.append(Value(operand: computed.operand, ty: self.check(parameter.ty, computed.ty)))
-        return values
+            expressions.append(given)
+        return expressions
 
-    function missing_argument(self, what: String, name: String) -> List[Value]:
+    function missing_argument(self, what: String, name: String) -> List[Expr]:
         self.fail(what + " needs " + name)
-        return List[Value]()
+        return List[Expr]()
 
-    function is_type_name(self, object: Expr, wanted: String) -> Bool:
-        match object.kind:
-            case name(value): return value == wanted and not self.lookup(value).is_present
-            case _: return false
+    # Mutable value-struct parameters receive the address of the argument.
+    function arrange(mutable self, parameters: List[ParameterInfo], arguments: List[Argument], what: String) -> List[Value]:
+        expressions = self.arrange_expressions(parameters, arguments, what)
+        mutable values = List[Value]()
+        for i in 0 until parameters.length:
+            parameter = parameters[i]
+            if parameter.by_reference:
+                address = self.address_of(expressions[i])
+                self.check(parameter.ty, address.ty)
+                values.append(Value(operand: address.operand, ty: "&" + parameter.ty))
+            else:
+                computed = self.expression(expressions[i])
+                values.append(Value(operand: computed.operand, ty: self.check(parameter.ty, computed.ty)))
+        return values
 
     function plain_name(self, object: Expr) -> String:
         match object.kind:
@@ -863,9 +1014,14 @@ struct Generator:
         if starts_with(value.ty, "Map[") and field_name == "count":
             return Value(operand: self.call("kern_map_count", List(value.operand)), ty: "Int")
         if starts_with(value.ty, "Optional[") and field_name == "is_present":
-            return Value(operand: self.load_field(value.operand, 0), ty: "Bool")
+            return Value(operand: self.tag_of(value.operand), ty: "Bool")
         index = self.field_index(value.ty, field_name)
-        return Value(operand: self.load_field(value.operand, index), ty: self.field_type(value.ty, field_name))
+        field_type = self.field_type(value.ty, field_name)
+        if self.is_value(value.ty):
+            operand = self.emit("extractvalue " + self.llvm_type(value.ty) + " " + value.operand + ", " + string(index))
+            return Value(operand: operand, ty: field_type)
+        address = self.member_address(self.heap_layout(value.ty), self.pointer(value.operand), index)
+        return Value(operand: self.load(field_type, address), ty: field_type)
 
     function call_expression(mutable self, callee: Expr, arguments: List[Argument]) -> Value:
         match callee.kind:
@@ -890,20 +1046,59 @@ struct Generator:
     function call_signature(mutable self, signature: Signature, values: List[Value]) -> Value:
         mutable list = List[String]()
         for value in values:
-            list.append("i64 " + value.operand)
-        operand = self.emit("call i64 " + signature.llvm + "(" + join(list, ", ") + ")")
+            if starts_with(value.ty, "&"): list.append("ptr " + value.operand)
+            else: list.append(self.llvm_type(value.ty) + " " + value.operand)
+        operand = self.emit("call " + self.result_type(signature.result) + " " + signature.llvm + "(" + join(list, ", ") + ")")
         return Value(operand: operand, ty: signature.result)
+
+    function call_external(mutable self, signature: Signature, values: List[Value]) -> Value:
+        mutable list = List[String]()
+        for value in values:
+            if value.ty == "Float": list.append("double " + self.to_double(value.operand))
+            else: list.append("i64 " + value.operand)
+        call_text = "call " + self.external_type(signature.result) + " " + "@" + signature.llvm + "(" + join(list, ", ") + ")"
+        if signature.result == "Unit":
+            self.out("  " + call_text)
+            return Value(operand: "0", ty: "Unit")
+        result = self.emit(call_text)
+        if signature.result == "Float": return Value(operand: self.from_double(result), ty: "Float")
+        return Value(operand: result, ty: signature.result)
+
+    function construct_struct(mutable self, name: String, arguments: List[Argument]) -> Value:
+        values = self.arrange(self.structs[name].fields, arguments, name)
+        if self.is_value(name):
+            llvm = self.llvm_type(name)
+            mutable aggregate = "poison"
+            for i in 0 until values.length:
+                field_llvm = self.llvm_type(values[i].ty)
+                aggregate = self.emit("insertvalue " + llvm + " " + aggregate + ", " + field_llvm + " " + values[i].operand + ", " + string(i))
+            return Value(operand: aggregate, ty: name)
+        mutable words = 0
+        for value in values:
+            words += self.leaves(value.ty)
+        object = self.allocate_words(words)
+        base = self.pointer(object)
+        layout = self.heap_layout(name)
+        for i in 0 until values.length:
+            self.store(values[i].ty, values[i].operand, self.member_address(layout, base, i))
+        return Value(operand: object, ty: name)
+
+    function integer_operands(mutable self, name: String, arguments: List[Argument]) -> List[String]:
+        mutable operands = List[String]()
+        for argument in arguments:
+            computed = self.expression(argument.value)
+            self.check("Int", computed.ty)
+            operands.append(computed.operand)
+        if operands.length != 2: self.fail(name + " takes 2 arguments")
+        return operands
 
     function call_named(mutable self, name: String, arguments: List[Argument]) -> Value:
         if self.functions.contains(name):
             signature = self.functions[name]
-            return self.call_signature(signature, self.arrange(signature.parameters, arguments, name))
-        if self.structs.contains(name):
-            values = self.arrange(self.structs[name].fields, arguments, name)
-            object = self.allocate_object(values.length)
-            for i in 0 until values.length:
-                self.store_field(object, i, values[i].operand)
-            return Value(operand: object, ty: name)
+            values = self.arrange(signature.parameters, arguments, name)
+            if signature.is_external: return self.call_external(signature, values)
+            return self.call_signature(signature, values)
+        if self.structs.contains(name): return self.construct_struct(name, arguments)
         for builtin in builtins:
             if builtin.name == name:
                 if arguments.length != builtin.parameters.length:
@@ -914,6 +1109,14 @@ struct Generator:
                     self.check(builtin.parameters[i], computed.ty)
                     operands.append(computed.operand)
                 return Value(operand: self.call(builtin.runtime, operands), ty: builtin.result)
+        if name == "bit_and" or name == "bit_or" or name == "bit_xor" or name == "shift_left" or name == "shift_right":
+            operands = self.integer_operands(name, arguments)
+            mutable instruction = "and"
+            if name == "bit_or": instruction = "or"
+            else if name == "bit_xor": instruction = "xor"
+            else if name == "shift_left": instruction = "shl"
+            else if name == "shift_right": instruction = "lshr"
+            return Value(operand: self.emit(instruction + " i64 " + operands[0] + ", " + operands[1]), ty: "Int")
         if name == "string":
             if arguments.length != 1: self.fail("string takes 1 argument")
             value = self.expression(arguments[0].value)
@@ -934,9 +1137,10 @@ struct Generator:
             text = self.call("kern_read_file", List(path.operand))
             found = self.emit("icmp ne i64 " + text + ", 0")
             tag = self.emit("zext i1 " + found + " to i64")
-            object = self.allocate_object(2)
-            self.store_field(object, 0, tag)
-            self.store_field(object, 1, text)
+            object = self.allocate_words(2)
+            base = self.pointer(object)
+            self.store("Int", tag, base)
+            self.store("Int", text, self.member_address("{ i64, i64 }", base, 1))
             return Value(operand: object, ty: "Optional[String]")
         if name == "List":
             list = self.call("kern_list_new", List[String]())
@@ -944,31 +1148,35 @@ struct Generator:
             for argument in arguments:
                 computed = self.expression(argument.value)
                 element = self.check(element, computed.ty)
-                self.call("kern_list_append", List(list, computed.operand))
+                self.call("kern_list_append", List(list, self.box(computed)))
             return Value(operand: list, ty: "List[" + element + "]")
         self.fail("unknown function " + name)
         return Value(operand: "0", ty: "Unit")
 
     function method_call(mutable self, object: Expr, method: String, arguments: List[Argument]) -> Value:
+        # A method that changes a value struct receives the address of a variable or field.
+        object_type = self.static_type(object)
+        if self.is_value(object_type) and self.structs[object_type].methods.contains(method):
+            signature = self.structs[object_type].methods[method]
+            if signature.parameters[0].by_reference:
+                address = self.address_of(object)
+                return self.call_method(signature, Value(operand: address.operand, ty: "&" + object_type), arguments, method)
         value = self.expression(object)
-        if self.structs.contains(value.ty):
-            methods = self.structs[value.ty].methods
-            if not methods.contains(method): self.fail(value.ty + " has no method " + method)
+        ty = value.ty
+        if self.structs.contains(ty):
+            methods = self.structs[ty].methods
+            if not methods.contains(method): self.fail(ty + " has no method " + method)
             signature = methods[method]
-            mutable rest = List[ParameterInfo]()
-            for i in 1 until signature.parameters.length:
-                rest.append(signature.parameters[i])
-            mutable values = List(value)
-            for arranged in self.arrange(rest, arguments, method):
-                values.append(arranged)
-            return self.call_signature(signature, values)
+            if signature.parameters[0].by_reference: self.fail(method + " changes its receiver, which must be a variable or field")
+            return self.call_method(signature, value, arguments, method)
         mutable operands = List(value.operand)
         mutable types = List[String]()
+        mutable computed_values = List[Value]()
         for argument in arguments:
             computed = self.expression(argument.value)
             operands.append(computed.operand)
             types.append(computed.ty)
-        ty = value.ty
+            computed_values.append(computed)
         if ty == "String" and method == "byte":
             self.arity(method, types, 1)
             self.check("Int", types[0])
@@ -980,12 +1188,13 @@ struct Generator:
             return Value(operand: self.call("kern_string_slice", operands), ty: "String")
         if starts_with(ty, "List[") and method == "append":
             self.arity(method, types, 1)
-            self.check(inner_type(ty, "List["), types[0])
-            self.call("kern_list_append", operands)
+            element = inner_type(ty, "List[")
+            self.check(element, types[0])
+            self.call("kern_list_append", List(value.operand, self.box(Value(operand: computed_values[0].operand, ty: element))))
             return Value(operand: "0", ty: "Unit")
         if starts_with(ty, "List[") and method == "pop":
             self.arity(method, types, 0)
-            return Value(operand: self.call("kern_list_pop", operands), ty: inner_type(ty, "List["))
+            return self.unbox(self.call("kern_list_pop", operands), inner_type(ty, "List["))
         if starts_with(ty, "Map[") and method == "contains":
             self.arity(method, types, 1)
             self.check("String", types[0])
@@ -996,12 +1205,21 @@ struct Generator:
         self.fail(ty + " has no method " + method)
         return value
 
+    function call_method(mutable self, signature: Signature, receiver: Value, arguments: List[Argument], method: String) -> Value:
+        mutable rest = List[ParameterInfo]()
+        for i in 1 until signature.parameters.length:
+            rest.append(signature.parameters[i])
+        mutable values = List(receiver)
+        for arranged in self.arrange(rest, arguments, method):
+            values.append(arranged)
+        return self.call_signature(signature, values)
+
     function arity(self, method: String, types: List[String], count: Int):
         if types.length != count: self.fail(method + " takes " + string(count) + " arguments")
 
 function generate(items: List[Item], path: String) -> String:
     mutable generator = Generator(path: path, structs: Map[StructInfo](), enums: Map[List[CaseInfo]](),
         functions: Map[Signature](), function_order: List[String](), constants: Map[ConstantInfo](),
-        strings: List[String](), output: List[String](), body: List[String](), allocas: List[String](),
-        scopes: List[Map[Local]](), loops: List[LoopLabels]())
+        value_structs: Map[Bool](), strings: List[String](), output: List[String](), body: List[String](),
+        allocas: List[String](), scopes: List[Map[Local]](), loops: List[LoopLabels]())
     return generator.generate(items)
