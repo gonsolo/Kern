@@ -1,0 +1,226 @@
+# Source text to tokens. Indentation becomes indent and dedent tokens; a more indented line
+# that does not follow a ':' continues the previous line.
+
+struct Token:
+    kind: String                # identifier, keyword, integer, float, text, operator, newline, indent, dedent, end
+    text: String = ""
+    integer: Int = 0
+    floating: Float = 0.0
+    line: Int = 0
+    column: Int = 0
+
+keywords = List("and", "as", "break", "case", "continue", "do", "else", "enum", "external", "false", "for", "from", "function", "if", "import", "in", "match", "mutable", "not", "or", "otherwise", "owned", "pass", "proof", "return", "struct", "theorem", "through", "true", "until", "while", "with")
+
+# Longest first, so that "->" wins over "-".
+operators = List("==", "!=", "<=", ">=", "->", "+=", "-=", "*=", "/=", "(", ")", "[", "]", ",", ":", ".", "+", "-", "*", "/", "%", "<", ">", "=")
+
+function code(character: String) -> Int:
+    return character.byte(0)
+
+function is_digit(c: Int) -> Bool:
+    return c >= 48 and c <= 57
+
+function is_letter(c: Int) -> Bool:
+    return (c >= 97 and c <= 122) or (c >= 65 and c <= 90) or c == 95
+
+function digit_value(c: Int) -> Int:
+    if is_digit(c): return c - 48
+    if c >= 97 and c <= 102: return c - 87
+    if c >= 65 and c <= 70: return c - 55
+    return 99
+
+struct Lexer:
+    source: String
+    path: String
+    tokens: List[Token]
+    indents: List[Int]
+    mutable depth: Int = 0
+    mutable position: Int = 0
+    mutable line: Int = 1
+    mutable line_start: Int = 0
+    mutable at_line_start: Bool = true
+
+    function fail(self, column: Int, message: String):
+        print_error(self.path + ":" + string(self.line) + ":" + string(column) + ": " + message)
+        exit(1)
+
+    function add(mutable self, kind: String, column: Int):
+        self.tokens.append(Token(kind: kind, line: self.line, column: column))
+
+    function last_kind(self) -> String:
+        if self.tokens.length == 0: return ""
+        return self.tokens[self.tokens.length - 1].kind
+
+    function last_is_colon(self) -> Bool:
+        if self.tokens.length == 0: return false
+        last = self.tokens[self.tokens.length - 1]
+        return last.kind == "operator" and last.text == ":"
+
+    function byte_at(self, index: Int) -> Int:
+        if index >= self.source.length: return 0
+        return self.source.byte(index)
+
+    # At the start of a line outside brackets: blank lines, indentation, newlines.
+    function line_start_tokens(mutable self) -> Bool:
+        mutable j = self.position
+        length = self.source.length
+        while j < length and self.source.byte(j) == 32:
+            j += 1
+        if j < length and self.source.byte(j) == 9:
+            self.fail(j - self.line_start + 1, "tabs are not allowed for indentation")
+        blank = j >= length or self.source.byte(j) == 10 or self.source.byte(j) == 35
+        if blank and j < length:
+            while j < length and self.source.byte(j) != 10:
+                j += 1
+            if j < length:
+                j += 1
+                self.line += 1
+                self.line_start = j
+            self.position = j
+            return true
+        mutable indent = 0
+        if j < length: indent = j - self.line_start
+        top = self.indents[self.indents.length - 1]
+        column = indent + 1
+        if indent > top:
+            if self.last_is_colon():
+                self.indents.append(indent)
+                self.tokens.append(Token(kind: "newline", line: self.line, column: 1))
+                self.add("indent", column)
+        else:
+            kind = self.last_kind()
+            if self.tokens.length > 0 and kind != "newline" and kind != "indent" and kind != "dedent":
+                self.tokens.append(Token(kind: "newline", line: self.line, column: 1))
+            while indent < self.indents[self.indents.length - 1]:
+                self.indents.pop()
+                self.add("dedent", column)
+            if indent != self.indents[self.indents.length - 1]:
+                self.fail(column, "indentation does not match any enclosing block")
+        self.at_line_start = false
+        self.position = j
+        return j < length
+
+    function string_literal(mutable self, column: Int):
+        mutable parts = List[String]()
+        self.position += 1
+        while true:
+            if self.position >= self.source.length or self.source.byte(self.position) == 10:
+                self.fail(column, "unterminated string")
+            b = self.source.byte(self.position)
+            if b == 34:
+                self.position += 1
+                break
+            if b == 92:
+                self.position += 1
+                e = self.byte_at(self.position)
+                if e == 110: parts.append(character(10))
+                else if e == 116: parts.append(character(9))
+                else if e == 92: parts.append("\\")
+                else if e == 34: parts.append("\"")
+                else if e == 48: parts.append(character(0))
+                else: self.fail(self.position - self.line_start + 1, "unknown escape")
+            else:
+                parts.append(character(b))
+            self.position += 1
+        self.tokens.append(Token(kind: "text", text: join(parts, ""), line: self.line, column: column))
+
+    function number(mutable self, column: Int):
+        c = self.source.byte(self.position)
+        mutable radix = 10
+        next = self.byte_at(self.position + 1)
+        if c == 48 and (next == 120 or next == 98):
+            if next == 120: radix = 16
+            else: radix = 2
+            self.position += 2
+        start = self.position
+        mutable is_float = false
+        mutable digits = List[String]()
+        while self.position < self.source.length:
+            b = self.source.byte(self.position)
+            after = self.byte_at(self.position + 1)
+            if b == 95:
+                self.position += 1
+            else if digit_value(b) < radix:
+                digits.append(character(b))
+                self.position += 1
+            else if radix == 10 and b == 46 and not is_float and is_digit(after):
+                is_float = true
+                digits.append(".")
+                self.position += 1
+            else if radix == 10 and (b == 101 or b == 69) and (is_digit(after) or after == 45 or after == 43):
+                is_float = true
+                digits.append("e")
+                digits.append(character(after))
+                self.position += 2
+            else:
+                break
+        text = join(digits, "")
+        if is_float:
+            self.tokens.append(Token(kind: "float", floating: parse_float(text), line: self.line, column: column))
+            return
+        mutable value = 0
+        for i in 0 until text.length:
+            value = value * radix + digit_value(text.byte(i))
+        self.tokens.append(Token(kind: "integer", integer: value, line: self.line, column: column))
+
+    function word(mutable self, column: Int):
+        start = self.position
+        while self.position < self.source.length:
+            b = self.source.byte(self.position)
+            if not (is_letter(b) or is_digit(b)): break
+            self.position += 1
+        text = self.source.slice(start, self.position)
+        mutable kind = "identifier"
+        for k in keywords:
+            if k == text: kind = "keyword"
+        self.tokens.append(Token(kind: kind, text: text, line: self.line, column: column))
+
+    function operator(mutable self, column: Int):
+        for op in operators:
+            end = self.position + op.length
+            if end <= self.source.length and self.source.slice(self.position, end) == op:
+                if op == "(" or op == "[": self.depth += 1
+                if (op == ")" or op == "]") and self.depth > 0: self.depth -= 1
+                self.tokens.append(Token(kind: "operator", text: op, line: self.line, column: column))
+                self.position = end
+                return
+        self.fail(column, "unexpected character '" + character(self.source.byte(self.position)) + "'")
+
+    function run(mutable self):
+        while self.position <= self.source.length:
+            if self.at_line_start and self.depth == 0:
+                if not self.line_start_tokens(): break
+                continue
+            if self.position >= self.source.length: break
+            c = self.source.byte(self.position)
+            column = self.position - self.line_start + 1
+            if c == 10:
+                self.position += 1
+                self.line += 1
+                self.line_start = self.position
+                self.at_line_start = true
+            else if c == 32 or c == 13:
+                self.position += 1
+            else if c == 35:
+                while self.position < self.source.length and self.source.byte(self.position) != 10:
+                    self.position += 1
+            else if c == 34:
+                self.string_literal(column)
+            else if is_digit(c):
+                self.number(column)
+            else if is_letter(c):
+                self.word(column)
+            else:
+                self.operator(column)
+        kind = self.last_kind()
+        if self.tokens.length > 0 and kind != "newline" and kind != "dedent":
+            self.tokens.append(Token(kind: "newline", line: self.line, column: 1))
+        while self.indents.length > 1:
+            self.indents.pop()
+            self.add("dedent", 1)
+        self.add("end", 1)
+
+function tokenize(source: String, path: String) -> List[Token]:
+    mutable lexer = Lexer(source: source, path: path, tokens: List[Token](), indents: List(0))
+    lexer.run()
+    return lexer.tokens

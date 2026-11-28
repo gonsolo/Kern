@@ -108,6 +108,8 @@ const RUNTIME: &[(&str, &str, bool)] = &[
     ("kern_string_from_float", "i64", true),
     ("kern_string_from_bool", "i64", true),
     ("kern_character", "i64", true),
+    ("kern_string_join", "i64, i64", true),
+    ("kern_parse_float", "i64", true),
     ("kern_print", "i64", false),
     ("kern_print_error", "i64", false),
     ("kern_list_new", "", true),
@@ -1155,6 +1157,8 @@ impl Codegen {
             ("panic", &[Type::Str], Type::Unit, "kern_panic"),
             ("float", &[Type::Int], Type::Float, "kern_float_from_int"),
             ("int", &[Type::Float], Type::Int, "kern_int_from_float"),
+            ("join", &[Type::List(Box::new(Type::Str)), Type::Str], Type::Str, "kern_string_join"),
+            ("parse_float", &[Type::Str], Type::Float, "kern_parse_float"),
         ];
         if let Some((_, parameters, result, runtime)) = simple.iter().find(|s| s.0 == name) {
             self.expect_arguments(name, arguments, parameters.len())?;
@@ -1178,6 +1182,12 @@ impl Codegen {
                     other => return self.error(format!("cannot make a string from {}", other.name())),
                 };
                 Ok((self.call(runtime, &[operand]), Type::Str))
+            }
+            "bits" => {
+                self.expect_arguments(name, arguments, 1)?;
+                let (operand, ty) = self.expression(&arguments[0].value)?;
+                self.check(&Type::Float, &ty)?;
+                Ok((operand, Type::Int))
             }
             "read_file" => {
                 self.expect_arguments(name, arguments, 1)?;

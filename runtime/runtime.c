@@ -91,6 +91,36 @@ value kern_string_from_bool(value b) {
     return b ? (value)make_string("true", 4) : (value)make_string("false", 5);
 }
 
+value kern_string_join(value list, value separator) {
+    List *l = (List *)list;
+    String *sep = (String *)separator;
+    int64_t total = 0;
+    for (int64_t i = 0; i < l->length; i++) total += ((String *)l->items[i])->length + (i ? sep->length : 0);
+    String *s = (String *)kern_allocate(sizeof(String));
+    s->bytes = (char *)kern_allocate(total + 1);
+    char *p = s->bytes;
+    for (int64_t i = 0; i < l->length; i++) {
+        if (i) { memcpy(p, sep->bytes, (size_t)sep->length); p += sep->length; }
+        String *part = (String *)l->items[i];
+        memcpy(p, part->bytes, (size_t)part->length);
+        p += part->length;
+    }
+    s->length = total;
+    return (value)s;
+}
+
+value kern_parse_float(value text) {
+    String *s = (String *)text;
+    char buffer[128];
+    int64_t n = s->length < 127 ? s->length : 127;
+    memcpy(buffer, s->bytes, (size_t)n);
+    buffer[n] = 0;
+    double d = strtod(buffer, 0);
+    value bits;
+    memcpy(&bits, &d, sizeof bits);
+    return bits;
+}
+
 value kern_character(value code) {
     char c = (char)code;
     return (value)make_string(&c, 1);

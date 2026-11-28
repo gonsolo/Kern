@@ -1,0 +1,567 @@
+# Tokens to the syntax tree, by recursive descent.
+
+from compiler.lexer import Token
+from compiler.ast import Item
+
+function expression(kind: ExprKind, line: Int) -> Expr:
+    return Expr(kind: kind, line: line)
+
+function statement(kind: StmtKind, line: Int) -> Stmt:
+    return Stmt(kind: kind, line: line)
+
+struct Parser:
+    tokens: List[Token]
+    path: String
+    mutable position: Int = 0
+
+    function fail(self, message: String):
+        token = self.tokens[self.position]
+        mutable found = token.kind
+        if token.text != "": found = found + " '" + token.text + "'"
+        print_error(self.path + ":" + string(token.line) + ":" + string(token.column) + ": " + message + " (found " + found + ")")
+        exit(1)
+
+    function peek(self) -> Token:
+        return self.tokens[self.position]
+
+    function peek_at(self, offset: Int) -> Token:
+        mutable index = self.position + offset
+        if index >= self.tokens.length: index = self.tokens.length - 1
+        return self.tokens[index]
+
+    function line(self) -> Int:
+        return self.tokens[self.position].line
+
+    function advance(mutable self) -> Token:
+        token = self.tokens[self.position]
+        if self.position < self.tokens.length - 1: self.position += 1
+        return token
+
+    function is_kind(self, kind: String) -> Bool:
+        return self.peek().kind == kind
+
+    function is_op(self, op: String) -> Bool:
+        token = self.peek()
+        return token.kind == "operator" and token.text == op
+
+    function is_keyword(self, keyword: String) -> Bool:
+        token = self.peek()
+        return token.kind == "keyword" and token.text == keyword
+
+    function accept_op(mutable self, op: String) -> Bool:
+        if self.is_op(op):
+            self.advance()
+            return true
+        return false
+
+    function accept_keyword(mutable self, keyword: String) -> Bool:
+        if self.is_keyword(keyword):
+            self.advance()
+            return true
+        return false
+
+    function expect_op(mutable self, op: String):
+        if not self.accept_op(op): self.fail("expected '" + op + "'")
+
+    function expect_keyword(mutable self, keyword: String):
+        if not self.accept_keyword(keyword): self.fail("expected '" + keyword + "'")
+
+    function expect_ident(mutable self) -> String:
+        if self.is_kind("identifier"): return self.advance().text
+        self.fail("expected a name")
+        return ""
+
+    function expect_newline(mutable self):
+        if self.is_kind("newline"):
+            self.advance()
+            return
+        if self.is_kind("dedent") or self.is_kind("end"): return
+        self.fail("expected the end of the line")
+
+    function expect_indent(mutable self, what: String):
+        if not self.is_kind("indent"): self.fail("expected " + what)
+        self.advance()
+
+    function skip_newlines(mutable self):
+        while self.is_kind("newline"):
+            self.advance()
+
+    function at_block_end(self) -> Bool:
+        return self.is_kind("dedent") or self.is_kind("end")
+
+    function parse_file(mutable self) -> List[Item]:
+        mutable items = List[Item]()
+        self.skip_newlines()
+        while not self.is_kind("end"):
+            items.append(self.parse_item())
+            self.skip_newlines()
+        return items
+
+    function parse_dotted(mutable self) -> List[String]:
+        mutable parts = List(self.expect_ident())
+        while self.accept_op("."):
+            parts.append(self.expect_ident())
+        return parts
+
+    function parse_item(mutable self) -> Item:
+        line = self.line()
+        if self.accept_keyword("from"):
+            module = self.parse_dotted()
+            self.expect_keyword("import")
+            self.expect_ident()
+            while self.accept_op(","):
+                self.expect_ident()
+            self.expect_newline()
+            return Item.import_module(module)
+        if self.accept_keyword("import"):
+            module = self.parse_dotted()
+            self.expect_newline()
+            return Item.import_module(module)
+        if self.is_keyword("struct"): return self.parse_struct()
+        if self.is_keyword("enum"): return self.parse_enum()
+        if self.accept_keyword("external"):
+            header = self.parse_function_header()
+            self.expect_newline()
+            return Item.external_item(header)
+        if self.is_keyword("function"): return Item.function_item(self.parse_function())
+        if self.is_keyword("theorem"): return self.parse_theorem()
+        name = self.expect_ident()
+        mutable ty: Optional[TypeName] = Optional.missing
+        if self.accept_op(":"): ty = Optional.present(self.parse_type())
+        self.expect_op("=")
+        value = self.parse_expr()
+        self.expect_newline()
+        return Item.constant(name, ty, value, line)
+
+    function parse_theorem(mutable self) -> Item:
+        line = self.line()
+        self.expect_keyword("theorem")
+        name = self.expect_ident()
+        self.expect_op(":")
+        self.expect_newline()
+        self.expect_indent("an indented statement")
+        mutable names = List[String]()
+        mutable types = List[TypeName]()
+        mutable assumption: Optional[Expr] = Optional.missing
+        mutable nested = false
+        if self.accept_keyword("for"):
+            if self.expect_ident() != "all": self.fail("expected 'for all'")
+            while true:
+                names.append(self.expect_ident())
+                self.expect_op(":")
+                types.append(self.parse_type())
+                if not self.accept_op(","): break
+            if self.accept_keyword("with"): assumption = Optional.present(self.parse_expr())
+            self.expect_op(":")
+            self.expect_newline()
+            self.expect_indent("an indented claim")
+            nested = true
+        claim = self.parse_claim()
+        self.expect_newline()
+        mutable levels = 1
+        if nested: levels = 2
+        for i in 0 until levels:
+            if not self.is_kind("dedent"): self.fail("expected the end of the theorem statement")
+            self.advance()
+        self.skip_newlines()
+        self.expect_keyword("proof")
+        mutable automatic = true
+        if self.accept_op(":"):
+            automatic = false
+            self.expect_newline()
+            self.expect_indent("indented proof steps")
+            while true:
+                self.skip_newlines()
+                if self.at_block_end():
+                    self.advance()
+                    break
+                self.parse_claim()
+                self.expect_newline()
+        else:
+            if self.expect_ident() != "by": self.fail("expected 'proof by automation' or 'proof:'")
+            if self.expect_ident() != "automation": self.fail("expected 'proof by automation' or 'proof:'")
+            self.expect_newline()
+        result = Theorem(name: name, variable_names: names, variable_types: types, assumption: assumption,
+                         claim: claim, automatic: automatic, line: line)
+        return Item.theorem_item(result)
+
+    function parse_claim(mutable self) -> Expr:
+        left = self.parse_expr()
+        if self.is_op("="):
+            line = self.line()
+            self.advance()
+            right = self.parse_expr()
+            return expression(ExprKind.binary("=", left, right), line)
+        return left
+
+    function parse_type(mutable self) -> TypeName:
+        name = join(self.parse_dotted(), ".")
+        mutable arguments = List[TypeName]()
+        if self.accept_op("["):
+            while true:
+                arguments.append(self.parse_type())
+                if not self.accept_op(","): break
+            self.expect_op("]")
+        return TypeName(name: name, arguments: arguments)
+
+    function parse_field(mutable self) -> Field:
+        self.accept_keyword("mutable")
+        name = self.expect_ident()
+        self.expect_op(":")
+        ty = self.parse_type()
+        mutable default: Optional[Expr] = Optional.missing
+        if self.accept_op("="): default = Optional.present(self.parse_expr())
+        return Field(name: name, ty: ty, default: default)
+
+    function parse_struct(mutable self) -> Item:
+        line = self.line()
+        self.expect_keyword("struct")
+        name = self.expect_ident()
+        self.expect_op(":")
+        self.expect_newline()
+        self.expect_indent("an indented struct body")
+        mutable fields = List[Field]()
+        mutable methods = List[Function]()
+        while true:
+            self.skip_newlines()
+            if self.at_block_end():
+                self.advance()
+                break
+            if self.is_keyword("function"):
+                methods.append(self.parse_function())
+            else if self.accept_keyword("pass"):
+                self.expect_newline()
+            else:
+                fields.append(self.parse_field())
+                self.expect_newline()
+        return Item.structure(name, fields, methods, line)
+
+    function parse_enum(mutable self) -> Item:
+        line = self.line()
+        self.expect_keyword("enum")
+        name = self.expect_ident()
+        self.expect_op(":")
+        self.expect_newline()
+        self.expect_indent("an indented enum body")
+        mutable cases = List[Case]()
+        while true:
+            self.skip_newlines()
+            if self.at_block_end():
+                self.advance()
+                break
+            self.expect_keyword("case")
+            while true:
+                case_name = self.expect_ident()
+                mutable fields = List[Field]()
+                if self.accept_op("("):
+                    if not self.is_op(")"):
+                        while true:
+                            fields.append(self.parse_field())
+                            if not self.accept_op(","): break
+                    self.expect_op(")")
+                cases.append(Case(name: case_name, fields: fields))
+                if not self.accept_op(","): break
+            self.expect_newline()
+        return Item.enumeration(name, cases, line)
+
+    function parse_function_header(mutable self) -> Function:
+        line = self.line()
+        self.expect_keyword("function")
+        name = self.expect_ident()
+        self.expect_op("(")
+        mutable parameters = List[Parameter]()
+        if not self.is_op(")"):
+            while true:
+                is_mutable = self.accept_keyword("mutable")
+                self.accept_keyword("owned")
+                parameter_name = self.expect_ident()
+                mutable ty: Optional[TypeName] = Optional.missing
+                if self.accept_op(":"): ty = Optional.present(self.parse_type())
+                mutable default: Optional[Expr] = Optional.missing
+                if self.accept_op("="): default = Optional.present(self.parse_expr())
+                parameters.append(Parameter(name: parameter_name, ty: ty, is_mutable: is_mutable, default: default))
+                if not self.accept_op(","): break
+        self.expect_op(")")
+        mutable result: Optional[TypeName] = Optional.missing
+        if self.accept_op("->"): result = Optional.present(self.parse_type())
+        return Function(name: name, parameters: parameters, result: result, body: List[Stmt](), line: line)
+
+    function parse_function(mutable self) -> Function:
+        header = self.parse_function_header()
+        self.expect_op(":")
+        body = self.parse_block()
+        return Function(name: header.name, parameters: header.parameters, result: header.result, body: body,
+                        line: header.line)
+
+    # After a ':' either an indented block or a single statement on the same line.
+    function parse_block(mutable self) -> List[Stmt]:
+        mutable body = List[Stmt]()
+        if self.is_kind("newline") and self.peek_at(1).kind == "indent":
+            self.advance()
+            self.advance()
+            while true:
+                self.skip_newlines()
+                if self.at_block_end():
+                    self.advance()
+                    break
+                body.append(self.parse_statement())
+            return body
+        body.append(self.parse_statement())
+        return body
+
+    function parse_fallback(mutable self) -> Optional[Stmt]:
+        if self.accept_keyword("otherwise"): return Optional.present(self.parse_statement())
+        return Optional.missing
+
+    function finish_binding(mutable self, name: String, is_mutable: Bool, ty: Optional[TypeName], line: Int) -> Stmt:
+        value = self.parse_expr()
+        fallback = self.parse_fallback()
+        if not fallback.is_present: self.expect_newline()
+        return statement(StmtKind.bind(name, is_mutable, ty, value, fallback), line)
+
+    function parse_statement(mutable self) -> Stmt:
+        line = self.line()
+        if self.accept_keyword("return"):
+            mutable value: Optional[Expr] = Optional.missing
+            if not (self.is_kind("newline") or self.at_block_end()): value = Optional.present(self.parse_expr())
+            self.expect_newline()
+            return statement(StmtKind.return_value(value), line)
+        if self.accept_keyword("break"):
+            self.expect_newline()
+            return statement(StmtKind.leave_loop, line)
+        if self.accept_keyword("continue"):
+            self.expect_newline()
+            return statement(StmtKind.next_iteration, line)
+        if self.accept_keyword("pass"):
+            self.expect_newline()
+            return statement(StmtKind.nothing, line)
+        if self.is_keyword("if"): return self.parse_if()
+        if self.accept_keyword("while"):
+            condition = self.parse_expr()
+            self.expect_op(":")
+            return statement(StmtKind.repeat_while(condition, self.parse_block()), line)
+        if self.accept_keyword("for"):
+            name = self.expect_ident()
+            self.expect_keyword("in")
+            iterable = self.parse_expr()
+            self.expect_op(":")
+            return statement(StmtKind.repeat_for(name, iterable, self.parse_block()), line)
+        if self.accept_keyword("match"): return self.parse_match(line)
+        if self.accept_keyword("mutable"):
+            name = self.expect_ident()
+            mutable ty: Optional[TypeName] = Optional.missing
+            if self.accept_op(":"): ty = Optional.present(self.parse_type())
+            self.expect_op("=")
+            return self.finish_binding(name, true, ty, line)
+        if self.is_kind("identifier") and self.peek_at(1).kind == "operator" and self.peek_at(1).text == ":":
+            name = self.advance().text
+            self.advance()
+            ty = self.parse_type()
+            self.expect_op("=")
+            return self.finish_binding(name, false, Optional.present(ty), line)
+        target = self.parse_expr()
+        token = self.peek()
+        if token.kind == "operator" and (token.text == "=" or token.text == "+=" or token.text == "-=" or token.text == "*=" or token.text == "/="):
+            self.advance()
+            match target.kind:
+                case name(value):
+                    if token.text == "=": return self.finish_binding(value, false, Optional.missing, line)
+                case _: pass
+            value = self.parse_expr()
+            self.expect_newline()
+            return statement(StmtKind.assign(target, token.text, value), line)
+        fallback = self.parse_fallback()
+        if not fallback.is_present: self.expect_newline()
+        return statement(StmtKind.evaluate(target, fallback), line)
+
+    function parse_match(mutable self, line: Int) -> Stmt:
+        value = self.parse_expr()
+        self.expect_op(":")
+        self.expect_newline()
+        self.expect_indent("indented cases")
+        mutable arms = List[MatchArm]()
+        while true:
+            self.skip_newlines()
+            if self.at_block_end():
+                self.advance()
+                break
+            self.expect_keyword("case")
+            mutable patterns = List(self.parse_pattern())
+            while self.accept_op(","):
+                patterns.append(self.parse_pattern())
+            self.expect_op(":")
+            arms.append(MatchArm(patterns: patterns, body: self.parse_block()))
+        return statement(StmtKind.choose(value, arms), line)
+
+    function parse_if(mutable self) -> Stmt:
+        line = self.line()
+        self.expect_keyword("if")
+        condition = self.parse_expr()
+        self.expect_op(":")
+        then = self.parse_block()
+        mutable offset = 0
+        while self.peek_at(offset).kind == "newline":
+            offset += 1
+        else_token = self.peek_at(offset)
+        if else_token.kind == "keyword" and else_token.text == "else": self.position += offset
+        mutable else_body = List[Stmt]()
+        if self.accept_keyword("else"):
+            if self.is_keyword("if"):
+                else_body.append(self.parse_if())
+            else:
+                self.expect_op(":")
+                else_body = self.parse_block()
+        return statement(StmtKind.branch(condition, then, else_body), line)
+
+    function parse_pattern(mutable self) -> Pattern:
+        token = self.peek()
+        if token.kind == "identifier" and token.text == "_":
+            self.advance()
+            return Pattern.wildcard
+        if token.kind == "identifier":
+            self.advance()
+            mutable bindings = List[String]()
+            if self.accept_op("("):
+                if not self.is_op(")"):
+                    while true:
+                        bindings.append(self.expect_ident())
+                        if not self.accept_op(","): break
+                self.expect_op(")")
+            return Pattern.variant(token.text, bindings)
+        return Pattern.literal(self.parse_unary())
+
+    function parse_expr(mutable self) -> Expr:
+        return self.parse_or()
+
+    function parse_or(mutable self) -> Expr:
+        mutable left = self.parse_and()
+        while self.is_keyword("or"):
+            line = self.line()
+            self.advance()
+            left = expression(ExprKind.binary("or", left, self.parse_and()), line)
+        return left
+
+    function parse_and(mutable self) -> Expr:
+        mutable left = self.parse_not()
+        while self.is_keyword("and"):
+            line = self.line()
+            self.advance()
+            left = expression(ExprKind.binary("and", left, self.parse_not()), line)
+        return left
+
+    function parse_not(mutable self) -> Expr:
+        if self.is_keyword("not"):
+            line = self.line()
+            self.advance()
+            return expression(ExprKind.unary("not", self.parse_not()), line)
+        return self.parse_comparison()
+
+    function parse_comparison(mutable self) -> Expr:
+        left = self.parse_range()
+        token = self.peek()
+        if token.kind != "operator": return left
+        op = token.text
+        if op == "==" or op == "!=" or op == "<" or op == "<=" or op == ">" or op == ">=":
+            line = self.line()
+            self.advance()
+            return expression(ExprKind.binary(op, left, self.parse_range()), line)
+        return left
+
+    function parse_range(mutable self) -> Expr:
+        start = self.parse_additive()
+        mutable inclusive = false
+        if self.is_keyword("through"): inclusive = true
+        else if not self.is_keyword("until"): return start
+        line = self.line()
+        self.advance()
+        return expression(ExprKind.range(start, self.parse_additive(), inclusive), line)
+
+    function parse_additive(mutable self) -> Expr:
+        mutable left = self.parse_multiplicative()
+        while self.is_op("+") or self.is_op("-"):
+            line = self.line()
+            op = self.advance().text
+            left = expression(ExprKind.binary(op, left, self.parse_multiplicative()), line)
+        return left
+
+    function parse_multiplicative(mutable self) -> Expr:
+        mutable left = self.parse_unary()
+        while self.is_op("*") or self.is_op("/") or self.is_op("%"):
+            line = self.line()
+            op = self.advance().text
+            left = expression(ExprKind.binary(op, left, self.parse_unary()), line)
+        return left
+
+    function parse_unary(mutable self) -> Expr:
+        if self.is_op("-"):
+            line = self.line()
+            self.advance()
+            return expression(ExprKind.unary("-", self.parse_unary()), line)
+        return self.parse_postfix()
+
+    function parse_arguments(mutable self) -> List[Argument]:
+        mutable arguments = List[Argument]()
+        if not self.is_op(")"):
+            while true:
+                mutable label: Optional[String] = Optional.missing
+                next = self.peek_at(1)
+                if self.is_kind("identifier") and next.kind == "operator" and next.text == ":":
+                    label = Optional.present(self.advance().text)
+                    self.advance()
+                self.accept_keyword("mutable")
+                arguments.append(Argument(label: label, value: self.parse_expr()))
+                if not self.accept_op(","): break
+        self.expect_op(")")
+        return arguments
+
+    function parse_postfix(mutable self) -> Expr:
+        mutable value = self.parse_primary()
+        while true:
+            line = self.line()
+            if self.accept_op("("):
+                value = expression(ExprKind.call(value, self.parse_arguments()), line)
+            else if self.accept_op("."):
+                value = expression(ExprKind.field(value, self.expect_ident()), line)
+            else if self.is_op("["):
+                # Name[Type, …] is a generic instantiation; anything else indexes.
+                mutable generic = false
+                match value.kind:
+                    case name(text):
+                        first = text.byte(0)
+                        generic = first >= 65 and first <= 90
+                    case _: pass
+                self.advance()
+                if generic:
+                    mutable arguments = List(self.parse_type())
+                    while self.accept_op(","):
+                        arguments.append(self.parse_type())
+                    self.expect_op("]")
+                    value = expression(ExprKind.generic(value, arguments), line)
+                else:
+                    index = self.parse_expr()
+                    self.expect_op("]")
+                    value = expression(ExprKind.index(value, index), line)
+            else:
+                return value
+        return value
+
+    function parse_primary(mutable self) -> Expr:
+        line = self.line()
+        token = self.advance()
+        if token.kind == "integer": return expression(ExprKind.integer(token.integer), line)
+        if token.kind == "float": return expression(ExprKind.floating(token.floating), line)
+        if token.kind == "text": return expression(ExprKind.text(token.text), line)
+        if token.kind == "identifier": return expression(ExprKind.name(token.text), line)
+        if token.kind == "keyword" and token.text == "true": return expression(ExprKind.boolean(true), line)
+        if token.kind == "keyword" and token.text == "false": return expression(ExprKind.boolean(false), line)
+        if token.kind == "operator" and token.text == "(":
+            inner = self.parse_expr()
+            self.expect_op(")")
+            return inner
+        self.position -= 1
+        self.fail("expected an expression")
+        return expression(ExprKind.integer(0), line)
+
+function parse(tokens: List[Token], path: String) -> List[Item]:
+    mutable parser = Parser(tokens: tokens, path: path)
+    return parser.parse_file()

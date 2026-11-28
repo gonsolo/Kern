@@ -1,0 +1,28 @@
+# The Kern compiler, stage 1: parse, build and prove.
+
+from compiler.lexer import tokenize
+from compiler.parser import parse
+
+function parse_path(path: String) -> List[Item]:
+    source = read_file(path)
+        otherwise return fail_with_empty(path + ": cannot read the file")
+    return parse(tokenize(source, path), path)
+
+function fail_with_empty(message: String) -> List[Item]:
+    print_error(message)
+    exit(1)
+    return List[Item]()
+
+function main(arguments: List[String]) -> Int:
+    usage = "usage: kern parse FILE… | kern build FILE [-o OUTPUT] [--root DIRECTORY] [--runtime FILE] | kern prove FILE"
+    if arguments.length < 2:
+        print_error(usage)
+        return 2
+    command = arguments[0]
+    if command == "parse":
+        for i in 1 until arguments.length:
+            items = parse_path(arguments[i])
+            print(arguments[i] + ": " + string(items.length) + " items")
+        return 0
+    print_error(usage)
+    return 2

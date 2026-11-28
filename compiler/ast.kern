@@ -1,0 +1,93 @@
+# The syntax tree.
+
+struct TypeName:
+    name: String
+    arguments: List[TypeName]
+
+struct Parameter:
+    name: String
+    ty: Optional[TypeName]
+    is_mutable: Bool
+    default: Optional[Expr]
+
+struct Function:
+    name: String
+    parameters: List[Parameter]
+    result: Optional[TypeName]
+    body: List[Stmt]
+    line: Int
+
+struct Field:
+    name: String
+    ty: TypeName
+    default: Optional[Expr]
+
+struct Case:
+    name: String
+    fields: List[Field]
+
+struct Theorem:
+    name: String
+    variable_names: List[String]
+    variable_types: List[TypeName]
+    assumption: Optional[Expr]
+    claim: Expr
+    automatic: Bool
+    line: Int
+
+enum Item:
+    case import_module(module: List[String])
+    case structure(name: String, fields: List[Field], methods: List[Function], line: Int)
+    case enumeration(name: String, cases: List[Case], line: Int)
+    case function_item(value: Function)
+    case external_item(value: Function)
+    case constant(name: String, ty: Optional[TypeName], value: Expr, line: Int)
+    case theorem_item(value: Theorem)
+
+struct Argument:
+    label: Optional[String]
+    value: Expr
+
+enum ExprKind:
+    case integer(value: Int)
+    case floating(value: Float)
+    case text(value: String)
+    case boolean(value: Bool)
+    case name(value: String)
+    case field(object: Expr, name: String)
+    case index(container: Expr, index: Expr)
+    case call(callee: Expr, arguments: List[Argument])
+    case binary(operator: String, left: Expr, right: Expr)
+    case unary(operator: String, operand: Expr)
+    case range(start: Expr, end: Expr, inclusive: Bool)
+    case generic(base: Expr, arguments: List[TypeName])
+
+struct Expr:
+    kind: ExprKind
+    line: Int
+
+enum Pattern:
+    case wildcard
+    case variant(name: String, bindings: List[String])
+    case literal(value: Expr)
+
+struct MatchArm:
+    patterns: List[Pattern]
+    body: List[Stmt]
+
+enum StmtKind:
+    case bind(name: String, is_mutable: Bool, ty: Optional[TypeName], value: Expr, fallback: Optional[Stmt])
+    case assign(target: Expr, operator: String, value: Expr)
+    case evaluate(value: Expr, fallback: Optional[Stmt])
+    case return_value(value: Optional[Expr])
+    case branch(condition: Expr, then: List[Stmt], else_body: List[Stmt])
+    case repeat_while(condition: Expr, body: List[Stmt])
+    case repeat_for(name: String, iterable: Expr, body: List[Stmt])
+    case choose(value: Expr, arms: List[MatchArm])
+    case leave_loop
+    case next_iteration
+    case nothing
+
+struct Stmt:
+    kind: StmtKind
+    line: Int

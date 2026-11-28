@@ -47,7 +47,7 @@ fn build(main: &Path, root: &Path, output: &Path) -> Result<(), String> {
     let ir = codegen::Codegen::new().generate(&items).map_err(|e| format!("{}:{}", main.display(), e))?;
     let ir_path = output.with_extension("ll");
     std::fs::write(&ir_path, ir).map_err(|e| e.to_string())?;
-    let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime/runtime.c");
+    let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("../runtime/runtime.c");
     let status = Command::new("clang")
         .args(["-O1", "-w", "-o"])
         .arg(output)
