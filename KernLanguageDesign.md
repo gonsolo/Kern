@@ -23,7 +23,7 @@ Non-goals: Python compatibility, dynamic typing, and a garbage collector.
 3. **Square brackets mean compile time.** Anything in `[ ]` is known when compiling and costs nothing at runtime: `Film[width, height]`, `Pdf[SolidAngle]`.
 4. **Mechanisms in the language, concepts in libraries.** The language provides ownership, effects, dependent types, autodiff and verified transformations. Measures, units, coordinate spaces and schedule vocabularies are ordinary library code.
 5. **Layers are optional.** Specifications, proofs and schedules are added where they pay off, never required.
-6. **Trust a small kernel, not the tools.** Tactics, solvers, optimisers and AI-written proofs may be wrong; only the proof kernel and the specifications are trusted.
+6. **Trust a small kernel, not the tools.** Tactics, solvers, optimisers and AI-written proofs may be wrong; they are checked by the proof kernel. Everything else that is trusted is listed and named (§7).
 
 ## 3. Syntax basics
 
@@ -136,6 +136,8 @@ let image = with random_seed(42) do render(scene)
 ```
 
 - A random number generator is an owned resource, so the same samples cannot be reused by accident.
+- **Meaning for proofs:** a program that `uses Random` denotes a distribution. Its expectation is an integral over [0, 1]ⁿ, so unbiasedness is a theorem of the form E[estimator] = integral. Radiance-like values live in the extended non-negative reals ℝ≥0∞, which removes every "radiance is finite" hypothesis. Sampler failure (a rejected sample, a direction below the horizon) has an explicit representation in the distribution.
+- **Independence is assumed:** a deterministic generator such as splitmix64 can be proved to have its range, bijectivity and uniform counts per period, but not to produce independent numbers. "Independent uniforms" is an assumption in the trusted base (§7).
 
 ## 7. Specifications and proofs
 
@@ -145,7 +147,7 @@ Kern has two tiers of verification.
 
 ```kern
 function power_heuristic(a: Pdf[M], b: Pdf[M]) -> Float32
-    requires a > 0
+    requires a > 0 or b > 0
     ensures 0 <= result <= 1
 {
     return a² / (a² + b²)
@@ -156,25 +158,56 @@ function power_heuristic(a: Pdf[M], b: Pdf[M]) -> Float32
 
 ```kern
 theorem power_heuristic_sums_to_one:
-    for all a, b: Pdf[M] with a > 0:
-        power_heuristic(a, b) + power_heuristic(b, a) == 1
+    for all a, b: Pdf[M] with a > 0 or b > 0:
+        power_heuristic(a, b) + power_heuristic(b, a) = 1
 proof
     a² / (a² + b²) + b² / (a² + b²)
-        == (a² + b²) / (a² + b²)
-        == 1                          since a² + b² > 0
+        = (a² + b²) / (a² + b²)
+        = 1                           since a² + b² > 0
 end
 ```
 
 Where nobody needs to read the steps, `proof by automation` is enough.
 
-- **Trusted base:** only the proof kernel and the specifications. Tactics, solvers and AI-written proofs are checked, not trusted.
-- **Floats versus reals:** specifications hold over the real numbers by default. A floating-point error bound is a separate, optional proof where it matters.
-- **Termination:** functions used in proofs must terminate, shown by a `decreasing` measure. Functions that may run forever carry the `Diverge` effect and cannot appear in proofs.
+- **Equality:** inside `theorem` blocks, `=` is mathematical equality; `==` stays the Boolean test everywhere.
+- **Coverage:** the condition `a > 0 or b > 0` says that at least one strategy can produce the sample. Wrong coverage assumptions are where bugs in multiple importance sampling hide.
+
+**Trusted base.** Tactics, solvers and AI-written proofs are checked, not trusted. What is trusted is listed, and each item is named in the theorems that depend on it:
+
+- the proof kernel and the specifications;
+- the floating-point model: Float32 approximates ℝ on the operations used;
+- independence of the random number generator's output (§6);
+- facts about input data that no checker verifies;
+- custom derivatives such as `trace_replay` (§8);
+- the code generator, MLIR and LLVM, and the GPU driver.
+
+**Floats versus reals.** One program has both meanings:
+
+- Code is written once over a scalar type class. Proofs interpret it at ℝ, execution at Float32, and the code generator emits that same term. Tests compare the generated GPU code bit for bit against a reference Float32 evaluation on random inputs.
+- Literals, `absolute`, `floor` and division have defined Float32 semantics, tested against both interpretations. Bugs live in this gap: a code generator that turns every negative literal into −0 leaves the ℝ meaning correct and the GPU wrong, and no proof notices.
+- A floating-point error bound is a separate, optional proof where it matters.
+- No reassociation or contraction into fused multiply-add happens unless a schedule asks for it (§10).
+
+**Measurability.** Every function in an expectation needs a measurability proof, including loops, BVH traversal and texture lookups with `floor`. The pure fragment is measurable by construction: the compiler emits a closure lemma for each construct, so `proof by automation` does not drown in these obligations.
+
+**Checked hypotheses about input data.** Theorems need facts about data from the host: BVH layout, boxes that contain their triangles, CDF tables that are monotone and end at 1, index ranges.
 
 ```kern
+hypothesis BvhOk(mesh) checked by bvh_check
+```
+
+- `bvh_check` returns a Boolean. The compiler generates the soundness obligation (`bvh_check(mesh) == true` implies `BvhOk(mesh)`) and calls the checker at startup, so corrupted data fails the check instead of breaking the theorem.
+- Checkers that only compare stored values are exact in Float32. Where a check needs arithmetic (instance transforms), boxes are padded by a margin, and "Float32 error below the margin" is a named assumption.
+
+**Termination.** Functions used in proofs must terminate. Most kernel code uses bounded loops, which are total for free and suit GPUs. Recursive code shows termination with a `decreasing` measure. Functions that may run forever carry the `Diverge` effect and cannot appear in proofs.
+
+```kern
+repeat at most node_count + triangle_count + 1 times { ... }   // BVH traversal
 function depth(node: Bvh) -> Natural decreasing node.size { ... }
 function render_loop() uses Console, Submit, Diverge { repeat forever { ... } }
 ```
+
+A bounded loop may come with a proof that its bound suffices; without one, running out of iterations is a defined result, not an error.
 
 - **Ghost code** (specification-only variables and loop invariants) is erased at runtime.
 - **Property-based testing** comes before proving: random tests and counterexample search find false claims in seconds.
@@ -195,7 +228,7 @@ let error, slope = value and gradient of loss(material, target)
 - **Why linearity matters:** transposition is only valid for linear functions, and multiplicity 1 in the type system guarantees it.
 - **What is proven:** the core transformation is proven correct once, over the real numbers, for all programs, and each primitive's derivative rule is proven in Lean. Floating-point behaviour and custom derivatives are not covered by that proof. The engine is also tested against finite differences with property-based tests (§7).
 - **Ownership feeds the engine:** the ownership checker tells the engine which arguments a call reads and which it overwrites. Tapes stay small, and calls through functions that touch memory, the weak spot of Enzyme-style autodiff, are handled precisely.
-- **Non-smooth functions** (branches, `max`, visibility) use an "almost everywhere" semantics. Edge sampling and reparametrisation for rendering belong in libraries.
+- **Non-smooth functions** (branches, `max`, visibility) use an "almost everywhere" semantics. The null sets are stated explicitly, with the inputs and the measure they refer to; these arguments are real work, not boilerplate. Edge sampling and reparametrisation for rendering belong in libraries.
 
 **Differentiable types.** The `Differentiable` trait has an associated `Tangent` type. The compiler synthesises it for structs; fields whose types are not differentiable are left out of the tangent.
 
@@ -310,7 +343,7 @@ function main() uses Files, Console, Submit {
 
 ## 10. Schedules
 
-What a function computes and how it runs are written separately. A schedule is a sequence of program transformations, each proven to preserve meaning over the real numbers, so a schedule can make code faster but never change what it computes. In floating point, reordering a reduction changes the bits, so transformations that reassociate arithmetic are opt-in, with an optional proof that bounds the floating-point error (§7).
+What a function computes and how it runs are written separately. A schedule is a sequence of program transformations, each proven to preserve meaning over the real numbers, so a schedule can make code faster but never change what it computes. In floating point, reordering a reduction or contracting into fused multiply-add changes the bits, so these transformations are opt-in, with an optional proof that bounds the floating-point error (§7).
 
 ```kern
 function blur3(image: Image[Float32]) -> Image[Float32] {
@@ -343,10 +376,14 @@ These concepts are ordinary library code, built on the language's mechanisms.
 | Area | Examples | What the types catch |
 | --- | --- | --- |
 | Measures and probability | `Pdf[SolidAngle]`, `Pdf[Area]`, `to_area` | adding pdfs in different measures; a missing Jacobian |
+| Samplers | `Sampler[M]`: a program, its density against measure `M`, and an `IsSampler` proof | a density that does not match what the program samples |
+| Multiple importance sampling | `mis(strategies)`, weights computed from the strategies that run | a weight that names a strategy that is not run |
 | Coordinate spaces | `Point[World]`, `Vector[Object]`, `Normal[Tangent]` | mixing spaces; transforming normals like points |
 | Units | metres, seconds, radiance, irradiance | adding quantities of different dimensions |
 | Colour | `Color[Linear]`, `Color[sRGB]` | blending in the wrong colour space |
 | Numbers | `Float16`, `BFloat16`, `Float32`, fixed-point, `UInt[7]`, intervals | narrowing without a conversion |
+
+Measure types alone are not enough. In a study of 23 real bugs in multiple importance sampling in pbrt, Mitsuba, MoonRay and other renderers, measure types excluded 3; computing the weights from the list of strategies actually run excluded 4 more. Hence the sampler and MIS types.
 
 A measure mismatch is reported in plain words:
 
@@ -415,6 +452,7 @@ The compiler has one front end and three outputs: proofs, gradients and GPU code
 ```
 
 - **Reference semantics as a test oracle:** the translation to pure code gives an executable reference interpreter for free. Every kernel runs both on the GPU and in the interpreter, and the outputs are compared. Most driver bugs are found this way, so the test harness comes before the optimiser.
+- **Validated lowering:** the code generator is not trusted as a whole. The core is lowered to a small typed IR whose denotation is checked against the core by the Lean kernel, function by function; only a small printer from that IR to MLIR remains trusted. This is translation validation for lowering, unrelated to the second autodiff engine that §8 rules out.
 
 - **Structured control flow in the core:** loops and branches stay structured, and each structured operation has a reverse rule from the start.
 - **One exit decision per loop:** a core invariant; `break`, `continue` and early `return` are normalised into exit flags before autodiff. In the Mojo compiler, functions in a single block plus `break` and `continue` needed the largest piece of glue code for Enzyme-MLIR, about 630 lines.
@@ -441,11 +479,12 @@ Most parts exist and can be reused:
 ## 14. Open questions and next steps
 
 - **Name:** "Kern" is a working name. "Kerning" in typography and existing projects with similar names may collide.
-- **Equality in proofs:** keep `==` everywhere, or allow `=` as mathematical equality inside `theorem` blocks?
+- **Division by zero:** Lean gives 1 / 0 = 0, Float32 gives ∞. Either division is partial and every division carries a proof obligation, or the real semantics models ∞ explicitly. A BVH slab test is correct in Float32 but needs an almost-everywhere argument over ℝ (axis-parallel rays form a null set).
+- **One verification tier first:** proofs embedded in Lean plus decision procedures may be enough for v1. A separate SMT tier doubles the semantics work.
 - **User-defined schedules:** are user-defined, verified transformations needed in v1, or are the built-in ones enough?
 - **Graphics stages:** what form vertex, fragment and ray-tracing stages take, next to `kernel`.
 - **Floating-point proofs:** which automation (interval arithmetic, FPTaylor-style bounds) should the standard library offer?
-- **Interoperability:** C ABI first, then Python bindings and calls into CUDA and C++ libraries.
+- **Interoperability:** C ABI first, then calls into CUDA and C++ libraries.
 - **Tooling:** reproducible package manager, language server, formatter, GPU debugger, fast incremental compilation with proof caching.
 
 Deferred past v1:
@@ -454,6 +493,7 @@ Deferred past v1:
 - The NVIDIA and AMD backends.
 - Schedule vocabularies in libraries.
 - A `Network` effect, which the target domains do not need.
+- Python bindings.
 
 Next steps:
 
