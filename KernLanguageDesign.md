@@ -114,18 +114,19 @@ A signature says what goes in, what comes out, and, with `uses`, what the functi
 ```kern
 function shade(hit: Hit, outgoing: Vector[World]) -> Radiance        // pure
 function trace(scene: Scene, ray: Ray) -> Radiance uses Random
-function main() uses Files, Console, GPU { ... }
+function main() uses Files, Console, Submit { ... }
 ```
 
 | Effect | Meaning |
 | --- | --- |
 | (none) | pure: the same inputs always give the same result |
 | `Random` | draws random numbers |
-| `Files`, `Console`, `Network` | input and output |
-| `GPU` | runs on the graphics card |
+| `Files`, `Console` | input and output |
+| `Submit` | launches work on a device such as the GPU |
 | `Diverge` | may run forever |
 | `Panic` | may stop with an error |
 
+- **Where code runs is not an effect.** A pure function such as `shade` runs on the host and on the GPU alike. Code that only runs on the GPU says so with `on GPU` or `kernel` (§9); the host side that launches it uses `Submit`.
 - **For the reader:** the signature shows what a function does without reading its body.
 - **For the compiler:** only pure functions can be proven or freely parallelised. Differentiation also accepts `Random`, under fixed randomness (§8).
 - **Handlers** decide where an effect comes from. A fixed seed makes a render reproducible:
@@ -172,7 +173,7 @@ Where nobody needs to read the steps, `proof by automation` is enough.
 
 ```kern
 function depth(node: Bvh) -> Natural decreasing node.size { ... }
-function render_loop() uses Console, GPU, Diverge { repeat forever { ... } }
+function render_loop() uses Console, Submit, Diverge { repeat forever { ... } }
 ```
 
 - **Ghost code** (specification-only variables and loop invariants) is erased at runtime.
@@ -231,7 +232,7 @@ let slope = with random_seed(s) do gradient of render_loss(scene, target)
 
 The squared error of a noisy render is a biased loss: the gradient of E[(I − T)²] contains Var[I], which pulls the optimisation toward dark images. The standard library provides `decorrelated_squared_error`, which takes the residual and the gradient from two independent renders.
 
-**Parallel loops.** In reverse mode, a read of shared data inside `parallel for` becomes a concurrent write to its gradient. The engine emits these adjoints as reductions, either atomics or per-thread sums added at the end, so the reverse sweep stays race-free (§9).
+**Parallel loops.** In reverse mode, a read of shared data inside `parallel for` becomes a concurrent write to its gradient. The engine emits these adjoints as reductions, so the reverse sweep stays race-free (§9). By default the reduction is deterministic: per-thread partial sums combined in a fixed-order tree, so a fixed seed still gives the same gradient bit for bit. Atomics are faster but nondeterministic in floating point; a schedule opts into them.
 
 **Checkpointing.** The default tape grows with the length of the computation, per thread: for a path tracer, with path length. A schedule (§10) trades memory for recomputation.
 
@@ -242,7 +243,7 @@ Kern has two levels of GPU code.
 **Data-parallel loops**, race-free by construction (as in Futhark). Most code lives here.
 
 ```kern
-function accumulate(samples: Tensor[Color, n], mutable film: Tensor[Color, n]) uses GPU {
+function accumulate(samples: Tensor[Color, n], mutable film: Tensor[Color, n]) on GPU {
     parallel for i in 0 until n {
         film[i] += samples[i]
     }
@@ -254,24 +255,62 @@ The compiler proves that each iteration writes only its own element.
 **Explicit kernels** with thread indices, shared memory and barriers (as in Mojo and CUDA):
 
 ```kern
-kernel function blur(source: Image[Float32], mutable destination: Image[Float32]) uses GPU
+kernel function blur(source: Image[Float32], mutable destination: Image[Float32])
+    requires destination.width % 16 == 0 and destination.height % 16 == 0
     grid (destination.width / 16, destination.height / 16)
     block (16, 16)
 {
     shared tile: Array[Array[Float32, 18], 18]
-    tile.load_with_border(source, block_origin())    // each thread writes its own cell
-    barrier                                          // tile becomes readable by all threads
+    for cell in tile.cells.partition(threads) {      // 324 cells split over 256 threads
+        tile[cell] = source.clamped(block_origin() + cell - (1, 1))
+    }
+    barrier[Workgroup]                               // tile becomes readable by all threads
     destination[global_index()] = tile.box_filter(local_index())
 }
 ```
 
-- **Race freedom through ownership:** each thread owns a disjoint part of the output; shared memory changes state at each barrier, so reading the tile before the barrier is a type error. The research language Descend showed this approach works.
+- **Race freedom through ownership:** each thread owns a disjoint part of the output, and `partition` makes the split of the tile explicit. Shared memory changes state at each barrier, so reading the tile before the barrier is a type error. The research language Descend showed this approach works.
+- **Grids divide evenly:** the `requires` clause rules out a grid that silently drops the last partial block; without it, the kernel needs a bounds guard.
 - **Race freedom in gradients:** in reverse mode, a shared read becomes a write to a shared gradient. The autodiff engine emits these as reductions (§8), so the guarantee also holds in the reverse sweep.
-- **Backends** through MLIR: NVIDIA (NVVM), AMD (ROCDL) and Vulkan (SPIR-V).
+
+**Memory model.** Barriers and atomics carry a scope and an ordering as compile-time parameters, following the Vulkan memory model:
+
+```kern
+barrier[Workgroup]
+atomic.add[Device, Release](counter, 1)
+```
+
+Scopes are `Subgroup`, `Workgroup`, `Device` and `QueueFamily`; orderings are `Relaxed`, `Acquire`, `Release` and `AcquireRelease`. A barrier is an ownership transfer: before it, each thread owns its own cells of the tile; after it, all threads may read the whole tile.
+
+**Uniformity.** A barrier in divergent control flow is undefined behaviour. Texture sampling with implicit level of detail and screen-space derivatives need the whole 2×2 quad of threads active, and subgroup operations need all their threads. Kern tracks uniformity in the types (`Uniform[T]`) and rejects `barrier`, implicit-derivative `sample` and subgroup operations under a branch on a non-uniform value.
+
+**Host and device.** Submitting work is an ownership transfer:
+
+```kern
+function main() uses Files, Console, Submit {
+    let job = gpu.submit(render_frame, move buffers)
+    ...                                  // buffers cannot be touched here
+    let buffers = await job
+}
+```
+
+- The job owns the buffers until `await` hands them back, so the host cannot use memory a running job uses, and nobody writes fences by hand.
+- Mapped memory is a borrow that lasts until unmap or flush.
+
+**Graphics resources.** Textures and samplers are typed resources, such as `Texture[Color[sRGB], 2D]` and `Sampler[Linear, Repeat]`. Sampling follows the uniformity rules above. The descriptor and binding layout is derived from the function signature instead of written by hand.
+
+**Restrictions on the GPU:**
+- **No recursion:** GPU shaders have no stack. A recursive function such as `depth` (§7) is rejected in GPU code, or lowered to a loop with an explicit stack whose size is bounded by the `decreasing` measure.
+- **No `Diverge`:** an endless loop trips the watchdog, so `Diverge` is rejected in GPU code.
+- **`Panic` becomes an error flag:** there is no unwinding on the GPU, and a trap loses the device. A panic sets a flag that the host reads when the job finishes.
+
+**Floating point per backend.** Each backend states what Kern guarantees about denormals, rounding mode and fused multiply-add, using Vulkan float controls on SPIR-V. Without this, property tests (§7) disagree between CPU and GPU.
+
+**Backends** through MLIR: Vulkan (SPIR-V) first, because it is portable, has open drivers that can be debugged, and has a conformance suite. NVIDIA (NVVM) and AMD (ROCDL) come later.
 
 ## 10. Schedules
 
-What a function computes and how it runs are written separately. A schedule is a sequence of program transformations, each proven to preserve meaning, so a schedule can make code faster but never change its result.
+What a function computes and how it runs are written separately. A schedule is a sequence of program transformations, each proven to preserve meaning over the real numbers, so a schedule can make code faster but never change what it computes. In floating point, reordering a reduction changes the bits, so transformations that reassociate arithmetic are opt-in, with an optional proof that bounds the floating-point error (§7).
 
 ```kern
 function blur3(image: Image[Float32]) -> Image[Float32] {
@@ -293,8 +332,8 @@ schedule gradient of trace {
 }
 ```
 
-- **In the language:** a set of built-in, verified transformations first. A mechanism for user-defined, verified transformations (as in Exo, and like MLIR's Transform dialect) may follow later.
-- **In libraries:** schedule vocabularies such as image-processing schedules (Halide-style), tensor layouts (CuTe-style) and ray-tracing data layouts.
+- **In the language:** four built-in, verified transformations first: `tile`, `map_to_threads`, `stage` and `checkpoint`. A mechanism for user-defined, verified transformations (as in Exo, and like MLIR's Transform dialect) may follow later.
+- **In libraries, later:** schedule vocabularies such as image-processing schedules (Halide-style), tensor layouts (CuTe-style) and ray-tracing data layouts.
 - Proofs apply to the algorithm; the schedule cannot invalidate them.
 
 ## 11. Standard library
@@ -320,7 +359,7 @@ let weight = light_pdf + material_pdf
 ## 12. Worked example: a path tracer
 
 ```kern
-function render(scene: Scene, camera: Camera, mutable film: Film) uses Random, GPU {
+function render(scene: Scene, camera: Camera, mutable film: Film) uses Random on GPU {
     parallel for pixel in film.pixels {
         let ray = camera.ray(through: pixel.position + random_offset())
         pixel.color += trace(scene, ray) / film.samples_per_pixel
@@ -350,7 +389,7 @@ function trace(differentiable scene: Scene, first_ray: Ray) -> Color
 ```
 
 - `parallel for` runs one pixel per GPU thread; each thread touches only its own pixel, so no data race is possible.
-- `uses Random, GPU` is required because `trace` draws random numbers; forgetting it is a compile error.
+- `uses Random` is required because `trace` draws random numbers; forgetting it is a compile error. `on GPU` says where `render` runs; `trace` names no target, so it runs wherever its caller does.
 - `hit.normal` is a `Normal[World]` and `sample.pdf` a `Pdf[SolidAngle]`. Adding light sampling with a `Pdf[Area]` later without conversion is rejected.
 - Only `film` is `mutable`; everything else is read-only by default.
 - `sample.direction` is detached by its type, so only the weight `value · cosine / pdf` carries gradients, not the choice of direction.
@@ -371,9 +410,11 @@ The compiler has one front end and three outputs: proofs, gradients and GPU code
    translation       autodiff          lowering
    to pure code      (linearize,       to MLIR
         │            transpose)            │
-   Lean 4 kernel          │          GPU code: NVIDIA,
-   checks proofs     back into core   AMD, Vulkan
+   Lean 4 kernel          │          GPU code:
+   checks proofs     back into core   Vulkan first
 ```
+
+- **Reference semantics as a test oracle:** the translation to pure code gives an executable reference interpreter for free. Every kernel runs both on the GPU and in the interpreter, and the outputs are compared. Most driver bugs are found this way, so the test harness comes before the optimiser.
 
 - **Structured control flow in the core:** loops and branches stay structured, and each structured operation has a reverse rule from the start.
 - **One exit decision per loop:** a core invariant; `break`, `continue` and early `return` are normalised into exit flags before autodiff. In the Mojo compiler, functions in a single block plus `break` and `continue` needed the largest piece of glue code for Enzyme-MLIR, about 630 lines.
@@ -395,22 +436,29 @@ Most parts exist and can be reused:
 | Effects | Koka | `uses` and handlers |
 | Multiplicities | Idris 2 | internal ownership model |
 
-**Suggested first step:** a prototype as a Lean 4 domain-specific language covering `Pdf` measure types, the power heuristic and its theorem. Then a small path tracer that compiles to the GPU through MLIR.
+**Suggested first step:** a prototype as a Lean 4 domain-specific language covering `Pdf` measure types, the power heuristic and its theorem. Then a small path tracer that compiles to the GPU through MLIR and SPIR-V.
 
 ## 14. Open questions and next steps
 
 - **Name:** "Kern" is a working name. "Kerning" in typography and existing projects with similar names may collide.
 - **Equality in proofs:** keep `==` everywhere, or allow `=` as mathematical equality inside `theorem` blocks?
 - **User-defined schedules:** are user-defined, verified transformations needed in v1, or are the built-in ones enough?
+- **Graphics stages:** what form vertex, fragment and ray-tracing stages take, next to `kernel`.
 - **Floating-point proofs:** which automation (interval arithmetic, FPTaylor-style bounds) should the standard library offer?
 - **Interoperability:** C ABI first, then Python bindings and calls into CUDA and C++ libraries.
 - **Tooling:** reproducible package manager, language server, formatter, GPU debugger, fast incremental compilation with proof caching.
 
-Deferred past v1: hardware generation (bit-precise types, register-transfer output), possibly as a separate project that shares the core language.
+Deferred past v1:
+
+- Hardware generation (bit-precise types, register-transfer output), possibly as a separate project that shares the core language. An open GPU such as Borg, whose whole stack from compiler to RTL is visible, would be a natural end-to-end target for "verified down to the hardware".
+- The NVIDIA and AMD backends.
+- Schedule vocabularies in libraries.
+- A `Network` effect, which the target domains do not need.
 
 Next steps:
 
 1. Write the Lean 4 prototype for measures and the power heuristic.
 2. Specify the ownership rules precisely and their translation to pure code.
-3. Prototype `parallel for` lowering through MLIR to SPIR-V.
-4. Port a small part of Gonzales as the first real program.
+3. Build the differential test harness: reference interpreter against GPU.
+4. Prototype `parallel for` lowering through MLIR to SPIR-V.
+5. Port a small part of Gonzales as the first real program.
