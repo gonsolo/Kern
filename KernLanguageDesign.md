@@ -1,0 +1,416 @@
+# Kern: Language Design
+
+*Draft, 28 November 2026*
+
+## 1. Overview and goals
+
+Kern is a systems language for GPU computing that reads like text, manages memory through ownership, differentiates programs automatically, and lets programmers prove properties that a small trusted kernel checks. It targets rendering, simulation and machine learning, where speed and correctness both matter.
+
+Goals:
+
+- **Readable:** source code reads like text, with words instead of symbols and no cryptic abbreviations.
+- **Fast:** compiles to native GPU code with no garbage collector and no hidden copies.
+- **Safe:** ownership rules out memory errors and data races, including on the GPU.
+- **Differentiable:** gradients of ordinary functions, with the core transformation proven correct once for the whole language.
+- **Provable:** routine properties are checked automatically; deep properties are proven and machine-checked.
+
+Non-goals: Python compatibility, dynamic typing, and a garbage collector.
+
+## 2. Design principles
+
+1. **Source code reads like text.** Keywords are whole words: `function`, `mutable`, `move`, `uses`. No `fn`, `mut`, `^` or `!`.
+2. **The common case needs no annotation.** Parameters are read-only by default; types are inferred where obvious; most functions carry no proofs.
+3. **Square brackets mean compile time.** Anything in `[ ]` is known when compiling and costs nothing at runtime: `Film[width, height]`, `Pdf[SolidAngle]`.
+4. **Mechanisms in the language, concepts in libraries.** The language provides ownership, effects, dependent types, autodiff and verified transformations. Measures, units, coordinate spaces and schedule vocabularies are ordinary library code.
+5. **Layers are optional.** Specifications, proofs and schedules are added where they pay off, never required.
+6. **Trust a small kernel, not the tools.** Tactics, solvers, optimisers and AI-written proofs may be wrong; only the proof kernel and the specifications are trusted.
+
+## 3. Syntax basics
+
+Kern uses braces and expressions like Rust and Swift, with capitalised type names and whole-word keywords.
+
+```kern
+struct Camera {
+    mutable position: Point[World]
+    field_of_view: Float32
+}
+
+function area(width: Float32, height: Float32) -> Float32 {
+    return width * height
+}
+
+let count = 0               // immutable
+let mutable total = 0.0     // mutable variable
+```
+
+**Loops** name what they do, so it is always clear whether the end is included:
+
+| Form | Meaning |
+| --- | --- |
+| `for i in 0 until n` | 0, 1, …, n − 1 (end excluded, for indices) |
+| `for i in 1 through 8` | 1, 2, …, 8 (end included) |
+| `repeat 8 times` | no counter needed |
+| `for i in film.pixels.indices` | all valid indices |
+
+**`otherwise`** handles a value that may be missing, then guarantees it afterwards:
+
+```kern
+let hit = scene.intersect(ray)
+    otherwise return scene.sky(ray.direction)
+// from here on, hit is a real intersection
+```
+
+Names use whole words: `Float32`, `Natural`, `Color`. Established terms such as `GPU` stay.
+
+## 4. Ownership and borrowing
+
+Every value has one owner; parameters say in a word how a function uses each argument, so most functions need no lifetime annotations.
+
+| Convention | Meaning | Model |
+| --- | --- | --- |
+| (none) | read-only borrow, the default | Mojo `read` |
+| `mutable` | exclusive borrow; the function may change it | Mojo `mut`, Rust `&mut` |
+| `owned` | the function takes ownership | Mojo `owned` |
+| `move x` | hand ownership over at the call site; `x` is dead afterwards | Mojo `^`, Rust move |
+
+```kern
+function tonemap(film: Film, mutable out: Image[sRGB]) { ... }
+function upload(owned film: Film) -> GPUFilm { ... }
+
+let gpu_film = upload(move film)
+```
+
+- **Destruction at last use**, not at the end of the scope (from Mojo). Memory is freed earlier and borrows conflict less often.
+- **Lifetimes** are written only where a struct stores a reference; everywhere else the compiler infers them.
+- **`unsafe` blocks** exist as an escape hatch, but each produces proof obligations that must be discharged.
+- **Internally**, ownership uses quantitative type theory (as in Idris 2): each value has a multiplicity of 0 (compile time only), 1 (owned, used once) or many (freely copied). Programmers never write multiplicities; the conventions above express them.
+- **Why ownership helps proofs:** without aliasing, imperative code translates mechanically into pure functional code (as Aeneas does for Rust). Kern defines its semantics by that translation, and proofs work on the pure version.
+- **Why ownership helps gradients:** the ownership facts (which arguments a call reads, which it overwrites) are passed to the autodiff engine (§8).
+
+## 5. Compile-time parameters and dependent types
+
+Parameters in square brackets are known at compile time. They can be types, numbers or any other value, and types may depend on them.
+
+```kern
+struct Film[width: Natural, height: Natural] {
+    pixels: Buffer[Color, width * height]
+}
+
+struct Normal[space: Space] { x: Float32, y: Float32, z: Float32 }
+
+let n: Normal[Object] = mesh.normal(hit)
+let m: Normal[World]  = object_to_world.transform(n)    // ok
+shade_with(n)    // error: expected Normal[World], found Normal[Object]
+```
+
+- Compile-time parameters are erased after checking and cost nothing at runtime.
+- They also drive specialisation: tile sizes, vector widths and loop bounds known at compile time produce specialised code, as Mojo parameters do.
+- Libraries can attach **custom error messages** to type-level rules, so a mismatch reads as "cannot add Pdf[Area] and Pdf[SolidAngle]" instead of a wall of type terms.
+
+## 6. Effects
+
+A signature says what goes in, what comes out, and, with `uses`, what the function does to or with the outside world.
+
+```kern
+function shade(hit: Hit, outgoing: Vector[World]) -> Radiance        // pure
+function trace(scene: Scene, ray: Ray) -> Radiance uses Random
+function main() uses Files, Console, GPU { ... }
+```
+
+| Effect | Meaning |
+| --- | --- |
+| (none) | pure: the same inputs always give the same result |
+| `Random` | draws random numbers |
+| `Files`, `Console`, `Network` | input and output |
+| `GPU` | runs on the graphics card |
+| `Diverge` | may run forever |
+| `Panic` | may stop with an error |
+
+- **For the reader:** the signature shows what a function does without reading its body.
+- **For the compiler:** only pure functions can be proven or freely parallelised. Differentiation also accepts `Random`, under fixed randomness (§8).
+- **Handlers** decide where an effect comes from. A fixed seed makes a render reproducible:
+
+```kern
+let image = with random_seed(42) do render(scene)
+```
+
+- A random number generator is an owned resource, so the same samples cannot be reused by accident.
+
+## 7. Specifications and proofs
+
+Kern has two tiers of verification.
+
+**Automatic, via an SMT solver** (as in Verus and Dafny): array bounds, integer overflow, and simple conditions written with `requires` and `ensures`.
+
+```kern
+function power_heuristic(a: Pdf[M], b: Pdf[M]) -> Float32
+    requires a > 0
+    ensures 0 <= result <= 1
+{
+    return a² / (a² + b²)
+}
+```
+
+**Interactive, for deep properties**, written as readable equation chains. Steps the machine can check alone need no justification; only the non-obvious step gets a reason.
+
+```kern
+theorem power_heuristic_sums_to_one:
+    for all a, b: Pdf[M] with a > 0:
+        power_heuristic(a, b) + power_heuristic(b, a) == 1
+proof
+    a² / (a² + b²) + b² / (a² + b²)
+        == (a² + b²) / (a² + b²)
+        == 1                          since a² + b² > 0
+end
+```
+
+Where nobody needs to read the steps, `proof by automation` is enough.
+
+- **Trusted base:** only the proof kernel and the specifications. Tactics, solvers and AI-written proofs are checked, not trusted.
+- **Floats versus reals:** specifications hold over the real numbers by default. A floating-point error bound is a separate, optional proof where it matters.
+- **Termination:** functions used in proofs must terminate, shown by a `decreasing` measure. Functions that may run forever carry the `Diverge` effect and cannot appear in proofs.
+
+```kern
+function depth(node: Bvh) -> Natural decreasing node.size { ... }
+function render_loop() uses Console, GPU, Diverge { repeat forever { ... } }
+```
+
+- **Ghost code** (specification-only variables and loop invariants) is erased at runtime.
+- **Property-based testing** comes before proving: random tests and counterexample search find false claims in seconds.
+
+## 8. Automatic differentiation
+
+Which inputs are differentiable is part of the function's declaration; the gradient is taken of an ordinary call.
+
+```kern
+function loss(differentiable material: Material, target: Image) -> Float32 { ... }
+
+let slope = gradient of loss(material, target)
+let slope = gradient of loss(material, target) with respect to target
+let error, slope = value and gradient of loss(material, target)
+```
+
+- **One engine:** forward mode is a transformation on the typed core, after ownership checking and before lowering. Its linear part is extracted ("linearize") and transposed to get reverse mode, as in Dex and JAX. Linearize and transpose are the specification of what a gradient means; there is no second engine to keep in step with it.
+- **Why linearity matters:** transposition is only valid for linear functions, and multiplicity 1 in the type system guarantees it.
+- **What is proven:** the core transformation is proven correct once, over the real numbers, for all programs, and each primitive's derivative rule is proven in Lean. Floating-point behaviour and custom derivatives are not covered by that proof. The engine is also tested against finite differences with property-based tests (§7).
+- **Ownership feeds the engine:** the ownership checker tells the engine which arguments a call reads and which it overwrites. Tapes stay small, and calls through functions that touch memory, the weak spot of Enzyme-style autodiff, are handled precisely.
+- **Non-smooth functions** (branches, `max`, visibility) use an "almost everywhere" semantics. Edge sampling and reparametrisation for rendering belong in libraries.
+
+**Differentiable types.** The `Differentiable` trait has an associated `Tangent` type. The compiler synthesises it for structs; fields whose types are not differentiable are left out of the tangent.
+
+```kern
+struct Material: Differentiable {
+    albedo: Color
+    roughness: Float32
+    layer_count: Natural      // not in Material.Tangent
+}
+```
+
+Generic definitions are checked when they are written, not when they are instantiated. The front-end checker for generic code and the engine on instantiated code share one table of derivative rules, so the two cannot drift apart.
+
+**Custom derivatives** are part of the declaration:
+
+```kern
+function trace(differentiable scene: Scene, first_ray: Ray) -> Color
+    uses Random
+    derivative trace_replay
+{ ... }
+```
+
+- Rendering needs them: path replay backpropagation is the integrator's hand-written adjoint, and a tape for a real image does not fit in memory.
+- Because the derivative is declared with the function, the compiler instantiates both together, generic code included. A derivative that is only referenced from an annotation elsewhere is never instantiated for generic code; Mojo showed this.
+- Custom derivatives are trusted, not proven; property-based tests check them against finite differences.
+
+**Detached values.** `detach x` gives a `Detached[T]`: usable wherever a `T` is, but without a tangent. Sampling decisions must not be differentiated, only their weights, so `material.sample` returns its direction as `Detached[Vector[World]]` by type.
+
+**Randomness.** A function that `uses Random` is differentiated under fixed randomness: the gradient is the derivative for one fixed sequence of random numbers.
+
+```kern
+let slope = with random_seed(s) do gradient of render_loss(scene, target)
+```
+
+The squared error of a noisy render is a biased loss: the gradient of E[(I − T)²] contains Var[I], which pulls the optimisation toward dark images. The standard library provides `decorrelated_squared_error`, which takes the residual and the gradient from two independent renders.
+
+**Parallel loops.** In reverse mode, a read of shared data inside `parallel for` becomes a concurrent write to its gradient. The engine emits these adjoints as reductions, either atomics or per-thread sums added at the end, so the reverse sweep stays race-free (§9).
+
+**Checkpointing.** The default tape grows with the length of the computation, per thread: for a path tracer, with path length. A schedule (§10) trades memory for recomputation.
+
+## 9. GPU programming
+
+Kern has two levels of GPU code.
+
+**Data-parallel loops**, race-free by construction (as in Futhark). Most code lives here.
+
+```kern
+function accumulate(samples: Tensor[Color, n], mutable film: Tensor[Color, n]) uses GPU {
+    parallel for i in 0 until n {
+        film[i] += samples[i]
+    }
+}
+```
+
+The compiler proves that each iteration writes only its own element.
+
+**Explicit kernels** with thread indices, shared memory and barriers (as in Mojo and CUDA):
+
+```kern
+kernel function blur(source: Image[Float32], mutable destination: Image[Float32]) uses GPU
+    grid (destination.width / 16, destination.height / 16)
+    block (16, 16)
+{
+    shared tile: Array[Array[Float32, 18], 18]
+    tile.load_with_border(source, block_origin())    // each thread writes its own cell
+    barrier                                          // tile becomes readable by all threads
+    destination[global_index()] = tile.box_filter(local_index())
+}
+```
+
+- **Race freedom through ownership:** each thread owns a disjoint part of the output; shared memory changes state at each barrier, so reading the tile before the barrier is a type error. The research language Descend showed this approach works.
+- **Race freedom in gradients:** in reverse mode, a shared read becomes a write to a shared gradient. The autodiff engine emits these as reductions (§8), so the guarantee also holds in the reverse sweep.
+- **Backends** through MLIR: NVIDIA (NVVM), AMD (ROCDL) and Vulkan (SPIR-V).
+
+## 10. Schedules
+
+What a function computes and how it runs are written separately. A schedule is a sequence of program transformations, each proven to preserve meaning, so a schedule can make code faster but never change its result.
+
+```kern
+function blur3(image: Image[Float32]) -> Image[Float32] {
+    return image.map_neighbourhood(3, average)
+}
+
+schedule blur3 for GPU {
+    tile(x, y, 16, 16)
+    map_to_threads()
+    stage(input, shared)
+}
+```
+
+Gradients are scheduled the same way, for example to bound the tape by recomputing parts of the forward pass:
+
+```kern
+schedule gradient of trace {
+    checkpoint every 4
+}
+```
+
+- **In the language:** a set of built-in, verified transformations first. A mechanism for user-defined, verified transformations (as in Exo, and like MLIR's Transform dialect) may follow later.
+- **In libraries:** schedule vocabularies such as image-processing schedules (Halide-style), tensor layouts (CuTe-style) and ray-tracing data layouts.
+- Proofs apply to the algorithm; the schedule cannot invalidate them.
+
+## 11. Standard library
+
+These concepts are ordinary library code, built on the language's mechanisms.
+
+| Area | Examples | What the types catch |
+| --- | --- | --- |
+| Measures and probability | `Pdf[SolidAngle]`, `Pdf[Area]`, `to_area` | adding pdfs in different measures; a missing Jacobian |
+| Coordinate spaces | `Point[World]`, `Vector[Object]`, `Normal[Tangent]` | mixing spaces; transforming normals like points |
+| Units | metres, seconds, radiance, irradiance | adding quantities of different dimensions |
+| Colour | `Color[Linear]`, `Color[sRGB]` | blending in the wrong colour space |
+| Numbers | `Float16`, `BFloat16`, `Float32`, fixed-point, `UInt[7]`, intervals | narrowing without a conversion |
+
+A measure mismatch is reported in plain words:
+
+```
+let weight = light_pdf + material_pdf
+             ^^^^^^^^^^^^^^^^^^^^^^^^ error: cannot add Pdf[Area] and Pdf[SolidAngle]
+                                      help: convert with to_area(material_pdf, geometry)
+```
+
+## 12. Worked example: a path tracer
+
+```kern
+function render(scene: Scene, camera: Camera, mutable film: Film) uses Random, GPU {
+    parallel for pixel in film.pixels {
+        let ray = camera.ray(through: pixel.position + random_offset())
+        pixel.color += trace(scene, ray) / film.samples_per_pixel
+    }
+}
+
+function trace(differentiable scene: Scene, first_ray: Ray) -> Color
+    uses Random
+    derivative trace_replay
+{
+    let mutable radiance = Color.black
+    let mutable throughput = Color.white
+    let mutable ray = first_ray
+    repeat 8 times {
+        let hit = scene.intersect(ray)
+            otherwise return radiance + throughput * scene.sky(ray.direction)
+        radiance += throughput * hit.material.emission
+        let sample = hit.material.sample(outgoing: ray.direction.reversed, normal: hit.normal)
+        throughput *= sample.value * absolute_cosine(sample.direction, hit.normal) / sample.pdf
+        let survival = minimum(1, detach throughput.maximum)
+        if random_number() >= survival { return radiance }
+        throughput /= survival
+        ray = Ray(from: hit.position, toward: sample.direction)
+    }
+    return radiance
+}
+```
+
+- `parallel for` runs one pixel per GPU thread; each thread touches only its own pixel, so no data race is possible.
+- `uses Random, GPU` is required because `trace` draws random numbers; forgetting it is a compile error.
+- `hit.normal` is a `Normal[World]` and `sample.pdf` a `Pdf[SolidAngle]`. Adding light sampling with a `Pdf[Area]` later without conversion is rejected.
+- Only `film` is `mutable`; everything else is read-only by default.
+- `sample.direction` is detached by its type, so only the weight `value · cosine / pdf` carries gradients, not the choice of direction.
+- Russian roulette stops paths with low throughput. The survival probability is computed from detached throughput, so dividing by it changes the estimate's variance but adds no gradient.
+- `trace_replay` is the custom derivative: path replay backpropagation, which retraces each path with the same random numbers instead of storing a tape.
+
+## 13. Implementation strategy and prior art
+
+The compiler has one front end and three outputs: proofs, gradients and GPU code.
+
+```
+            Kern source
+                 │
+        parse, type-check, ownership check
+                 │
+      core language (quantitative types)
+        │                 │                │
+   translation       autodiff          lowering
+   to pure code      (linearize,       to MLIR
+        │            transpose)            │
+   Lean 4 kernel          │          GPU code: NVIDIA,
+   checks proofs     back into core   AMD, Vulkan
+```
+
+- **Structured control flow in the core:** loops and branches stay structured, and each structured operation has a reverse rule from the start.
+- **One exit decision per loop:** a core invariant; `break`, `continue` and early `return` are normalised into exit flags before autodiff. In the Mojo compiler, functions in a single block plus `break` and `continue` needed the largest piece of glue code for Enzyme-MLIR, about 630 lines.
+
+Most parts exist and can be reused:
+
+| Part | Reuse | Role in Kern |
+| --- | --- | --- |
+| Proof kernel and libraries | Lean 4, Mathlib | trusted kernel, tactics, mathematics |
+| Ownership to pure code | Aeneas (Rust to Lean) | semantics of mutable code |
+| Automatic verification | Verus, Dafny, Z3 | `requires` and `ensures` |
+| Safe GPU kernels | Descend | race freedom through ownership |
+| Data-parallel core and autodiff | Futhark, Dex, JAX | `parallel for`, linearize and transpose |
+| Autodiff in shaders | Slang | graphics-oriented autodiff design |
+| Reverse mode on MLIR | Enzyme-MLIR | prior art for tapes and caching; ownership replaces its alias analysis |
+| Code generation | MLIR | GPU backends, Transform dialect |
+| Verified schedules | Exo, Halide | `schedule` blocks |
+| Argument conventions, compile-time parameters | Mojo | `mutable`, `owned`, square brackets |
+| Effects | Koka | `uses` and handlers |
+| Multiplicities | Idris 2 | internal ownership model |
+
+**Suggested first step:** a prototype as a Lean 4 domain-specific language covering `Pdf` measure types, the power heuristic and its theorem. Then a small path tracer that compiles to the GPU through MLIR.
+
+## 14. Open questions and next steps
+
+- **Name:** "Kern" is a working name. "Kerning" in typography and existing projects with similar names may collide.
+- **Equality in proofs:** keep `==` everywhere, or allow `=` as mathematical equality inside `theorem` blocks?
+- **User-defined schedules:** are user-defined, verified transformations needed in v1, or are the built-in ones enough?
+- **Floating-point proofs:** which automation (interval arithmetic, FPTaylor-style bounds) should the standard library offer?
+- **Interoperability:** C ABI first, then Python bindings and calls into CUDA and C++ libraries.
+- **Tooling:** reproducible package manager, language server, formatter, GPU debugger, fast incremental compilation with proof caching.
+
+Deferred past v1: hardware generation (bit-precise types, register-transfer output), possibly as a separate project that shares the core language.
+
+Next steps:
+
+1. Write the Lean 4 prototype for measures and the power heuristic.
+2. Specify the ownership rules precisely and their translation to pure code.
+3. Prototype `parallel for` lowering through MLIR to SPIR-V.
+4. Port a small part of Gonzales as the first real program.
