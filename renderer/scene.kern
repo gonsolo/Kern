@@ -1,0 +1,123 @@
+# Scenes made of quads: rays, intersections, materials, a pinhole camera.
+
+from library.math import tan, sin, cos, radians, absolute
+from library.vector import Vector, Color, black
+
+struct Ray:
+    origin: Vector
+    direction: Vector
+
+    function at(self, distance: Float) -> Vector:
+        return self.origin.plus(self.direction.times(distance))
+
+struct Material:
+    albedo: Color
+    emission: Color
+
+# A parallelogram: corner plus any combination of the two edges with weights in [0, 1].
+struct Quad:
+    corner: Vector
+    edge_u: Vector
+    edge_v: Vector
+    normal: Vector
+    offset: Float
+    w: Vector
+    area: Float
+
+function quad(corner: Vector, edge_u: Vector, edge_v: Vector) -> Quad:
+    n = edge_u.cross(edge_v)
+    normal = n.normalized()
+    return Quad(corner: corner, edge_u: edge_u, edge_v: edge_v, normal: normal, offset: normal.dot(corner),
+                w: n.times(1.0 / n.dot(n)), area: n.length())
+
+struct Hit:
+    found: Bool
+    distance: Float
+    position: Vector
+    normal: Vector
+    surface: Int
+
+function no_hit() -> Hit:
+    zero = Vector(x: 0.0, y: 0.0, z: 0.0)
+    return Hit(found: false, distance: 0.0, position: zero, normal: zero, surface: -1)
+
+function intersect_quad(q: Quad, ray: Ray, closest: Float) -> Float:
+    denominator = q.normal.dot(ray.direction)
+    if absolute(denominator) < 0.00000001: return -1.0
+    t = (q.offset - q.normal.dot(ray.origin)) / denominator
+    if t < 0.0001 or t >= closest: return -1.0
+    planar = ray.at(t).minus(q.corner)
+    alpha = q.w.dot(planar.cross(q.edge_v))
+    beta = q.w.dot(q.edge_u.cross(planar))
+    if alpha < 0.0 or alpha > 1.0 or beta < 0.0 or beta > 1.0: return -1.0
+    return t
+
+struct Surface:
+    shape: Quad
+    material: Material
+
+struct Camera:
+    position: Vector
+    corner: Vector
+    horizontal: Vector
+    vertical: Vector
+
+function camera(position: Vector, target: Vector, up: Vector, field_of_view: Float) -> Camera:
+    half = tan(radians(field_of_view) / 2.0)
+    forward = target.minus(position).normalized()
+    right = forward.cross(up).normalized()
+    true_up = right.cross(forward)
+    horizontal = right.times(2.0 * half)
+    vertical = true_up.times(2.0 * half)
+    corner = position.plus(forward).minus(horizontal.times(0.5)).minus(vertical.times(0.5))
+    return Camera(position: position, corner: corner, horizontal: horizontal, vertical: vertical)
+
+struct Scene:
+    surfaces: List[Surface]
+    lights: List[Int]
+    view: Camera
+
+    function intersect(self, ray: Ray) -> Hit:
+        mutable best = no_hit()
+        mutable closest = 1.0e30
+        for i in 0 until self.surfaces.length:
+            t = intersect_quad(self.surfaces[i].shape, ray, closest)
+            if t > 0.0:
+                closest = t
+                best = Hit(found: true, distance: t, position: ray.at(t), normal: self.surfaces[i].shape.normal, surface: i)
+        return best
+
+    function occluded(self, from_point: Vector, to_point: Vector) -> Bool:
+        offset = to_point.minus(from_point)
+        distance = offset.length()
+        ray = Ray(origin: from_point, direction: offset.times(1.0 / distance))
+        for surface in self.surfaces:
+            if intersect_quad(surface.shape, ray, distance - 0.001) > 0.0: return true
+        return false
+
+# u and v in [0, 1] across the image, v pointing up.
+function camera_ray(view: Camera, u: Float, v: Float) -> Ray:
+    target = view.corner.plus(view.horizontal.times(u)).plus(view.vertical.times(v))
+    return Ray(origin: view.position, direction: target.minus(view.position).normalized())
+
+function rotate_y(v: Vector, angle: Float) -> Vector:
+    c = cos(radians(angle))
+    s = sin(radians(angle))
+    return Vector(x: c * v.x + s * v.z, y: v.y, z: -s * v.x + c * v.z)
+
+# Six quads of a box with the given size, rotated about the vertical axis, standing on its base.
+function add_box(surfaces: List[Surface], base_center: Vector, size: Vector, angle: Float, material: Material):
+    hx = size.x / 2.0
+    hz = size.z / 2.0
+    corners = List(Vector(x: -hx, y: 0.0, z: -hz), Vector(x: hx, y: 0.0, z: -hz), Vector(x: hx, y: 0.0, z: hz),
+                   Vector(x: -hx, y: 0.0, z: hz))
+    mutable bottom = List[Vector]()
+    for c in corners:
+        bottom.append(rotate_y(c, angle).plus(base_center))
+    up = Vector(x: 0.0, y: size.y, z: 0.0)
+    for i in 0 until 4:
+        a = bottom[i]
+        b = bottom[(i + 1) % 4]
+        surfaces.append(Surface(shape: quad(a, up, b.minus(a)), material: material))
+    surfaces.append(Surface(shape: quad(bottom[0].plus(up), bottom[3].minus(bottom[0]), bottom[1].minus(bottom[0])), material: material))
+    surfaces.append(Surface(shape: quad(bottom[0], bottom[1].minus(bottom[0]), bottom[3].minus(bottom[0])), material: material))

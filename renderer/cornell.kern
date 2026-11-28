@@ -1,0 +1,35 @@
+# The Cornell box, rendered on the CPU.
+
+from library.vector import Vector, Color, black
+from renderer.scene import Scene, Surface, Material, quad, camera, add_box
+from renderer.path_tracer import render
+from renderer.image import write_ppm
+
+function cornell_box(left_wall: Color) -> Scene:
+    white = Material(albedo: Color(red: 0.725, green: 0.71, blue: 0.68), emission: black())
+    left = Material(albedo: left_wall, emission: black())
+    right = Material(albedo: Color(red: 0.14, green: 0.45, blue: 0.091), emission: black())
+    lamp = Material(albedo: Color(red: 0.78, green: 0.78, blue: 0.78), emission: Color(red: 17.0, green: 12.0, blue: 4.0))
+    mutable surfaces = List[Surface]()
+    surfaces.append(Surface(shape: quad(Vector(x: 0.0, y: 0.0, z: 0.0), Vector(x: 556.0, y: 0.0, z: 0.0), Vector(x: 0.0, y: 0.0, z: 559.0)), material: white))
+    surfaces.append(Surface(shape: quad(Vector(x: 0.0, y: 549.0, z: 0.0), Vector(x: 556.0, y: 0.0, z: 0.0), Vector(x: 0.0, y: 0.0, z: 559.0)), material: white))
+    surfaces.append(Surface(shape: quad(Vector(x: 0.0, y: 0.0, z: 559.0), Vector(x: 556.0, y: 0.0, z: 0.0), Vector(x: 0.0, y: 549.0, z: 0.0)), material: white))
+    surfaces.append(Surface(shape: quad(Vector(x: 556.0, y: 0.0, z: 0.0), Vector(x: 0.0, y: 549.0, z: 0.0), Vector(x: 0.0, y: 0.0, z: 559.0)), material: left))
+    surfaces.append(Surface(shape: quad(Vector(x: 0.0, y: 0.0, z: 0.0), Vector(x: 0.0, y: 549.0, z: 0.0), Vector(x: 0.0, y: 0.0, z: 559.0)), material: right))
+    surfaces.append(Surface(shape: quad(Vector(x: 343.0, y: 548.8, z: 227.0), Vector(x: -130.0, y: 0.0, z: 0.0), Vector(x: 0.0, y: 0.0, z: 105.0)), material: lamp))
+    add_box(surfaces, Vector(x: 185.0, y: 0.0, z: 169.0), Vector(x: 165.0, y: 165.0, z: 165.0), -18.0, white)
+    add_box(surfaces, Vector(x: 368.0, y: 0.0, z: 351.0), Vector(x: 165.0, y: 330.0, z: 165.0), 15.0, white)
+    view = camera(Vector(x: 278.0, y: 273.0, z: -800.0), Vector(x: 278.0, y: 273.0, z: 0.0), Vector(x: 0.0, y: 1.0, z: 0.0), 39.3)
+    return Scene(surfaces: surfaces, lights: List(5), view: view)
+
+function main(arguments: List[String]) -> Int:
+    mutable size = 128
+    mutable samples = 32
+    if arguments.length >= 2:
+        size = int(parse_float(arguments[0]))
+        samples = int(parse_float(arguments[1]))
+    red = Color(red: 0.63, green: 0.065, blue: 0.05)
+    pixels = render(cornell_box(red), size, size, samples, 1)
+    if not write_ppm("cornell.ppm", pixels, size, size): return 1
+    print("wrote cornell.ppm: " + string(size) + "x" + string(size) + ", " + string(samples) + " samples per pixel")
+    return 0

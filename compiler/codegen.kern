@@ -154,13 +154,18 @@ struct Generator:
     function is_value(self, ty: String) -> Bool:
         return self.value_structs.contains(ty)
 
-    function plain_data(self, ty: String, visiting: Map[Bool]) -> Bool:
+    # `enclosing` holds the structs being examined, to reject a struct that contains itself.
+    function plain_data(self, ty: String, enclosing: List[String]) -> Bool:
         if ty == "Int" or ty == "Float" or ty == "Bool": return true
-        if not self.structs.contains(ty) or visiting.contains(ty): return false
-        visiting[ty] = true
+        if not self.structs.contains(ty): return false
+        for outer in enclosing:
+            if outer == ty: return false
+        enclosing.append(ty)
+        mutable plain = true
         for field in self.structs[ty].fields:
-            if not self.plain_data(field.ty, visiting): return false
-        return true
+            if not self.plain_data(field.ty, enclosing): plain = false
+        enclosing.pop()
+        return plain
 
     function llvm_type(self, ty: String) -> String:
         if not self.is_value(ty): return "i64"
@@ -223,7 +228,7 @@ struct Generator:
                         resolved.append(CaseInfo(name: case_item.name, fields: fields))
                 case _: pass
         for name in self.structs.keys():
-            if self.structs[name].fields.length > 0 and self.plain_data(name, Map[Bool]()):
+            if self.structs[name].fields.length > 0 and self.plain_data(name, List[String]()):
                 self.value_structs[name] = true
         # Pass 3: signatures.
         for item in items:

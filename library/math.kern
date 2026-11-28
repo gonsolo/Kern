@@ -1,0 +1,27 @@
+# Floating-point functions from the C library, and small helpers.
+
+external function sqrt(x: Float) -> Float
+external function sin(x: Float) -> Float
+external function cos(x: Float) -> Float
+external function tan(x: Float) -> Float
+external function pow(x: Float, y: Float) -> Float
+
+pi = 3.141592653589793
+
+function minimum(a: Float, b: Float) -> Float:
+    if a < b: return a
+    return b
+
+function maximum(a: Float, b: Float) -> Float:
+    if a > b: return a
+    return b
+
+function absolute(x: Float) -> Float:
+    if x < 0.0: return -x
+    return x
+
+function clamp(x: Float, low: Float, high: Float) -> Float:
+    return minimum(maximum(x, low), high)
+
+function radians(degrees: Float) -> Float:
+    return degrees * pi / 180.0

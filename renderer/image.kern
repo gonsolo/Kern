@@ -1,0 +1,13 @@
+# Writing images as plain PPM files.
+
+from library.math import pow, clamp
+from library.vector import Color
+
+function to_byte(linear: Float) -> Int:
+    return int(pow(clamp(linear, 0.0, 1.0), 1.0 / 2.2) * 255.0 + 0.5)
+
+function write_ppm(path: String, pixels: List[Color], width: Int, height: Int) -> Bool:
+    mutable lines = List("P3", string(width) + " " + string(height), "255")
+    for p in pixels:
+        lines.append(string(to_byte(p.red)) + " " + string(to_byte(p.green)) + " " + string(to_byte(p.blue)))
+    return write_file(path, join(lines, "\n") + "\n")

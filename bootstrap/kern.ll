@@ -5137,9 +5137,11 @@ entry:
   %slot3 = alloca i64
   %slot4 = alloca i64
   %slot5 = alloca i64
-  %slot33 = alloca i64
+  %slot44 = alloca i64
   %slot54 = alloca i64
-  %slot72 = alloca i64
+  %slot68 = alloca i64
+  %slot69 = alloca i64
+  %slot87 = alloca i64
   store i64 %p0, ptr %slot1
   store i64 %p1, ptr %slot2
   store i64 %p2, ptr %slot3
@@ -5181,76 +5183,100 @@ then.30:
 else.31:
   br label %end.32
 end.32:
-  %t34 = load i64, ptr %slot1
-  %t35 = inttoptr i64 %t34 to ptr
-  %t36 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t35, i32 0, i32 1
-  %t37 = load i64, ptr %t36
-  %t38 = load i64, ptr %slot2
-  %t39 = call i64 @kern_map_contains(i64 %t37, i64 %t38)
-  %t40 = xor i64 %t39, 1
-  store i64 %t40, ptr %slot33
-  %t41 = icmp ne i64 %t40, 0
-  br i1 %t41, label %logic.43, label %right.42
-right.42:
-  %t44 = load i64, ptr %slot3
-  %t45 = load i64, ptr %slot2
-  %t46 = call i64 @kern_map_contains(i64 %t44, i64 %t45)
-  store i64 %t46, ptr %slot33
-  br label %logic.43
-logic.43:
-  %t47 = load i64, ptr %slot33
-  %t48 = icmp ne i64 %t47, 0
-  br i1 %t48, label %then.49, label %else.50
-then.49:
+  %t33 = load i64, ptr %slot1
+  %t34 = inttoptr i64 %t33 to ptr
+  %t35 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t34, i32 0, i32 1
+  %t36 = load i64, ptr %t35
+  %t37 = load i64, ptr %slot2
+  %t38 = call i64 @kern_map_contains(i64 %t36, i64 %t37)
+  %t39 = xor i64 %t38, 1
+  %t40 = icmp ne i64 %t39, 0
+  br i1 %t40, label %then.41, label %else.42
+then.41:
   ret i64 0
-else.50:
-  br label %end.51
-end.51:
-  %t52 = load i64, ptr %slot3
-  %t53 = load i64, ptr %slot2
-  call void @kern_map_set(i64 %t52, i64 %t53, i64 1)
-  %t55 = load i64, ptr %slot1
-  %t56 = inttoptr i64 %t55 to ptr
-  %t57 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t56, i32 0, i32 1
-  %t58 = load i64, ptr %t57
-  %t59 = load i64, ptr %slot2
-  %t60 = call i64 @kern_map_get(i64 %t58, i64 %t59)
-  %t61 = inttoptr i64 %t60 to ptr
-  %t62 = getelementptr { i64, i64 }, ptr %t61, i32 0, i32 0
-  %t63 = load i64, ptr %t62
-  store i64 0, ptr %slot54
-  %t64 = call i64 @kern_list_length(i64 %t63)
-  br label %for.65
-for.65:
-  %t69 = load i64, ptr %slot54
-  %t70 = icmp slt i64 %t69, %t64
-  br i1 %t70, label %body.66, label %done.68
-body.66:
-  %t71 = call i64 @kern_list_get(i64 %t63, i64 %t69)
-  store i64 %t71, ptr %slot72
-  %t73 = load i64, ptr %slot1
-  %t74 = load i64, ptr %slot72
-  %t75 = inttoptr i64 %t74 to ptr
-  %t76 = getelementptr { i64, i64, i64, i64 }, ptr %t75, i32 0, i32 1
-  %t77 = load i64, ptr %t76
-  %t78 = load i64, ptr %slot3
-  %t79 = call i64 @"k.Generator.plain_data"(i64 %t73, i64 %t77, i64 %t78)
-  %t80 = xor i64 %t79, 1
-  %t81 = icmp ne i64 %t80, 0
-  br i1 %t81, label %then.82, label %else.83
-then.82:
+else.42:
+  br label %end.43
+end.43:
+  %t45 = load i64, ptr %slot3
+  store i64 0, ptr %slot44
+  %t46 = call i64 @kern_list_length(i64 %t45)
+  br label %for.47
+for.47:
+  %t51 = load i64, ptr %slot44
+  %t52 = icmp slt i64 %t51, %t46
+  br i1 %t52, label %body.48, label %done.50
+body.48:
+  %t53 = call i64 @kern_list_get(i64 %t45, i64 %t51)
+  store i64 %t53, ptr %slot54
+  %t55 = load i64, ptr %slot54
+  %t56 = load i64, ptr %slot2
+  %t57 = call i64 @kern_string_compare(i64 %t55, i64 %t56)
+  %t58 = icmp eq i64 %t57, 0
+  %t59 = zext i1 %t58 to i64
+  %t60 = icmp ne i64 %t59, 0
+  br i1 %t60, label %then.61, label %else.62
+then.61:
   ret i64 0
-else.83:
-  br label %end.84
-end.84:
-  br label %step.67
-step.67:
-  %t85 = load i64, ptr %slot54
-  %t86 = add i64 %t85, 1
-  store i64 %t86, ptr %slot54
-  br label %for.65
-done.68:
-  ret i64 1
+else.62:
+  br label %end.63
+end.63:
+  br label %step.49
+step.49:
+  %t64 = load i64, ptr %slot44
+  %t65 = add i64 %t64, 1
+  store i64 %t65, ptr %slot44
+  br label %for.47
+done.50:
+  %t66 = load i64, ptr %slot3
+  %t67 = load i64, ptr %slot2
+  call void @kern_list_append(i64 %t66, i64 %t67)
+  store i64 1, ptr %slot68
+  %t70 = load i64, ptr %slot1
+  %t71 = inttoptr i64 %t70 to ptr
+  %t72 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t71, i32 0, i32 1
+  %t73 = load i64, ptr %t72
+  %t74 = load i64, ptr %slot2
+  %t75 = call i64 @kern_map_get(i64 %t73, i64 %t74)
+  %t76 = inttoptr i64 %t75 to ptr
+  %t77 = getelementptr { i64, i64 }, ptr %t76, i32 0, i32 0
+  %t78 = load i64, ptr %t77
+  store i64 0, ptr %slot69
+  %t79 = call i64 @kern_list_length(i64 %t78)
+  br label %for.80
+for.80:
+  %t84 = load i64, ptr %slot69
+  %t85 = icmp slt i64 %t84, %t79
+  br i1 %t85, label %body.81, label %done.83
+body.81:
+  %t86 = call i64 @kern_list_get(i64 %t78, i64 %t84)
+  store i64 %t86, ptr %slot87
+  %t88 = load i64, ptr %slot1
+  %t89 = load i64, ptr %slot87
+  %t90 = inttoptr i64 %t89 to ptr
+  %t91 = getelementptr { i64, i64, i64, i64 }, ptr %t90, i32 0, i32 1
+  %t92 = load i64, ptr %t91
+  %t93 = load i64, ptr %slot3
+  %t94 = call i64 @"k.Generator.plain_data"(i64 %t88, i64 %t92, i64 %t93)
+  %t95 = xor i64 %t94, 1
+  %t96 = icmp ne i64 %t95, 0
+  br i1 %t96, label %then.97, label %else.98
+then.97:
+  store i64 0, ptr %slot68
+  br label %end.99
+else.98:
+  br label %end.99
+end.99:
+  br label %step.82
+step.82:
+  %t100 = load i64, ptr %slot69
+  %t101 = add i64 %t100, 1
+  store i64 %t101, ptr %slot69
+  br label %for.80
+done.83:
+  %t102 = load i64, ptr %slot3
+  %t103 = call i64 @kern_list_pop(i64 %t102)
+  %t104 = load i64, ptr %slot68
+  ret i64 %t104
 }
 
 define internal i64 @"k.Generator.llvm_type"(i64 %p0, i64 %p1) {
@@ -5954,7 +5980,7 @@ body.257:
 right.278:
   %t280 = load i64, ptr %slot1
   %t281 = load i64, ptr %slot263
-  %t282 = call i64 @kern_map_new()
+  %t282 = call i64 @kern_list_new()
   %t283 = call i64 @"k.Generator.plain_data"(i64 %t280, i64 %t281, i64 %t282)
   store i64 %t283, ptr %slot264
   br label %logic.279

@@ -1,0 +1,63 @@
+# Three-component vectors and colours.
+
+from library.math import sqrt
+
+struct Vector:
+    x: Float
+    y: Float
+    z: Float
+
+    function plus(self, other: Vector) -> Vector:
+        return Vector(x: self.x + other.x, y: self.y + other.y, z: self.z + other.z)
+
+    function minus(self, other: Vector) -> Vector:
+        return Vector(x: self.x - other.x, y: self.y - other.y, z: self.z - other.z)
+
+    function times(self, factor: Float) -> Vector:
+        return Vector(x: self.x * factor, y: self.y * factor, z: self.z * factor)
+
+    function negated(self) -> Vector:
+        return Vector(x: -self.x, y: -self.y, z: -self.z)
+
+    function dot(self, other: Vector) -> Float:
+        return self.x * other.x + self.y * other.y + self.z * other.z
+
+    function cross(self, other: Vector) -> Vector:
+        return Vector(x: self.y * other.z - self.z * other.y,
+                      y: self.z * other.x - self.x * other.z,
+                      z: self.x * other.y - self.y * other.x)
+
+    function length(self) -> Float:
+        return sqrt(self.dot(self))
+
+    function normalized(self) -> Vector:
+        return self.times(1.0 / self.length())
+
+struct Color:
+    red: Float
+    green: Float
+    blue: Float
+
+    function plus(self, other: Color) -> Color:
+        return Color(red: self.red + other.red, green: self.green + other.green, blue: self.blue + other.blue)
+
+    function times(self, other: Color) -> Color:
+        return Color(red: self.red * other.red, green: self.green * other.green, blue: self.blue * other.blue)
+
+    function scaled(self, factor: Float) -> Color:
+        return Color(red: self.red * factor, green: self.green * factor, blue: self.blue * factor)
+
+    function largest(self) -> Float:
+        mutable value = self.red
+        if self.green > value: value = self.green
+        if self.blue > value: value = self.blue
+        return value
+
+    function is_black(self) -> Bool:
+        return self.red == 0.0 and self.green == 0.0 and self.blue == 0.0
+
+function black() -> Color:
+    return Color(red: 0.0, green: 0.0, blue: 0.0)
+
+function gray(value: Float) -> Color:
+    return Color(red: value, green: value, blue: value)

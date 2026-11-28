@@ -1,0 +1,72 @@
+# A path tracer for diffuse scenes with direct light sampling.
+
+from library.math import sqrt, sin, cos, pi, absolute, minimum
+from library.random import Random, seeded
+from library.vector import Vector, Color, black
+from renderer.scene import Scene, Ray, Hit, camera_ray
+
+maximum_depth = 8
+
+# An orthonormal basis around a unit normal (Duff et al. 2017).
+function cosine_direction(normal: Vector, u1: Float, u2: Float) -> Vector:
+    mutable sign = 1.0
+    if normal.z < 0.0: sign = -1.0
+    a = -1.0 / (sign + normal.z)
+    b = normal.x * normal.y * a
+    tangent = Vector(x: 1.0 + sign * normal.x * normal.x * a, y: sign * b, z: -sign * normal.x)
+    bitangent = Vector(x: b, y: sign + normal.y * normal.y * a, z: -normal.y)
+    r = sqrt(u1)
+    phi = 2.0 * pi * u2
+    local_z = sqrt(1.0 - u1)
+    return tangent.times(r * cos(phi)).plus(bitangent.times(r * sin(phi))).plus(normal.times(local_z))
+
+# Light arriving directly from a point chosen uniformly on one light.
+function direct_light(scene: Scene, position: Vector, normal: Vector, mutable random: Random) -> Color:
+    if scene.lights.length == 0: return black()
+    index = int(random.uniform() * float(scene.lights.length))
+    light = scene.surfaces[scene.lights[index]]
+    shape = light.shape
+    point = shape.corner.plus(shape.edge_u.times(random.uniform())).plus(shape.edge_v.times(random.uniform()))
+    offset = point.minus(position)
+    distance_squared = offset.dot(offset)
+    direction = offset.times(1.0 / sqrt(distance_squared))
+    cosine_surface = normal.dot(direction)
+    cosine_light = absolute(shape.normal.dot(direction))
+    if cosine_surface <= 0.0 or cosine_light <= 0.0: return black()
+    if scene.occluded(position, point): return black()
+    geometry = cosine_surface * cosine_light * shape.area * float(scene.lights.length) / (distance_squared * pi)
+    return light.material.emission.scaled(geometry)
+
+function trace(scene: Scene, first_ray: Ray, mutable random: Random) -> Color:
+    mutable radiance = black()
+    mutable throughput = Color(red: 1.0, green: 1.0, blue: 1.0)
+    mutable ray = first_ray
+    for depth in 0 until maximum_depth:
+        hit = scene.intersect(ray)
+        if not hit.found: break
+        material = scene.surfaces[hit.surface].material
+        mutable normal = hit.normal
+        if normal.dot(ray.direction) > 0.0: normal = normal.negated()
+        if depth == 0: radiance = radiance.plus(throughput.times(material.emission))
+        throughput = throughput.times(material.albedo)
+        radiance = radiance.plus(throughput.times(direct_light(scene, hit.position, normal, random)))
+        if depth >= 3:
+            survival = minimum(throughput.largest(), 0.95)
+            if random.uniform() >= survival: break
+            throughput = throughput.scaled(1.0 / survival)
+        direction = cosine_direction(normal, random.uniform(), random.uniform())
+        ray = Ray(origin: hit.position, direction: direction)
+    return radiance
+
+function render(scene: Scene, width: Int, height: Int, samples: Int, seed: Int) -> List[Color]:
+    mutable pixels = List[Color]()
+    for y in 0 until height:
+        for x in 0 until width:
+            mutable random = seeded(seed * 1000003 + y * width + x)
+            mutable sum = black()
+            for s in 0 until samples:
+                u = (float(x) + random.uniform()) / float(width)
+                v = 1.0 - (float(y) + random.uniform()) / float(height)
+                sum = sum.plus(trace(scene, camera_ray(scene.view, u, v), random))
+            pixels.append(sum.scaled(1.0 / float(samples)))
+    return pixels

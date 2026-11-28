@@ -28,5 +28,11 @@ else
     pass "reject tests/kern0/false_theorem.kern"
 fi
 
+if $kern build renderer/cornell.kern --root . -o "$work/cornell" && (cd "$work" && ./cornell 16 4 > /dev/null) && cmp -s "$work/cornell.ppm" tests/renderer/cornell-16x16-4.ppm; then
+    pass "render cornell box"
+else
+    fail "render cornell box"
+fi
+
 rm -rf "$work"
 [ "$failures" -eq 0 ]
