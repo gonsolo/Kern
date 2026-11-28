@@ -29,7 +29,7 @@ Non-goals: Python compatibility (the syntax looks like Python, the semantics do 
 6. **Trust a small kernel, not the tools.** Tactics, solvers, optimisers and AI-written proofs may be wrong; they are checked by the proof kernel. Everything else that is trusted is listed and named (§7).
 7. **Written by machines, read by people.** The checker, not the reader, catches mistakes. Public signatures are written out in full, with their effects and specifications, so a reviewer can judge a function without reading its body. There is one way to write each thing, holes in unfinished code are explained by the compiler (§7), and diagnostics are structured data (§17).
 
-**What the language itself contains:** structs, enums and traits; closures; ownership and the argument conventions; compile-time parameters, dependent types and compile-time execution; effects and handlers; specifications and proofs; autodiff; kernels and the memory model; the mechanism for schedules; data layout; and modules as order-independent declaration blocks for hardware. Everything else, including `Optional`, `Result`, tensors, `parallel`, random number generators, measures and units, signals and registers, driver effects and register maps, is library code built on these.
+**What the language itself contains:** structs, enums and traits; closures; ownership and the argument conventions; compile-time parameters, dependent types and compile-time execution; effects and handlers; builder blocks; specifications and proofs; autodiff; kernels and the memory model; the mechanism for schedules; data layout; and modules as order-independent declaration blocks for hardware. Everything else, including `Optional`, `Result`, tensors, `parallel`, random number generators, measures and units, signals and registers, driver effects and register maps, is library code built on these.
 
 ## 3. Syntax basics
 
@@ -51,7 +51,7 @@ total = total + area(2, 3)
 ```
 
 - **Bindings:** `name = value` introduces an immutable name; `mutable name = value` one that can change. Assigning to an immutable name again is an error, not a new variable.
-- **Long lines** continue inside open parentheses, or on an indented next line that starts with `otherwise` or follows a line ending in `do`.
+- **Long lines** continue inside open parentheses, or on an indented next line that starts with `.` (a method call on the line before), starts with `otherwise`, or follows a line ending in `do`.
 - **Clauses** that describe a function (`requires`, `ensures`, `decreasing`, `derivative`) are the first lines of its body; `uses` stays in the signature, because it is part of the type.
 - **Short blocks** may stay on one line: `if done: return result`.
 
@@ -99,7 +99,20 @@ film.pixels.parallel() as pixel:
     pixel.color = Color.black
 ```
 
-`for`, `parallel for`, `repeat` and `with` are written like keywords but are short forms for library calls with a block: `parallel for pixel in film.pixels:` means `film.pixels.parallel() as pixel:`. An effect handler takes a block, `with random_seed(42):`, or a single expression, `with random_seed(42) do render(scene)`. Race freedom needs no special rule: each iteration gets an exclusive borrow of its own element, and the block may capture everything else only as a read-only borrow (§4).
+`for`, `parallel for`, `repeat` and `with` are written like keywords but are short forms for library calls with a block: `parallel for pixel in film.pixels:` means `film.pixels.parallel() as pixel:`. An effect handler takes a block, `with random_seed(42):`, or a single expression, `with random_seed(42) do render(scene)`.
+
+**Builder blocks** (as Swift's result builders). A parameter declared `collected` takes a block whose expressions are gathered into a list, in order; `if` and `for` inside the block add values conditionally or repeatedly. A scene is then a list of what it contains, without `add` calls:
+
+```kern
+function Scene(width: Natural, height: Natural, collected objects: List[SceneObject]) -> Scene: ...
+
+Scene(width: 256, height: 256):
+    PerspectiveCamera(field_of_view: degrees(39.3))
+        .placed(at: Point(278, 273, -800), looking_at: Point(278, 273, 0), up: up)
+    Sphere(radius: 3).diffuse(white).moved(to: Point(150, 120, 20))
+    for i in 0 until 10:
+        Sphere(radius: 1).diffuse(red).moved(to: Point(10 * i, 0, 0))
+``` Race freedom needs no special rule: each iteration gets an exclusive borrow of its own element, and the block may capture everything else only as a read-only borrow (§4).
 
 Names use whole words: `Float32`, `Natural`, `Color`. Established terms such as `GPU` stay.
 
@@ -575,11 +588,11 @@ let weight = light_pdf + material_pdf
 
 ## 15. Scene descriptions
 
-A scene is Kern code: a function that returns a `Scene`, built from library types. pbrt-v4's scene format maps onto ordinary language features:
+A scene is Kern code: a function that returns a `Scene`, built from library types with a builder block (§3). pbrt-v4's scene format maps onto ordinary language features:
 
 | pbrt-v4 | Kern |
 | --- | --- |
-| `AttributeBegin` … `AttributeEnd`, the transform stack | `world.group(transform: …) as group:` and an indented block |
+| `AttributeBegin` … `AttributeEnd`, the transform stack | `Group(transform: …):` with an indented block of objects |
 | `MakeNamedMaterial`, `Texture`, `MakeNamedMedium` | named values: `gold = CoatedConductor(…)` |
 | `ObjectBegin` … `ObjectEnd`, `ObjectInstance` | one named value placed several times |
 | `Include`, `Import` | `import` of a module |
@@ -592,23 +605,23 @@ The `killeroo-simple` scene from the pbrt-v4 scenes, shortened (its floor and wa
 import geometry.killeroo          # pbrt: Include "geometry/killeroo.pbrt"
 
 function killeroo_simple() -> Scene uses Files:
-    camera = PerspectiveCamera(
-        from: Point(400, 20, 30), toward: Point(0, 63, -110), up: Vector(0, 0, 1),
-        field_of_view: degrees(39))
     killeroo = geometry.killeroo.shape    # LoopSubdivision(levels: 1, mesh: PlyMesh(…))
 
-    return Scene(camera: camera,
-                 film: RgbFilm(width: 700, height: 700, file: "killeroo-simple.exr"),
-                 sampler: HaltonSampler(samples_per_pixel: 256)) as world:
-        world.add(Sphere(radius: 3),
-                  material: Diffuse(reflectance: Color[sRGB](0, 0, 0)),
-                  light: DiffuseAreaLight(radiance: Color[sRGB](2000, 2000, 2000)),
-                  at: translation(150, 120, 20))
-        world.group(transform: scaling(0.5) * rotation(degrees(-60), around: Vector(0, 0, 1))) as group:
-            group.add(killeroo, material: CoatedDiffuse(roughness: 0.025, reflectance: Color[sRGB](0.4, 0.2, 0.2)),
-                      at: translation(100, 200, -140))
-            group.add(killeroo, material: CoatedDiffuse(roughness: 0.15, reflectance: Color[sRGB](0.4, 0.5, 0.4)),
-                      at: translation(-100, 200, -140))
+    return Scene(width: 700, height: 700, samples_per_pixel: 256, sampler: Halton,
+                 output: "killeroo-simple.exr"):
+        PerspectiveCamera(field_of_view: degrees(39))
+            .placed(at: Point(400, 20, 30), looking_at: Point(0, 63, -110), up: Vector(0, 0, 1))
+        Sphere(radius: 3)
+            .diffuse(Color[sRGB](0, 0, 0))
+            .emitting(Color[sRGB](2000, 2000, 2000))
+            .moved(to: Point(150, 120, 20))
+        Group(transform: scaling(0.5) * rotation(degrees(-60), around: Vector(0, 0, 1))):
+            killeroo
+                .material(CoatedDiffuse(roughness: 0.025, reflectance: Color[sRGB](0.4, 0.2, 0.2)))
+                .moved(to: Point(100, 200, -140))
+            killeroo
+                .material(CoatedDiffuse(roughness: 0.15, reflectance: Color[sRGB](0.4, 0.5, 0.4)))
+                .moved(to: Point(-100, 200, -140))
 ```
 
 - **Mistakes found before rendering:** a misspelled or mistyped parameter, a missing one, an angle in the wrong unit, a colour in an unstated colour space, a point where a normal belongs. pbrt reports some of these at load time and silently ignores others.
@@ -698,6 +711,7 @@ Most parts exist and can be reused:
 | Enums, `match`, traits, editions | Rust | data types, generic code, language evolution |
 | Opaque types | Scala 3 | zero-cost library types such as `Pdf` |
 | Trailing blocks | Kotlin, Swift | control structures as library functions |
+| Builder blocks | Swift result builders | scenes as lists of objects |
 | Compile-time execution | Mojo, Zig | code generation without macros |
 | In-place reuse | Koka | pure updates without copies |
 | Content-addressed code | Unison | proof caching |
@@ -717,7 +731,6 @@ Most parts exist and can be reused:
 - **User-defined schedules:** are user-defined, verified transformations needed in v1, or are the built-in ones enough?
 - **Graphics stages:** what form vertex, fragment and ray-tracing stages take, next to `kernel`.
 - **Effects as capabilities:** implement `uses` through ownership of capability values (as Scala 3's capture checking does) instead of a separate effect system? A `Random` generator is already an owned resource; this would remove one mechanism from the language.
-- **Builder blocks:** scenes (§15) name the builder with `as world:` and call `world.add`. Swift's result builders collect each expression in a block instead, which reads better for scenes and for hardware, at the cost of one more mechanism.
 - **Evolution:** editions as in Rust, so syntax can change without breaking old code, and packages from different editions link together.
 - **Floating-point proofs:** which automation (interval arithmetic, FPTaylor-style bounds) should the standard library offer?
 - **Interoperability:** C ABI first, then calls into CUDA and C++ libraries.

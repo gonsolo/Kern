@@ -1,17 +1,16 @@
 # The Cornell box, after the measured data from the Cornell Program of Computer Graphics.
 # Pure: no files, everything is generated here.
 
-from kern.render import Scene, PerspectiveCamera, RgbFilm, IndependentSampler
+from kern.render import Scene, PerspectiveCamera
 from kern.render.shapes import Quad, Box
-from kern.render.materials import Diffuse
-from kern.render.lights import DiffuseAreaLight
-from kern.geometry import Point, Vector, degrees, rotation, translation
+from kern.geometry import Point, Vector, degrees
 from kern.color import Color, Linear
 
 white = Color[Linear](0.725, 0.71, 0.68)
 red   = Color[Linear](0.63, 0.065, 0.05)
 green = Color[Linear](0.14, 0.45, 0.091)
 light_radiance = Color[Linear](17, 12, 4)
+up = Vector(0, 1, 0)
 
 # The five walls are the differentiable parameters; boxes and light stay fixed.
 struct Walls derives Differentiable:
@@ -27,31 +26,31 @@ function cornell_box(
     height: Natural = 256,
     samples_per_pixel: Natural = 64
 ) -> Scene:
-    camera = PerspectiveCamera(
-        from: Point(278, 273, -800), toward: Point(278, 273, 0), up: Vector(0, 1, 0),
-        field_of_view: degrees(39.3))
+    # Every expression in the block below becomes an object of the scene.
+    return Scene(width: width, height: height, samples_per_pixel: samples_per_pixel):
+        PerspectiveCamera(field_of_view: degrees(39.3))
+            .placed(at: Point(278, 273, -800), looking_at: Point(278, 273, 0), up: up)
 
-    return Scene(camera: camera,
-                 film: RgbFilm(width: width, height: height),
-                 sampler: IndependentSampler(samples_per_pixel: samples_per_pixel)) as world:
-        matte = Diffuse(reflectance: white)
+        Quad(Point(0, 0, 0), Point(556, 0, 0), Point(556, 0, 559), Point(0, 0, 559))
+            .diffuse(walls.floor)
+        Quad(Point(0, 549, 0), Point(0, 549, 559), Point(556, 549, 559), Point(556, 549, 0))
+            .diffuse(walls.ceiling)
+        Quad(Point(0, 0, 559), Point(556, 0, 559), Point(556, 549, 559), Point(0, 549, 559))
+            .diffuse(walls.back)
+        Quad(Point(556, 0, 0), Point(556, 549, 0), Point(556, 549, 559), Point(556, 0, 559))
+            .diffuse(walls.left)                                     # left, seen from the camera
+        Quad(Point(0, 0, 0), Point(0, 0, 559), Point(0, 549, 559), Point(0, 549, 0))
+            .diffuse(walls.right)
 
-        world.add(Quad(Point(0, 0, 0), Point(556, 0, 0), Point(556, 0, 559), Point(0, 0, 559)),
-                  material: Diffuse(reflectance: walls.floor))
-        world.add(Quad(Point(0, 549, 0), Point(0, 549, 559), Point(556, 549, 559), Point(556, 549, 0)),
-                  material: Diffuse(reflectance: walls.ceiling))
-        world.add(Quad(Point(0, 0, 559), Point(556, 0, 559), Point(556, 549, 559), Point(0, 549, 559)),
-                  material: Diffuse(reflectance: walls.back))
-        world.add(Quad(Point(556, 0, 0), Point(556, 549, 0), Point(556, 549, 559), Point(556, 0, 559)),
-                  material: Diffuse(reflectance: walls.left))                 # left, seen from the camera
-        world.add(Quad(Point(0, 0, 0), Point(0, 0, 559), Point(0, 549, 559), Point(0, 549, 0)),
-                  material: Diffuse(reflectance: walls.right))
+        Quad(Point(343, 548.8, 227), Point(343, 548.8, 332), Point(213, 548.8, 332), Point(213, 548.8, 227))
+            .diffuse(Color[Linear](0.78, 0.78, 0.78))
+            .emitting(light_radiance)
 
-        world.add(Quad(Point(343, 548.8, 227), Point(343, 548.8, 332), Point(213, 548.8, 332), Point(213, 548.8, 227)),
-                  material: Diffuse(reflectance: Color[Linear](0.78, 0.78, 0.78)),
-                  light: DiffuseAreaLight(radiance: light_radiance))
-
-        world.add(Box(size: Vector(165, 165, 165)), material: matte,
-                  at: translation(185, 82.5, 169) * rotation(degrees(-18), around: Vector(0, 1, 0)))
-        world.add(Box(size: Vector(165, 330, 165)), material: matte,
-                  at: translation(368, 165, 351) * rotation(degrees(15), around: Vector(0, 1, 0)))
+        Box(size: Vector(165, 165, 165))
+            .diffuse(white)
+            .rotated(by: degrees(-18), around: up)
+            .moved(to: Point(185, 82.5, 169))
+        Box(size: Vector(165, 330, 165))
+            .diffuse(white)
+            .rotated(by: degrees(15), around: up)
+            .moved(to: Point(368, 165, 351))
