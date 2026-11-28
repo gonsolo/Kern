@@ -1,0 +1,95 @@
+# Inverse rendering: the left wall turns blue in a target image; starting from the standard
+# colours, gradient descent on all five walls (15 parameters) recovers it.
+
+from library.math import absolute, maximum
+from library.vector import Color
+from library.optimize import Adam, adam
+from renderer.scene import Walls
+from renderer.cornell_scene import cornell_box, standard_walls
+from renderer.path_tracer import render, render_gradient
+from renderer.image import write_ppm
+
+function to_list(w: Walls) -> List[Float]:
+    return List(w.left.red, w.left.green, w.left.blue, w.right.red, w.right.green, w.right.blue,
+                w.floor.red, w.floor.green, w.floor.blue, w.ceiling.red, w.ceiling.green, w.ceiling.blue,
+                w.back.red, w.back.green, w.back.blue)
+
+function color_at(p: List[Float], i: Int) -> Color:
+    return Color(red: p[3 * i], green: p[3 * i + 1], blue: p[3 * i + 2])
+
+function from_list(p: List[Float]) -> Walls:
+    return Walls(left: color_at(p, 0), right: color_at(p, 1), floor: color_at(p, 2), ceiling: color_at(p, 3), back: color_at(p, 4))
+
+function format(p: List[Float], i: Int) -> String:
+    return string(int(p[3 * i] * 1000.0 + 0.5)) + " " + string(int(p[3 * i + 1] * 1000.0 + 0.5)) + " " + string(int(p[3 * i + 2] * 1000.0 + 0.5))
+
+function mean_squared_error(image: List[Color], target: List[Color]) -> Float:
+    mutable total = 0.0
+    for i in 0 until image.length:
+        dr = image[i].red - target[i].red
+        dg = image[i].green - target[i].green
+        db = image[i].blue - target[i].blue
+        total = total + dr * dr + dg * dg + db * db
+    return total / float(image.length)
+
+function main(arguments: List[String]) -> Int:
+    size = 64
+    mutable steps = 200
+    mutable samples = 4
+    mutable decay = 0.98
+    if arguments.length >= 3:
+        samples = int(parse_float(arguments[0]))
+        decay = parse_float(arguments[1])
+        steps = int(parse_float(arguments[2]))
+    scene = cornell_box()
+    mutable target_walls = standard_walls()
+    target_walls = Walls(left: Color(red: 0.05, green: 0.10, blue: 0.60), right: target_walls.right,
+                         floor: target_walls.floor, ceiling: target_walls.ceiling, back: target_walls.back)
+    target = render(scene, target_walls, size, size, 256, 7)
+    write_ppm("target.ppm", target, size, size)
+    pixel_count = float(size * size)
+
+    mutable parameters = to_list(standard_walls())
+    mutable optimizer = adam(15, 0.03, decay)
+    # The result is the average over the last 50 steps: Adam steps by about the rate even where the
+    # gradient is mostly noise, so weakly constrained walls wander.
+    averaged_steps = 50
+    mutable average = List[Float]()
+    for i in 0 until 15:
+        average.append(0.0)
+    for step in 0 until steps:
+        walls = from_list(parameters)
+        first = render(scene, walls, size, size, samples, 2 * step + 100)
+        mutable residual = List[Color]()
+        mutable loss = 0.0
+        for i in 0 until first.length:
+            d = Color(red: first[i].red - target[i].red, green: first[i].green - target[i].green, blue: first[i].blue - target[i].blue)
+            loss = loss + (d.red * d.red + d.green * d.green + d.blue * d.blue) / pixel_count
+            residual.append(d.scaled(2.0 / pixel_count))
+        gradient = render_gradient(scene, walls, residual, size, size, samples, 2 * step + 101)
+        optimizer.step(parameters, gradient)
+        for i in 0 until 15:
+            if parameters[i] < 0.001: parameters[i] = 0.001
+            if parameters[i] > 1.0: parameters[i] = 1.0
+            if step >= steps - averaged_steps: average[i] += parameters[i] / float(averaged_steps)
+        if step % 20 == 0 or step == steps - 1:
+            print("step " + string(step) + "  loss " + string(int(loss * 1000000.0)) + "e-6  left " + format(parameters, 0) + "  ceiling " + format(parameters, 3))
+
+    parameters = average
+    expected = to_list(target_walls)
+    mutable worst = 0.0
+    for i in 0 until 15:
+        worst = maximum(worst, absolute(parameters[i] - expected[i]))
+    names = List("left", "right", "floor", "ceiling", "back")
+    for i in 0 until 5:
+        print(names[i] + ": recovered " + format(parameters, i) + "  target " + format(expected, i) + "  (×1000)")
+    recovered_image = render(scene, from_list(parameters), size, size, 256, 8)
+    reference_image = render(scene, target_walls, size, size, 256, 8)
+    write_ppm("recovered.ppm", recovered_image, size, size)
+    print("image error at 256 samples: recovered " + string(int(mean_squared_error(recovered_image, target) * 1000000.0)) + "e-6, target colours " + string(int(mean_squared_error(reference_image, target) * 1000000.0)) + "e-6")
+    print("largest error: " + string(int(worst * 1000.0 + 0.5)) + "/1000")
+    if worst > 0.05:
+        print("FAIL")
+        return 1
+    print("PASS")
+    return 0

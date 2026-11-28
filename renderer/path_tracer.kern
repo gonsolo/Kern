@@ -2,8 +2,9 @@
 
 from library.math import sqrt, sin, cos, pi, absolute, minimum
 from library.random import Random, seeded
+from library.tape import Real
 from library.vector import Vector, Color, black
-from renderer.scene import Scene, Ray, Hit, camera_ray
+from renderer.scene import Scene, Ray, Hit, Walls, camera_ray, wall_albedo
 
 maximum_depth = 8
 
@@ -20,7 +21,8 @@ function cosine_direction(normal: Vector, u1: Float, u2: Float) -> Vector:
     local_z = sqrt(1.0 - u1)
     return tangent.times(r * cos(phi)).plus(bitangent.times(r * sin(phi))).plus(normal.times(local_z))
 
-# Light arriving directly from a point chosen uniformly on one light.
+# Light arriving directly from a point chosen uniformly on one light. Lights emit only on the side
+# their normal points to.
 function direct_light(scene: Scene, position: Vector, normal: Vector, mutable random: Random) -> Color:
     if scene.lights.length == 0: return black()
     index = int(random.uniform() * float(scene.lights.length))
@@ -31,34 +33,37 @@ function direct_light(scene: Scene, position: Vector, normal: Vector, mutable ra
     distance_squared = offset.dot(offset)
     direction = offset.times(1.0 / sqrt(distance_squared))
     cosine_surface = normal.dot(direction)
-    cosine_light = absolute(shape.normal.dot(direction))
+    cosine_light = -shape.normal.dot(direction)
     if cosine_surface <= 0.0 or cosine_light <= 0.0: return black()
     if scene.occluded(position, point): return black()
     geometry = cosine_surface * cosine_light * shape.area * float(scene.lights.length) / (distance_squared * pi)
     return light.material.emission.scaled(geometry)
 
-function trace(scene: Scene, first_ray: Ray, mutable random: Random) -> Color:
+# Differentiable in `walls`: rays and the roulette are detached, the throughput is tracked.
+function trace(scene: Scene, walls: Walls, first_ray: Ray, mutable random: Random) -> Color:
     mutable radiance = black()
     mutable throughput = Color(red: 1.0, green: 1.0, blue: 1.0)
     mutable ray = first_ray
     for depth in 0 until maximum_depth:
         hit = scene.intersect(ray)
         if not hit.found: break
-        material = scene.surfaces[hit.surface].material
+        surface = scene.surfaces[hit.surface]
+        material = surface.material
         mutable normal = hit.normal
-        if normal.dot(ray.direction) > 0.0: normal = normal.negated()
-        if depth == 0: radiance = radiance.plus(throughput.times(material.emission))
-        throughput = throughput.times(material.albedo)
+        front = normal.dot(ray.direction) < 0.0
+        if not front: normal = normal.negated()
+        if depth == 0 and front: radiance = radiance.plus(throughput.times(material.emission))
+        throughput = throughput.times(wall_albedo(walls, surface.wall, material))
         radiance = radiance.plus(throughput.times(direct_light(scene, hit.position, normal, random)))
         if depth >= 3:
-            survival = minimum(throughput.largest(), 0.95)
+            survival = minimum(detach(throughput.largest()), 0.95)
             if random.uniform() >= survival: break
             throughput = throughput.scaled(1.0 / survival)
         direction = cosine_direction(normal, random.uniform(), random.uniform())
         ray = Ray(origin: hit.position, direction: direction)
     return radiance
 
-function render(scene: Scene, width: Int, height: Int, samples: Int, seed: Int) -> List[Color]:
+function render(scene: Scene, walls: Walls, width: Int, height: Int, samples: Int, seed: Int) -> List[Color]:
     mutable pixels = List[Color]()
     for y in 0 until height:
         for x in 0 until width:
@@ -67,6 +72,33 @@ function render(scene: Scene, width: Int, height: Int, samples: Int, seed: Int) 
             for s in 0 until samples:
                 u = (float(x) + random.uniform()) / float(width)
                 v = 1.0 - (float(y) + random.uniform()) / float(height)
-                sum = sum.plus(trace(scene, camera_ray(scene.view, u, v), random))
+                sum = sum.plus(trace(scene, walls, camera_ray(scene.view, u, v), random))
             pixels.append(sum.scaled(1.0 / float(samples)))
     return pixels
+
+function weighted_radiance(scene: Scene, walls: Walls, weight: Color, ray: Ray, mutable random: Random) -> Float:
+    c = trace(scene, walls, ray, random)
+    return c.red * weight.red + c.green * weight.green + c.blue * weight.blue
+
+# The gradient of the sum over pixels of weight · image with respect to the walls, one tape per
+# sample: the weights do not depend on the walls, so the sum is linear in the samples.
+function render_gradient(scene: Scene, walls: Walls, weights: List[Color], width: Int, height: Int, samples: Int, seed: Int) -> List[Float]:
+    mutable total = List(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    for y in 0 until height:
+        for x in 0 until width:
+            mutable random = seeded(seed * 1000003 + y * width + x)
+            weight = weights[y * width + x].scaled(1.0 / float(samples))
+            for s in 0 until samples:
+                u = (float(x) + random.uniform()) / float(width)
+                v = 1.0 - (float(y) + random.uniform()) / float(height)
+                ray = camera_ray(scene.view, u, v)
+                g = gradient of weighted_radiance(scene, walls, weight, ray, random) with respect to walls
+                add_walls(total, g)
+    return total
+
+function add_walls(total: List[Float], g: Walls):
+    colors = List(g.left, g.right, g.floor, g.ceiling, g.back)
+    for i in 0 until 5:
+        total[3 * i] += colors[i].red
+        total[3 * i + 1] += colors[i].green
+        total[3 * i + 2] += colors[i].blue

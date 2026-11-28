@@ -1,0 +1,31 @@
+# Adam (Kingma and Ba 2015) over a flat list of parameters.
+
+from library.math import sqrt, pow
+
+struct Adam:
+    first_moment: List[Float]
+    second_moment: List[Float]
+    mutable rate: Float
+    decay: Float
+    mutable steps: Int = 0
+
+    function step(mutable self, parameters: List[Float], gradient: List[Float]):
+        self.steps += 1
+        correction1 = 1.0 - pow(0.9, float(self.steps))
+        correction2 = 1.0 - pow(0.999, float(self.steps))
+        for i in 0 until parameters.length:
+            g = gradient[i]
+            self.first_moment[i] = 0.9 * self.first_moment[i] + 0.1 * g
+            self.second_moment[i] = 0.999 * self.second_moment[i] + 0.001 * g * g
+            m = self.first_moment[i] / correction1
+            v = self.second_moment[i] / correction2
+            parameters[i] = parameters[i] - self.rate * m / (sqrt(v) + 0.00000001)
+        self.rate = self.rate * self.decay
+
+function adam(count: Int, rate: Float, decay: Float) -> Adam:
+    mutable first = List[Float]()
+    mutable second = List[Float]()
+    for i in 0 until count:
+        first.append(0.0)
+        second.append(0.0)
+    return Adam(first_moment: first, second_moment: second, rate: rate, decay: decay)

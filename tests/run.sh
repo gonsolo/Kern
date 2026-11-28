@@ -34,5 +34,14 @@ else
     fail "render cornell box"
 fi
 
+# Inverse rendering takes about two minutes; run it with --long.
+if [ "${1:-}" = "--long" ]; then
+    if $kern build renderer/optimize_wall.kern --root . -o "$work/optimize_wall" && (cd "$work" && ./optimize_wall 16 0.99 200 | tail -1 | grep -q PASS); then
+        pass "recover the wall colours"
+    else
+        fail "recover the wall colours"
+    fi
+fi
+
 rm -rf "$work"
 [ "$failures" -eq 0 ]

@@ -1,0 +1,46 @@
+# Bias test: at the target parameters the expected gradient is zero, so the mean gradient over
+# independent seed pairs must be zero within its standard error, component by component.
+
+from library.math import sqrt, absolute
+from library.vector import Color
+from renderer.scene import Walls
+from renderer.cornell_scene import cornell_box, standard_walls
+from renderer.path_tracer import render, render_gradient
+
+function main(arguments: List[String]) -> Int:
+    size = 64
+    pairs = 50
+    scene = cornell_box()
+    base = standard_walls()
+    walls = Walls(left: Color(red: 0.05, green: 0.10, blue: 0.60), right: base.right, floor: base.floor,
+                  ceiling: base.ceiling, back: base.back)
+    target = render(scene, walls, size, size, 1024, 7)
+    pixel_count = float(size * size)
+    mutable sum = List[Float]()
+    mutable squares = List[Float]()
+    for i in 0 until 15:
+        sum.append(0.0)
+        squares.append(0.0)
+    for k in 0 until pairs:
+        first = render(scene, walls, size, size, 4, 2 * k + 1000)
+        mutable residual = List[Color]()
+        for i in 0 until first.length:
+            d = Color(red: first[i].red - target[i].red, green: first[i].green - target[i].green, blue: first[i].blue - target[i].blue)
+            residual.append(d.scaled(2.0 / pixel_count))
+        g = render_gradient(scene, walls, residual, size, size, 4, 2 * k + 1001)
+        for i in 0 until 15:
+            sum[i] += g[i]
+            squares[i] += g[i] * g[i]
+    names = List("left", "right", "floor", "ceiling", "back")
+    channels = List("red", "green", "blue")
+    mutable worst = 0.0
+    for i in 0 until 15:
+        n = float(pairs)
+        mean = sum[i] / n
+        variance = (squares[i] / n - mean * mean) * n / (n - 1.0)
+        error = sqrt(variance / n)
+        z = mean / error
+        if absolute(z) > worst: worst = absolute(z)
+        print(names[i / 3] + " " + channels[i % 3] + ": mean " + string(mean) + "  standard error " + string(error) + "  z " + string(z))
+    print("largest |z|: " + string(worst))
+    return 0

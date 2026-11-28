@@ -262,6 +262,7 @@ struct Generator:
                         info.methods[method.name] = self.signature(method, name + "." + method.name, name, false)
                         self.method_asts[name + "." + method.name] = method
                 case function_item(value):
+                    if self.functions.contains(value.name): self.fail(value.name + " is defined twice")
                     self.functions[value.name] = self.signature(value, value.name, "", false)
                     self.function_asts[value.name] = value
                     self.function_order.append(value.name)

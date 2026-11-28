@@ -1,0 +1,32 @@
+# The Cornell box: geometry, light, camera and the standard wall colours.
+
+from library.vector import Vector, Color, black
+from renderer.scene import Scene, Surface, Material, Walls, quad, camera, add_box
+
+function standard_walls() -> Walls:
+    white = Color(red: 0.725, green: 0.71, blue: 0.68)
+    return Walls(left: Color(red: 0.63, green: 0.065, blue: 0.05), right: Color(red: 0.14, green: 0.45, blue: 0.091),
+                 floor: white, ceiling: white, back: white)
+
+function wall(corner: Vector, edge_u: Vector, edge_v: Vector, index: Int) -> Surface:
+    return Surface(shape: quad(corner, edge_u, edge_v), material: Material(albedo: black(), emission: black()), wall: index)
+
+# The geometry and light; the wall colours come from a Walls value at render time.
+function cornell_box() -> Scene:
+    white = Material(albedo: Color(red: 0.725, green: 0.71, blue: 0.68), emission: black())
+    lamp = Material(albedo: Color(red: 0.78, green: 0.78, blue: 0.78), emission: Color(red: 17.0, green: 12.0, blue: 4.0))
+    x = Vector(x: 556.0, y: 0.0, z: 0.0)
+    y = Vector(x: 0.0, y: 549.0, z: 0.0)
+    z = Vector(x: 0.0, y: 0.0, z: 559.0)
+    origin = Vector(x: 0.0, y: 0.0, z: 0.0)
+    mutable surfaces = List[Surface]()
+    surfaces.append(wall(origin, x, z, 2))
+    surfaces.append(wall(y, x, z, 3))
+    surfaces.append(wall(z, x, y, 4))
+    surfaces.append(wall(x, y, z, 0))
+    surfaces.append(wall(origin, y, z, 1))
+    surfaces.append(Surface(shape: quad(Vector(x: 343.0, y: 548.8, z: 227.0), Vector(x: 0.0, y: 0.0, z: 105.0), Vector(x: -130.0, y: 0.0, z: 0.0)), material: lamp))
+    add_box(surfaces, Vector(x: 185.0, y: 0.0, z: 169.0), Vector(x: 165.0, y: 165.0, z: 165.0), -18.0, white)
+    add_box(surfaces, Vector(x: 368.0, y: 0.0, z: 351.0), Vector(x: 165.0, y: 330.0, z: 165.0), 15.0, white)
+    view = camera(Vector(x: 278.0, y: 273.0, z: -800.0), Vector(x: 278.0, y: 273.0, z: 0.0), Vector(x: 0.0, y: 1.0, z: 0.0), 39.3)
+    return Scene(surfaces: surfaces, lights: List(5), view: view)
