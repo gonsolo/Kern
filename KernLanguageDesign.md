@@ -13,17 +13,22 @@ Goals:
 - **Safe:** ownership rules out memory errors and data races, including on the GPU.
 - **Differentiable:** gradients of ordinary functions, with the core transformation proven correct once for the whole language.
 - **Provable:** routine properties are checked automatically; deep properties are proven and machine-checked.
+- **Small:** the language provides mechanisms; everything else is library code (§2).
+- **Checkable:** most code will be written by AI and reviewed by people. Types, effects and specifications make that code cheap to check.
 
 Non-goals: Python compatibility, dynamic typing, and a garbage collector.
 
 ## 2. Design principles
 
 1. **Source code reads like text.** Keywords are whole words: `function`, `mutable`, `move`, `uses`. No `fn`, `mut`, `^` or `!`.
-2. **The common case needs no annotation.** Parameters are read-only by default; types are inferred where obvious; most functions carry no proofs.
+2. **The common case needs no annotation.** Parameters are read-only by default; types are inferred inside functions; most functions carry no proofs.
 3. **Square brackets mean compile time.** Anything in `[ ]` is known when compiling and costs nothing at runtime: `Film[width, height]`, `Pdf[SolidAngle]`.
 4. **Mechanisms in the language, concepts in libraries.** The language provides ownership, effects, dependent types, autodiff and verified transformations. Measures, units, coordinate spaces and schedule vocabularies are ordinary library code.
 5. **Layers are optional.** Specifications, proofs and schedules are added where they pay off, never required.
 6. **Trust a small kernel, not the tools.** Tactics, solvers, optimisers and AI-written proofs may be wrong; they are checked by the proof kernel. Everything else that is trusted is listed and named (§7).
+7. **Written by machines, read by people.** The checker, not the reader, catches mistakes. Public signatures are written out in full, with their effects and specifications, so a reviewer can judge a function without reading its body. There is one way to write each thing, holes in unfinished code are explained by the compiler (§7), and diagnostics are structured data (§13).
+
+**What the language itself contains:** structs, enums and traits; closures; ownership and the argument conventions; compile-time parameters, dependent types and compile-time execution; effects and handlers; specifications and proofs; autodiff; kernels and the memory model; and the mechanism for schedules. Everything else, including `Optional`, `Result`, tensors, `parallel`, random number generators, measures and units, is library code built on these.
 
 ## 3. Syntax basics
 
@@ -52,13 +57,40 @@ let mutable total = 0.0     // mutable variable
 | `repeat 8 times` | no counter needed |
 | `for i in film.pixels.indices` | all valid indices |
 
-**`otherwise`** handles a value that may be missing, then guarantees it afterwards:
+**Enums** carry data in each case, and `match` must cover every case (as in Rust):
+
+```kern
+enum Interaction {
+    case miss
+    case surface(hit: Hit)
+    case volume(medium: Medium, distance: Float32)
+}
+
+match scene.interaction(ray) {
+    case miss:                       return scene.sky(ray.direction)
+    case surface(hit):               return shade(hit)
+    case volume(medium, distance):   return medium.scatter(ray, distance)
+}
+```
+
+`Optional[T]` and `Result[T, E]` are library enums. Errors that callers handle are `Result` values; `Panic` is for bugs.
+
+**`otherwise`** handles a value that may be missing, then guarantees it afterwards. It works on any type that implements the library trait `Unwrap`, such as `Optional` and `Result`:
 
 ```kern
 let hit = scene.intersect(ray)
     otherwise return scene.sky(ray.direction)
 // from here on, hit is a real intersection
 ```
+
+**Trailing blocks.** A block written after a call is passed as its last argument, a closure (as in Kotlin and Swift). Control structures can then be library functions:
+
+```kern
+let colors = hits.map { hit in shade(hit) }
+film.pixels.parallel { pixel in pixel.color = Color.black }
+```
+
+`for`, `parallel for`, `repeat` and `with … do` are written like keywords but are short forms for library calls with a trailing block: `parallel for pixel in film.pixels { … }` means `film.pixels.parallel { pixel in … }`. Race freedom needs no special rule: each iteration gets an exclusive borrow of its own element, and the block may capture everything else only as a read-only borrow (§4).
 
 Names use whole words: `Float32`, `Natural`, `Color`. Established terms such as `GPU` stay.
 
@@ -81,13 +113,16 @@ let gpu_film = upload(move film)
 ```
 
 - **Destruction at last use**, not at the end of the scope (from Mojo). Memory is freed earlier and borrows conflict less often.
+- **Copies are explicit** for types that are expensive to copy: `film.copy()`. Small types such as `Float32` and `Point` implement the library trait `ImplicitCopy` and copy silently (as in Mojo). This keeps the "no hidden copies" goal checkable.
+- **Linear types** cannot be dropped silently: a `linear struct` must be consumed. A GPU job must be awaited, an error flag must be read.
+- **In-place updates of pure code:** when a value has multiplicity 1, a pure update reuses its memory (Koka's "functional but in place"). The pure semantics costs no speed.
 - **Lifetimes** are written only where a struct stores a reference; everywhere else the compiler infers them.
 - **`unsafe` blocks** exist as an escape hatch, but each produces proof obligations that must be discharged.
 - **Internally**, ownership uses quantitative type theory (as in Idris 2): each value has a multiplicity of 0 (compile time only), 1 (owned, used once) or many (freely copied). Programmers never write multiplicities; the conventions above express them.
 - **Why ownership helps proofs:** without aliasing, imperative code translates mechanically into pure functional code (as Aeneas does for Rust). Kern defines its semantics by that translation, and proofs work on the pure version.
 - **Why ownership helps gradients:** the ownership facts (which arguments a call reads, which it overwrites) are passed to the autodiff engine (§8).
 
-## 5. Compile-time parameters and dependent types
+## 5. Types and compile-time code
 
 Parameters in square brackets are known at compile time. They can be types, numbers or any other value, and types may depend on them.
 
@@ -106,6 +141,28 @@ shade_with(n)    // error: expected Normal[World], found Normal[Object]
 - Compile-time parameters are erased after checking and cost nothing at runtime.
 - They also drive specialisation: tile sizes, vector widths and loop bounds known at compile time produce specialised code, as Mojo parameters do.
 - Libraries can attach **custom error messages** to type-level rules, so a mismatch reads as "cannot add Pdf[Area] and Pdf[SolidAngle]" instead of a wall of type terms.
+
+**Traits** describe what a type can do; generic functions name the traits they need, and are checked when they are written:
+
+```kern
+trait Shape {
+    function intersect(self, ray: Ray) -> Optional[Hit]
+}
+
+function closest[S: Shape](shapes: List[S], ray: Ray) -> Optional[Hit] { ... }
+```
+
+Generic code is specialised for each type, so calls are static. The GPU has no function pointers; a closed set of alternatives is an enum and a `match`.
+
+**Opaque types** are zero-cost wrappers (as in Scala 3). Inside their module they are the underlying type; outside, they are a distinct type with only the operations the module exports:
+
+```kern
+opaque type Pdf[measure: Measure] = Float32
+```
+
+This is how `Pdf`, units and colour spaces stay library code with no runtime cost.
+
+**Compile-time execution.** Any pure function can run inside `[ ]` while compiling, for example to compute a lookup table or a tile size (as in Mojo and Zig). Compile-time reflection over a type's fields lets libraries generate code, such as the `Differentiable` implementation of a struct (§8). There is no separate macro language.
 
 ## 6. Effects
 
@@ -210,7 +267,18 @@ function render_loop() uses Console, Submit, Diverge { repeat forever { ... } }
 A bounded loop may come with a proof that its bound suffices; without one, running out of iterations is a defined result, not an error.
 
 - **Ghost code** (specification-only variables and loop invariants) is erased at runtime.
-- **Property-based testing** comes before proving: random tests and counterexample search find false claims in seconds.
+- **Property-based testing** comes before proving: random tests and counterexample search find false claims in seconds. Examples in documentation run as tests.
+
+**Typed holes.** `?name` can stand for any missing expression or proof step (as in Idris 2). The program still checks; the compiler reports the type each hole needs and what is in scope there. Holes are how an AI and a person work on unfinished code: one writes the specification, the other fills the holes, and the kernel checks the result.
+
+```kern
+theorem estimator_is_unbiased:
+    for all scene: Scene with SceneOk(scene):
+        expected(trace(scene, ray)) = radiance_integral(scene, ray)
+proof
+    ?unbiased        // goal and context reported by the compiler
+end
+```
 
 ## 8. Automatic differentiation
 
@@ -230,10 +298,10 @@ let error, slope = value and gradient of loss(material, target)
 - **Ownership feeds the engine:** the ownership checker tells the engine which arguments a call reads and which it overwrites. Tapes stay small, and calls through functions that touch memory, the weak spot of Enzyme-style autodiff, are handled precisely.
 - **Non-smooth functions** (branches, `max`, visibility) use an "almost everywhere" semantics. The null sets are stated explicitly, with the inputs and the measure they refer to; these arguments are real work, not boilerplate. Edge sampling and reparametrisation for rendering belong in libraries.
 
-**Differentiable types.** The `Differentiable` trait has an associated `Tangent` type. The compiler synthesises it for structs; fields whose types are not differentiable are left out of the tangent.
+**Differentiable types.** The `Differentiable` trait has an associated `Tangent` type. A library derivation generates it for structs by compile-time reflection (§5); fields whose types are not differentiable are left out of the tangent.
 
 ```kern
-struct Material: Differentiable {
+struct Material derives Differentiable {
     albedo: Color
     roughness: Float32
     layer_count: Natural      // not in Material.Tangent
@@ -365,6 +433,15 @@ schedule gradient of trace {
 }
 ```
 
+A schedule can leave choices open for the compiler to measure, since every option preserves meaning:
+
+```kern
+schedule blur3 for GPU {
+    tile(x, y, choose 8 or 16 or 32, choose 8 or 16)
+    map_to_threads()
+}
+```
+
 - **In the language:** four built-in, verified transformations first: `tile`, `map_to_threads`, `stage` and `checkpoint`. A mechanism for user-defined, verified transformations (as in Exo, and like MLIR's Transform dialect) may follow later.
 - **In libraries, later:** schedule vocabularies such as image-processing schedules (Halide-style), tensor layouts (CuTe-style) and ray-tracing data layouts.
 - Proofs apply to the algorithm; the schedule cannot invalidate them.
@@ -381,7 +458,10 @@ These concepts are ordinary library code, built on the language's mechanisms.
 | Coordinate spaces | `Point[World]`, `Vector[Object]`, `Normal[Tangent]` | mixing spaces; transforming normals like points |
 | Units | metres, seconds, radiance, irradiance | adding quantities of different dimensions |
 | Colour | `Color[Linear]`, `Color[sRGB]` | blending in the wrong colour space |
-| Numbers | `Float16`, `BFloat16`, `Float32`, fixed-point, `UInt[7]`, intervals | narrowing without a conversion |
+| Numbers | `Float16`, `BFloat16`, `Float32`, fixed-point, `UInt[7]`, intervals, `Integer[0 until 256]` | narrowing without a conversion; values out of range |
+| Vectors | `SIMD[Float32, 8]`, with the width as a compile-time parameter | width mismatches |
+| Tensors | `Tensor[Color, height, width]` with named axes | transposed or mismatched axes; wrong broadcasting |
+| Control and errors | `Optional`, `Result`, `parallel`, `map`, ranges | missing cases, through `match` |
 
 Measure types alone are not enough. In a study of 23 real bugs in multiple importance sampling in pbrt, Mitsuba, MoonRay and other renderers, measure types excluded 3; computing the weights from the list of strategies actually run excluded 4 more. Hence the sampler and MIS types.
 
@@ -452,6 +532,8 @@ The compiler has one front end and three outputs: proofs, gradients and GPU code
 ```
 
 - **Reference semantics as a test oracle:** the translation to pure code gives an executable reference interpreter for free. Every kernel runs both on the GPU and in the interpreter, and the outputs are compared. Most driver bugs are found this way, so the test harness comes before the optimiser.
+- **Diagnostics as data:** errors, hole goals and proof states come out as structured data with suggested fixes, not only as text, so AI agents and editors use the same interface.
+- **Content-addressed definitions** (as in Unison): each definition is identified by a hash of its contents. A proof is re-checked only when something it depends on changes, and an AI's edit invalidates only what it touched.
 - **Validated lowering:** the code generator is not trusted as a whole. The core is lowered to a small typed IR whose denotation is checked against the core by the Lean kernel, function by function; only a small printer from that IR to MLIR remains trusted. This is translation validation for lowering, unrelated to the second autodiff engine that §8 rules out.
 
 - **Structured control flow in the core:** loops and branches stay structured, and each structured operation has a reverse rule from the start.
@@ -472,7 +554,13 @@ Most parts exist and can be reused:
 | Verified schedules | Exo, Halide | `schedule` blocks |
 | Argument conventions, compile-time parameters | Mojo | `mutable`, `owned`, square brackets |
 | Effects | Koka | `uses` and handlers |
-| Multiplicities | Idris 2 | internal ownership model |
+| Multiplicities, typed holes | Idris 2 | internal ownership model, holes in code and proofs |
+| Enums, `match`, traits, editions | Rust | data types, generic code, language evolution |
+| Opaque types | Scala 3 | zero-cost library types such as `Pdf` |
+| Trailing blocks | Kotlin, Swift | control structures as library functions |
+| Compile-time execution | Mojo, Zig | code generation without macros |
+| In-place reuse | Koka | pure updates without copies |
+| Content-addressed code | Unison | proof caching |
 
 **Suggested first step:** a prototype as a Lean 4 domain-specific language covering `Pdf` measure types, the power heuristic and its theorem. Then a small path tracer that compiles to the GPU through MLIR and SPIR-V.
 
@@ -483,6 +571,8 @@ Most parts exist and can be reused:
 - **One verification tier first:** proofs embedded in Lean plus decision procedures may be enough for v1. A separate SMT tier doubles the semantics work.
 - **User-defined schedules:** are user-defined, verified transformations needed in v1, or are the built-in ones enough?
 - **Graphics stages:** what form vertex, fragment and ray-tracing stages take, next to `kernel`.
+- **Effects as capabilities:** implement `uses` through ownership of capability values (as Scala 3's capture checking does) instead of a separate effect system? A `Random` generator is already an owned resource; this would remove one mechanism from the language.
+- **Evolution:** editions as in Rust, so syntax can change without breaking old code, and packages from different editions link together.
 - **Floating-point proofs:** which automation (interval arithmetic, FPTaylor-style bounds) should the standard library offer?
 - **Interoperability:** C ABI first, then calls into CUDA and C++ libraries.
 - **Tooling:** reproducible package manager, language server, formatter, GPU debugger, fast incremental compilation with proof caching.
