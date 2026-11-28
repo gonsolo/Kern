@@ -1,10 +1,10 @@
-// The instruction set: RV32I subset, Zfinx (floats in integer registers), Zmmul.
-// These pure functions are the golden model: the core's decoder is lifted from `decode`,
-// the testbench's instruction-set simulator runs `step`, and both are checked against each other.
+# The instruction set: RV32I subset, Zfinx (floats in integer registers), Zmmul.
+# These pure functions are the golden model: the core's decoder is lifted from `decode`,
+# the testbench's instruction-set simulator runs `step`, and both are checked against each other.
 
-import kern.float.{Float32, fused_multiply_add}
+from kern.float import Float32, fused_multiply_add
 
-enum Instruction {
+enum Instruction:
     case add_immediate(destination: Register, source: Register, immediate: Int[12])
     case add(destination: Register, first: Register, second: Register)
     case multiply(destination: Register, first: Register, second: Register)
@@ -17,41 +17,39 @@ enum Instruction {
     case float_square_root(destination: Register, source: Register)
     case float_compare(destination: Register, relation: Relation, first: Register, second: Register)
     case float_minimum_maximum(destination: Register, maximum: Bool, first: Register, second: Register)
-    case read_thread_id(destination: Register)                    // csrr from mhartid
-    case finish                                                   // ecall: the thread is done
+    case read_thread_id(destination: Register)                    # csrr from mhartid
+    case finish                                                   # ecall: the thread is done
     case illegal(word: UInt[32])
-}
 
 opaque type Register = UInt[5]
-enum Condition { case equal, not_equal, less, greater_or_equal }
-enum Relation { case equal, less, less_or_equal }
+enum Condition:
+    case equal, not_equal, less, greater_or_equal
+enum Relation:
+    case equal, less, less_or_equal
 
-function decode(word: UInt[32]) -> Instruction {
-    let opcode = word.bits(6 through 0)
-    match opcode {
+function decode(word: UInt[32]) -> Instruction:
+    opcode = word.bits(6 through 0)
+    match opcode:
         case 0b0010011: return decode_immediate(word)
-        case 0b0110011: return decode_register(word)              // add, mul
+        case 0b0110011: return decode_register(word)              # add, mul
         case 0b0000011: return decode_load(word)
         case 0b0100011: return decode_store(word)
         case 0b1100011: return decode_branch(word)
         case 0b1101111: return decode_jump(word)
         case 0b1000011: return decode_fused_multiply_add(word)
-        case 0b1010011: return decode_float(word)                 // Zfinx operations
-        case 0b1110011: return decode_system(word)                // csrr, ecall
+        case 0b1010011: return decode_float(word)                 # Zfinx operations
+        case 0b1110011: return decode_system(word)                # csrr, ecall
         case _:         return Instruction.illegal(word)
-    }
-}
 
-struct ThreadState {
+struct ThreadState:
     program_counter: UInt[32]
     registers: Array[UInt[32], 32]
     finished: Bool
-}
 
-// One instruction of one thread. Total: every case is handled, nothing diverges.
-function step(state: ThreadState, mutable memory: Memory, thread: UInt[2]) -> ThreadState {
-    let instruction = decode(memory.load_word(state.program_counter))
-    match instruction {
+# One instruction of one thread. Total: every case is handled, nothing diverges.
+function step(state: ThreadState, mutable memory: Memory, thread: UInt[2]) -> ThreadState:
+    instruction = decode(memory.load_word(state.program_counter))
+    match instruction:
         case float_fused_multiply_add(destination, a, b, c):
             return state.write(destination,
                 fused_multiply_add(state.float(a), state.float(b), state.float(c)).bits).advance()
@@ -60,5 +58,3 @@ function step(state: ThreadState, mutable memory: Memory, thread: UInt[2]) -> Th
         case finish:
             return state.with(finished: true)
         ...
-    }
-}

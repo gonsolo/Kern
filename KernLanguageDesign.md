@@ -17,11 +17,11 @@ Goals:
 - **One stack:** a register map or data format is defined once and shared by hardware, drivers and renderer (§13).
 - **Checkable:** most code will be written by AI and reviewed by people. Types, effects and specifications make that code cheap to check.
 
-Non-goals: Python compatibility, dynamic typing, and a garbage collector.
+Non-goals: Python compatibility (the syntax looks like Python, the semantics do not), dynamic typing, and a garbage collector.
 
 ## 2. Design principles
 
-1. **Source code reads like text.** Keywords are whole words: `function`, `mutable`, `move`, `uses`. No `fn`, `mut`, `^` or `!`.
+1. **Source code reads like text.** Keywords are whole words: `function`, `mutable`, `move`, `uses`. No `fn`, `mut`, `^` or `!`, and no braces: indentation shows structure, as in Python.
 2. **The common case needs no annotation.** Parameters are read-only by default; types are inferred inside functions; most functions carry no proofs.
 3. **Square brackets mean compile time.** Anything in `[ ]` is known when compiling and costs nothing at runtime: `Film[width, height]`, `Pdf[SolidAngle]`.
 4. **Mechanisms in the language, concepts in libraries.** The language provides ownership, effects, dependent types, autodiff and verified transformations. Measures, units, coordinate spaces, schedule vocabularies and hardware construction are ordinary library code.
@@ -33,21 +33,27 @@ Non-goals: Python compatibility, dynamic typing, and a garbage collector.
 
 ## 3. Syntax basics
 
-Kern uses braces and expressions like Rust and Swift, with capitalised type names and whole-word keywords.
+Kern looks like Python: a colon and indentation open a block, there are no braces or semicolons, and comments start with `#`. Type names are capitalised and keywords are whole words.
 
 ```kern
-struct Camera {
+from kern.geometry import Point, World
+
+struct Camera:
     mutable position: Point[World]
     field_of_view: Float32
-}
 
-function area(width: Float32, height: Float32) -> Float32 {
+function area(width: Float32, height: Float32) -> Float32:
     return width * height
-}
 
-let count = 0               // immutable
-let mutable total = 0.0     // mutable variable
+count = 0               # immutable
+mutable total = 0.0     # mutable variable
+total = total + area(2, 3)
 ```
+
+- **Bindings:** `name = value` introduces an immutable name; `mutable name = value` one that can change. Assigning to an immutable name again is an error, not a new variable.
+- **Long lines** continue inside open parentheses, or on an indented next line that starts with `otherwise` or follows a line ending in `do`.
+- **Clauses** that describe a function (`requires`, `ensures`, `decreasing`, `derivative`) are the first lines of its body; `uses` stays in the signature, because it is part of the type.
+- **Short blocks** may stay on one line: `if done: return result`.
 
 **Loops** name what they do, so it is always clear whether the end is included:
 
@@ -61,17 +67,15 @@ let mutable total = 0.0     // mutable variable
 **Enums** carry data in each case, and `match` must cover every case (as in Rust):
 
 ```kern
-enum Interaction {
+enum Interaction:
     case miss
     case surface(hit: Hit)
     case volume(medium: Medium, distance: Float32)
-}
 
-match scene.interaction(ray) {
+match scene.interaction(ray):
     case miss:                       return scene.sky(ray.direction)
     case surface(hit):               return shade(hit)
     case volume(medium, distance):   return medium.scatter(ray, distance)
-}
 ```
 
 `Optional[T]` and `Result[T, E]` are library enums. Errors that callers handle are `Result` values; `Panic` is for bugs.
@@ -79,19 +83,23 @@ match scene.interaction(ray) {
 **`otherwise`** handles a value that may be missing, then guarantees it afterwards. It works on any type that implements the library trait `Unwrap`, such as `Optional` and `Result`:
 
 ```kern
-let hit = scene.intersect(ray)
+hit = scene.intersect(ray)
     otherwise return scene.sky(ray.direction)
-// from here on, hit is a real intersection
+# from here on, hit is a real intersection
 ```
 
-**Trailing blocks.** A block written after a call is passed as its last argument, a closure (as in Kotlin and Swift). Control structures can then be library functions:
+Inside a function that returns a `Result`, `otherwise fail` passes the failure on to the caller.
+
+**Functions as values.** `function(hit): shade(hit)` is an anonymous function. A call can also end with `as` and the block's parameters, followed by an indented block: the block is passed as the last argument (as trailing closures are in Kotlin and Swift). Control structures can then be library functions:
 
 ```kern
-let colors = hits.map { hit in shade(hit) }
-film.pixels.parallel { pixel in pixel.color = Color.black }
+colors = hits.map(function(hit): shade(hit))
+
+film.pixels.parallel() as pixel:
+    pixel.color = Color.black
 ```
 
-`for`, `parallel for`, `repeat` and `with … do` are written like keywords but are short forms for library calls with a trailing block: `parallel for pixel in film.pixels { … }` means `film.pixels.parallel { pixel in … }`. Race freedom needs no special rule: each iteration gets an exclusive borrow of its own element, and the block may capture everything else only as a read-only borrow (§4).
+`for`, `parallel for`, `repeat` and `with` are written like keywords but are short forms for library calls with a block: `parallel for pixel in film.pixels:` means `film.pixels.parallel() as pixel:`. An effect handler takes a block, `with random_seed(42):`, or a single expression, `with random_seed(42) do render(scene)`. Race freedom needs no special rule: each iteration gets an exclusive borrow of its own element, and the block may capture everything else only as a read-only borrow (§4).
 
 Names use whole words: `Float32`, `Natural`, `Color`. Established terms such as `GPU` stay.
 
@@ -107,10 +115,10 @@ Every value has one owner; parameters say in a word how a function uses each arg
 | `move x` | hand ownership over at the call site; `x` is dead afterwards | Mojo `^`, Rust move |
 
 ```kern
-function tonemap(film: Film, mutable out: Image[sRGB]) { ... }
-function upload(owned film: Film) -> GPUFilm { ... }
+function tonemap(film: Film, mutable out: Image[sRGB]): ...
+function upload(owned film: Film) -> GPUFilm: ...
 
-let gpu_film = upload(move film)
+gpu_film = upload(move film)
 ```
 
 - **Destruction at last use**, not at the end of the scope (from Mojo). Memory is freed earlier and borrows conflict less often.
@@ -128,15 +136,17 @@ let gpu_film = upload(move film)
 Parameters in square brackets are known at compile time. They can be types, numbers or any other value, and types may depend on them.
 
 ```kern
-struct Film[width: Natural, height: Natural] {
+struct Film[width: Natural, height: Natural]:
     pixels: Buffer[Color, width * height]
-}
 
-struct Normal[space: Space] { x: Float32, y: Float32, z: Float32 }
+struct Normal[space: Space]:
+    x: Float32
+    y: Float32
+    z: Float32
 
-let n: Normal[Object] = mesh.normal(hit)
-let m: Normal[World]  = object_to_world.transform(n)    // ok
-shade_with(n)    // error: expected Normal[World], found Normal[Object]
+n: Normal[Object] = mesh.normal(hit)
+m: Normal[World]  = object_to_world.transform(n)    # ok
+shade_with(n)    # error: expected Normal[World], found Normal[Object]
 ```
 
 - Compile-time parameters are erased after checking and cost nothing at runtime.
@@ -146,11 +156,10 @@ shade_with(n)    // error: expected Normal[World], found Normal[Object]
 **Traits** describe what a type can do; generic functions name the traits they need, and are checked when they are written:
 
 ```kern
-trait Shape {
+trait Shape:
     function intersect(self, ray: Ray) -> Optional[Hit]
-}
 
-function closest[S: Shape](shapes: List[S], ray: Ray) -> Optional[Hit] { ... }
+function closest[S: Shape](shapes: List[S], ray: Ray) -> Optional[Hit]: ...
 ```
 
 Generic code is specialised for each type, so calls are static. The GPU has no function pointers; a closed set of alternatives is an enum and a `match`.
@@ -170,9 +179,9 @@ This is how `Pdf`, units and colour spaces stay library code with no runtime cos
 A signature says what goes in, what comes out, and, with `uses`, what the function does to or with the outside world.
 
 ```kern
-function shade(hit: Hit, outgoing: Vector[World]) -> Radiance        // pure
+function shade(hit: Hit, outgoing: Vector[World]) -> Radiance        # pure
 function trace(scene: Scene, ray: Ray) -> Radiance uses Random
-function main() uses Files, Console, Submit { ... }
+function main() uses Files, Console, Submit: ...
 ```
 
 | Effect | Meaning |
@@ -191,7 +200,7 @@ function main() uses Files, Console, Submit { ... }
 - **Handlers** decide where an effect comes from. A fixed seed makes a render reproducible:
 
 ```kern
-let image = with random_seed(42) do render(scene)
+image = with random_seed(42) do render(scene)
 ```
 
 - A random number generator is an owned resource, so the same samples cannot be reused by accident.
@@ -205,12 +214,10 @@ Kern has two tiers of verification.
 **Automatic, via an SMT solver** (as in Verus and Dafny): array bounds, integer overflow, and simple conditions written with `requires` and `ensures`.
 
 ```kern
-function power_heuristic(a: Pdf[M], b: Pdf[M]) -> Float32
+function power_heuristic(a: Pdf[M], b: Pdf[M]) -> Float32:
     requires a > 0 or b > 0
     ensures 0 <= result <= 1
-{
     return a² / (a² + b²)
-}
 ```
 
 **Interactive, for deep properties**, written as readable equation chains. Steps the machine can check alone need no justification; only the non-obvious step gets a reason.
@@ -219,11 +226,10 @@ function power_heuristic(a: Pdf[M], b: Pdf[M]) -> Float32
 theorem power_heuristic_sums_to_one:
     for all a, b: Pdf[M] with a > 0 or b > 0:
         power_heuristic(a, b) + power_heuristic(b, a) = 1
-proof
+proof:
     a² / (a² + b²) + b² / (a² + b²)
         = (a² + b²) / (a² + b²)
         = 1                           since a² + b² > 0
-end
 ```
 
 Where nobody needs to read the steps, `proof by automation` is enough.
@@ -261,9 +267,14 @@ hypothesis BvhOk(mesh) checked by bvh_check
 **Termination.** Functions used in proofs must terminate. Most kernel code uses bounded loops, which are total for free and suit GPUs. Recursive code shows termination with a `decreasing` measure. Functions that may run forever carry the `Diverge` effect and cannot appear in proofs.
 
 ```kern
-repeat at most node_count + triangle_count + 1 times { ... }   // BVH traversal
-function depth(node: Bvh) -> Natural decreasing node.size { ... }
-function render_loop() uses Console, Submit, Diverge { repeat forever { ... } }
+repeat at most node_count + triangle_count + 1 times: ...   # BVH traversal
+
+function depth(node: Bvh) -> Natural:
+    decreasing node.size
+    ...
+
+function render_loop() uses Console, Submit, Diverge:
+    repeat forever: ...
 ```
 
 A bounded loop may come with a proof that its bound suffices; without one, running out of iterations is a defined result, not an error.
@@ -277,9 +288,8 @@ A bounded loop may come with a proof that its bound suffices; without one, runni
 theorem estimator_is_unbiased:
     for all scene: Scene with SceneOk(scene):
         expected(trace(scene, ray)) = radiance_integral(scene, ray)
-proof
-    ?unbiased        // goal and context reported by the compiler
-end
+proof:
+    ?unbiased        # goal and context reported by the compiler
 ```
 
 ## 8. Automatic differentiation
@@ -287,11 +297,11 @@ end
 Which inputs are differentiable is part of the function's declaration; the gradient is taken of an ordinary call.
 
 ```kern
-function loss(differentiable material: Material, target: Image) -> Float32 { ... }
+function loss(differentiable material: Material, target: Image) -> Float32: ...
 
-let slope = gradient of loss(material, target)
-let slope = gradient of loss(material, target) with respect to target
-let error, slope = value and gradient of loss(material, target)
+slope = gradient of loss(material, target)
+slope = gradient of loss(material, target) with respect to target
+error, slope = value and gradient of loss(material, target)
 ```
 
 - **One engine:** forward mode is a transformation on the typed core, after ownership checking and before lowering. Its linear part is extracted ("linearize") and transposed to get reverse mode, as in Dex and JAX. Linearize and transpose are the specification of what a gradient means; there is no second engine to keep in step with it.
@@ -303,11 +313,10 @@ let error, slope = value and gradient of loss(material, target)
 **Differentiable types.** The `Differentiable` trait has an associated `Tangent` type. A library derivation generates it for structs by compile-time reflection (§5); fields whose types are not differentiable are left out of the tangent.
 
 ```kern
-struct Material derives Differentiable {
+struct Material derives Differentiable:
     albedo: Color
     roughness: Float32
-    layer_count: Natural      // not in Material.Tangent
-}
+    layer_count: Natural      # not in Material.Tangent
 ```
 
 Generic definitions are checked when they are written, not when they are instantiated. The front-end checker for generic code and the engine on instantiated code share one table of derivative rules, so the two cannot drift apart.
@@ -315,10 +324,9 @@ Generic definitions are checked when they are written, not when they are instant
 **Custom derivatives** are part of the declaration:
 
 ```kern
-function trace(differentiable scene: Scene, first_ray: Ray) -> Color
-    uses Random
+function trace(differentiable scene: Scene, first_ray: Ray) -> Color uses Random:
     derivative trace_replay
-{ ... }
+    ...
 ```
 
 - Rendering needs them: path replay backpropagation is the integrator's hand-written adjoint, and a tape for a real image does not fit in memory.
@@ -330,7 +338,7 @@ function trace(differentiable scene: Scene, first_ray: Ray) -> Color
 **Randomness.** A function that `uses Random` is differentiated under fixed randomness: the gradient is the derivative for one fixed sequence of random numbers.
 
 ```kern
-let slope = with random_seed(s) do gradient of render_loss(scene, target)
+slope = with random_seed(s) do gradient of render_loss(scene, target)
 ```
 
 The squared error of a noisy render is a biased loss: the gradient of E[(I − T)²] contains Var[I], which pulls the optimisation toward dark images. The standard library provides `decorrelated_squared_error`, which takes the residual and the gradient from two independent renders.
@@ -346,11 +354,9 @@ Kern has two levels of GPU code.
 **Data-parallel loops**, race-free by construction (as in Futhark). Most code lives here.
 
 ```kern
-function accumulate(samples: Tensor[Color, n], mutable film: Tensor[Color, n]) on GPU {
-    parallel for i in 0 until n {
+function accumulate(samples: Tensor[Color, n], mutable film: Tensor[Color, n]) on GPU:
+    parallel for i in 0 until n:
         film[i] += samples[i]
-    }
-}
 ```
 
 The compiler proves that each iteration writes only its own element.
@@ -358,18 +364,15 @@ The compiler proves that each iteration writes only its own element.
 **Explicit kernels** with thread indices, shared memory and barriers (as in Mojo and CUDA):
 
 ```kern
-kernel function blur(source: Image[Float32], mutable destination: Image[Float32])
+kernel function blur(source: Image[Float32], mutable destination: Image[Float32]):
     requires destination.width % 16 == 0 and destination.height % 16 == 0
     grid (destination.width / 16, destination.height / 16)
     block (16, 16)
-{
     shared tile: Array[Array[Float32, 18], 18]
-    for cell in tile.cells.partition(threads) {      // 324 cells split over 256 threads
+    for cell in tile.cells.partition(threads):      # 324 cells split over 256 threads
         tile[cell] = source.clamped(block_origin() + cell - (1, 1))
-    }
-    barrier[Workgroup]                               // tile becomes readable by all threads
+    barrier[Workgroup]                               # tile becomes readable by all threads
     destination[global_index()] = tile.box_filter(local_index())
-}
 ```
 
 - **Race freedom through ownership:** each thread owns a disjoint part of the output, and `partition` makes the split of the tile explicit. Shared memory changes state at each barrier, so reading the tile before the barrier is a type error. The research language Descend showed this approach works.
@@ -390,11 +393,10 @@ Scopes are `Subgroup`, `Workgroup`, `Device` and `QueueFamily`; orderings are `R
 **Host and device.** Submitting work is an ownership transfer:
 
 ```kern
-function main() uses Files, Console, Submit {
-    let job = gpu.submit(render_frame, move buffers)
-    ...                                  // buffers cannot be touched here
-    let buffers = await job
-}
+function main() uses Files, Console, Submit:
+    job = gpu.submit(render_frame, move buffers)
+    ...                                  # buffers cannot be touched here
+    buffers = await job
 ```
 
 - The job owns the buffers until `await` hands them back, so the host cannot use memory a running job uses, and nobody writes fences by hand.
@@ -416,32 +418,28 @@ function main() uses Files, Console, Submit {
 What a function computes and how it runs are written separately. A schedule is a sequence of program transformations, each proven to preserve meaning over the real numbers, so a schedule can make code faster but never change what it computes. In floating point, reordering a reduction or contracting into fused multiply-add changes the bits, so these transformations are opt-in, with an optional proof that bounds the floating-point error (§7).
 
 ```kern
-function blur3(image: Image[Float32]) -> Image[Float32] {
+function blur3(image: Image[Float32]) -> Image[Float32]:
     return image.map_neighbourhood(3, average)
-}
 
-schedule blur3 for GPU {
+schedule blur3 for GPU:
     tile(x, y, 16, 16)
     map_to_threads()
     stage(input, shared)
-}
 ```
 
 Gradients are scheduled the same way, for example to bound the tape by recomputing parts of the forward pass:
 
 ```kern
-schedule gradient of trace {
+schedule gradient of trace:
     checkpoint every 4
-}
 ```
 
 A schedule can leave choices open for the compiler to measure, since every option preserves meaning:
 
 ```kern
-schedule blur3 for GPU {
+schedule blur3 for GPU:
     tile(x, y, choose 8 or 16 or 32, choose 8 or 16)
     map_to_threads()
-}
 ```
 
 - **In the language:** four built-in, verified transformations first: `tile`, `map_to_threads`, `stage` and `checkpoint`. A mechanism for user-defined, verified transformations (as in Exo, and like MLIR's Transform dialect) may follow later.
@@ -453,14 +451,13 @@ schedule blur3 for GPU {
 Hardware is a library, the way Chisel is a Scala library, not a second language inside Kern. Elaboration is ordinary compile-time Kern code that builds a circuit value. The language adds only what turns Chisel's silent mistakes into type errors.
 
 ```kern
-module Counter[width: Natural, domain: Clock] {
+module Counter[width: Natural, domain: Clock]:
     input enable: Signal[Bool, domain]
     output count: Signal[UInt[width], domain]
 
-    count = state                                // order does not matter
-    let state = register(initial: UInt[width](0), domain)
+    count = state                                # order does not matter
+    state = register(initial: UInt[width](0), domain)
     state.next = select(enable, state.wrapping_add(1), state)
-}
 ```
 
 **In the language:**
@@ -477,7 +474,7 @@ module Counter[width: Natural, domain: Clock] {
 **Testing and proofs:**
 - **The golden model is the specification:** `fma(a, b, c)` is a pure Kern function, and the pipelined hardware FMA is checked against it, by property tests in simulation and by bounded model checking (SymbiYosys or CIRCT's verification dialects). Today this needs a separate C++ simulator.
 - **Interface contracts** are `requires` and `ensures` on ports, such as "valid stays high until ready". They become assertions in simulation and properties for formal verification.
-- **Pipelining is a schedule (§10):** `schedule fma for Hardware { pipeline(stages: 4) }` gives a circuit proven equivalent to `fma`, with latency 4. Plain construction of registers and wires stays the base, because a GPU needs exact control over cycles. High-level synthesis is deferred.
+- **Pipelining is a schedule (§10):** `schedule fma for Hardware: pipeline(stages: 4)` gives a circuit proven equivalent to `fma`, with latency 4. Plain construction of registers and wires stays the base, because a GPU needs exact control over cycles. High-level synthesis is deferred.
 - **Few configurations:** each configuration flag multiplies the testing; one design is the goal.
 
 **First target:** Borg, an open GPU whose whole stack, from compiler to RTL, is visible, today written in Chisel.
@@ -494,12 +491,12 @@ Kern replaces C and Rust in drivers through its existing mechanisms: effects for
 - **DMA as ownership typestate:**
 
 ```kern
-let buffer: DmaBuffer[Commands, CpuOwned] = device.allocate_streaming(count: 256)
+buffer: DmaBuffer[Commands, CpuOwned] = device.allocate_streaming(count: 256)
 buffer.write(commands)
-let on_device = buffer.sync_for_device()          // moves: the CPU can no longer touch it
+on_device = buffer.sync_for_device()          # moves: the CPU can no longer touch it
 device.registers.ring_start.write(on_device.address)
 ...
-let buffer = on_device.sync_for_cpu()             // back to the CPU
+buffer = on_device.sync_for_cpu()             # back to the CPU
 ```
 
   Coherent and streaming mappings are separate types. This is the same idea as GPU job submission owning its buffers (§9).
@@ -518,23 +515,23 @@ let buffer = on_device.sync_for_cpu()             // back to the CPU
 One Kern definition of each register map and data format generates the hardware, the kernel driver and the user-space code, so they cannot disagree. Borg already does a weaker form of this: SystemRDL generates the MMIO registers for Chisel and a C header, which removed a whole class of bugs.
 
 ```kern
-struct BorgRegisters layout(registers) {
+struct BorgRegisters layout(registers):
     seq_trigger: Strobe at 0x40
     seq_busy: ReadOnly[Bool] at 0x40
-    desc_flush: Strobe at 0x48                   // clears the sampler's descriptor caches
+    desc_flush: Strobe at 0x48                   # clears the sampler's descriptor caches
     framebuffer_origin: Register[Origin] at 0x50
-}
 
-struct Origin layout(bits: 32) { x: UInt[16], y: UInt[16] }
+struct Origin layout(bits: 32):
+    x: UInt[16]
+    y: UInt[16]
 
-struct TextureDescriptor layout(words: 16, align: 64) {
+struct TextureDescriptor layout(words: 16, align: 64):
     base: DeviceAddress
     width_minus_one: UInt[16]
     height_minus_one: UInt[12]
     type: TextureType
     levels_minus_one: UInt[4] at word 2 bits 10
     level_offsets: Array[UInt[32], 12] at word 4
-}
 ```
 
 Library code, run at compile time over these definitions, generates:
@@ -582,9 +579,9 @@ A scene is Kern code: a function that returns a `Scene`, built from library type
 
 | pbrt-v4 | Kern |
 | --- | --- |
-| `AttributeBegin` … `AttributeEnd`, the transform stack | a `Group` with a transform and a trailing block |
-| `MakeNamedMaterial`, `Texture`, `MakeNamedMedium` | `let` bindings |
-| `ObjectBegin` … `ObjectEnd`, `ObjectInstance` | a `let`-bound value placed several times |
+| `AttributeBegin` … `AttributeEnd`, the transform stack | `world.group(transform: …) as group:` and an indented block |
+| `MakeNamedMaterial`, `Texture`, `MakeNamedMedium` | named values: `gold = CoatedConductor(…)` |
+| `ObjectBegin` … `ObjectEnd`, `ObjectInstance` | one named value placed several times |
 | `Include`, `Import` | `import` of a module |
 | `"float fov" [ 39 ]`: typed parameter lists | labelled arguments, checked against the constructor |
 | `"spectrum eta" "metal-Cu-eta"` | named library values: `Spectra.copper.eta` |
@@ -592,33 +589,30 @@ A scene is Kern code: a function that returns a `Scene`, built from library type
 The `killeroo-simple` scene from the pbrt-v4 scenes, shortened (its floor and wall are left out):
 
 ```kern
-import geometry.killeroo          // pbrt: Include "geometry/killeroo.pbrt"
+import geometry.killeroo          # pbrt: Include "geometry/killeroo.pbrt"
 
-function killeroo_simple() -> Scene uses Files {
-    let camera = PerspectiveCamera(
+function killeroo_simple() -> Scene uses Files:
+    camera = PerspectiveCamera(
         from: Point(400, 20, 30), toward: Point(0, 63, -110), up: Vector(0, 0, 1),
         field_of_view: degrees(39))
-    let killeroo = geometry.killeroo.shape    // LoopSubdivision(levels: 1, mesh: PlyMesh(…))
+    killeroo = geometry.killeroo.shape    # LoopSubdivision(levels: 1, mesh: PlyMesh(…))
 
     return Scene(camera: camera,
                  film: RgbFilm(width: 700, height: 700, file: "killeroo-simple.exr"),
-                 sampler: HaltonSampler(samples_per_pixel: 256)) { world in
+                 sampler: HaltonSampler(samples_per_pixel: 256)) as world:
         world.add(Sphere(radius: 3),
                   material: Diffuse(reflectance: Color[sRGB](0, 0, 0)),
                   light: DiffuseAreaLight(radiance: Color[sRGB](2000, 2000, 2000)),
                   at: translation(150, 120, 20))
-        world.group(transform: scaling(0.5) * rotation(degrees(-60), around: Vector(0, 0, 1))) { group in
+        world.group(transform: scaling(0.5) * rotation(degrees(-60), around: Vector(0, 0, 1))) as group:
             group.add(killeroo, material: CoatedDiffuse(roughness: 0.025, reflectance: Color[sRGB](0.4, 0.2, 0.2)),
                       at: translation(100, 200, -140))
             group.add(killeroo, material: CoatedDiffuse(roughness: 0.15, reflectance: Color[sRGB](0.4, 0.5, 0.4)),
                       at: translation(-100, 200, -140))
-        }
-    }
-}
 ```
 
 - **Mistakes found before rendering:** a misspelled or mistyped parameter, a missing one, an angle in the wrong unit, a colour in an unstated colour space, a point where a normal belongs. pbrt reports some of these at load time and silently ignores others.
-- **Instancing is sharing:** `killeroo` is one immutable value placed twice; nothing is copied (§4). The 225,000 `ObjectInstance` lines in the pbrt-v4 scenes become reuse of a `let`.
+- **Instancing is sharing:** `killeroo` is one immutable value placed twice; nothing is copied (§4). The 225,000 `ObjectInstance` lines in the pbrt-v4 scenes become reuse of a name.
 - **Bulk data stays binary.** The pbrt-v4 scenes take 21 GB, almost all geometry: 75,000 `plymesh` shapes and 5.9 million `curve` shapes written out as text. In Kern, meshes and curves are loaded from binary files, or generated by Kern code: fur grown by a function instead of written out curve by curve.
 - **Scenes load without a compile step.** A scene runs in the reference interpreter (§17), or is compiled once and cached by content hash. It is pure except for `uses Files`, so loading is reproducible and can run in parallel.
 - **Scenes are differentiable.** A scene parameter can be `differentiable`, so inverse rendering optimises roughness, colours or positions of the scene description itself (§8).
@@ -627,33 +621,27 @@ function killeroo_simple() -> Scene uses Files {
 ## 16. Worked example: a path tracer
 
 ```kern
-function render(scene: Scene, camera: Camera, mutable film: Film) uses Random on GPU {
-    parallel for pixel in film.pixels {
-        let ray = camera.ray(through: pixel.position + random_offset())
+function render(scene: Scene, camera: Camera, mutable film: Film) uses Random on GPU:
+    parallel for pixel in film.pixels:
+        ray = camera.ray(through: pixel.position + random_offset())
         pixel.color += trace(scene, ray) / film.samples_per_pixel
-    }
-}
 
-function trace(differentiable scene: Scene, first_ray: Ray) -> Color
-    uses Random
+function trace(differentiable scene: Scene, first_ray: Ray) -> Color uses Random:
     derivative trace_replay
-{
-    let mutable radiance = Color.black
-    let mutable throughput = Color.white
-    let mutable ray = first_ray
-    repeat 8 times {
-        let hit = scene.intersect(ray)
+    mutable radiance = Color.black
+    mutable throughput = Color.white
+    mutable ray = first_ray
+    repeat 8 times:
+        hit = scene.intersect(ray)
             otherwise return radiance + throughput * scene.sky(ray.direction)
         radiance += throughput * hit.material.emission
-        let sample = hit.material.sample(outgoing: ray.direction.reversed, normal: hit.normal)
+        sample = hit.material.sample(outgoing: ray.direction.reversed, normal: hit.normal)
         throughput *= sample.value * absolute_cosine(sample.direction, hit.normal) / sample.pdf
-        let survival = minimum(1, detach throughput.maximum)
-        if random_number() >= survival { return radiance }
+        survival = minimum(1, detach throughput.maximum)
+        if random_number() >= survival: return radiance
         throughput /= survival
         ray = Ray(from: hit.position, toward: sample.direction)
-    }
     return radiance
-}
 ```
 
 - `parallel for` runs one pixel per GPU thread; each thread touches only its own pixel, so no data race is possible.
@@ -729,7 +717,7 @@ Most parts exist and can be reused:
 - **User-defined schedules:** are user-defined, verified transformations needed in v1, or are the built-in ones enough?
 - **Graphics stages:** what form vertex, fragment and ray-tracing stages take, next to `kernel`.
 - **Effects as capabilities:** implement `uses` through ownership of capability values (as Scala 3's capture checking does) instead of a separate effect system? A `Random` generator is already an owned resource; this would remove one mechanism from the language.
-- **Builder blocks:** scenes (§15) pass a builder into the block and call `add`. Swift's result builders collect each expression in a block instead, which reads better for scenes and for hardware, at the cost of one more mechanism.
+- **Builder blocks:** scenes (§15) name the builder with `as world:` and call `world.add`. Swift's result builders collect each expression in a block instead, which reads better for scenes and for hardware, at the cost of one more mechanism.
 - **Evolution:** editions as in Rust, so syntax can change without breaking old code, and packages from different editions link together.
 - **Floating-point proofs:** which automation (interval arithmetic, FPTaylor-style bounds) should the standard library offer?
 - **Interoperability:** C ABI first, then calls into CUDA and C++ libraries.

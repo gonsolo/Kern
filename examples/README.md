@@ -1,7 +1,7 @@
 # Kern examples: a Cornell box through the whole stack
 
-Sketches of what Kern code will look like. Nothing here compiles yet; the language and its
-libraries do not exist. The files follow `../KernLanguageDesign.md`.
+Sketches of what Kern code will look like, in its Python-like syntax. Nothing here compiles
+yet; the language and its libraries do not exist. The files follow `../KernLanguageDesign.md`.
 
 | Part | Files | Shows |
 | --- | --- | --- |
@@ -23,7 +23,6 @@ Adam at rate 0.03 with decay 0.98, 200 steps, 64×64 at 4 samples per pixel, dep
 
 ## Used here but not yet in the design document
 
-- `otherwise fail`: pass a `Result`'s failure on to the caller.
 - Default argument values and struct field defaults.
 - `lift(f)`: a pure function applied to signals becomes combinational logic (`decode`, `next_state`).
 - `gradient of … ignoring derivative trace`: use the engine's own reverse mode instead of a custom derivative.

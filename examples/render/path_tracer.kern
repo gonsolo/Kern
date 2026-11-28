@@ -1,130 +1,109 @@
-// A differentiable path tracer with next-event estimation and multiple importance sampling.
-// No target named: it runs on the CPU or the GPU, whichever the caller picks.
+# A differentiable path tracer with next-event estimation and multiple importance sampling.
+# No target named: it runs on the CPU or the GPU, whichever the caller picks.
 
-import kern.render.{Scene, Film, Ray, Hit, Light}
-import kern.image.Image
-import kern.sampling.{power_heuristic, Pdf, SolidAngle, to_solid_angle}
-import kern.color.{Color, Linear}
-import kern.random.random_number
+from kern.render import Scene, Film, Ray, Hit, Light
+from kern.image import Image
+from kern.sampling import power_heuristic, Pdf, SolidAngle, to_solid_angle
+from kern.color import Color, Linear
+from kern.random import random_number
 
-struct Settings {
+struct Settings:
     maximum_depth: Natural = 8
-    russian_roulette: Bool = true      // off for finite-difference checks: a flipped decision breaks them
-}
+    russian_roulette: Bool = true      # off for finite-difference checks: a flipped decision breaks them
 
-function render(differentiable scene: Scene, mutable film: Film, settings: Settings = Settings()) uses Random {
-    parallel for pixel in film.pixels {
-        let mutable sum = Color[Linear].black
-        repeat film.samples_per_pixel times {
-            let ray = scene.camera.ray(through: pixel.position + (random_number(), random_number()))
+function render(differentiable scene: Scene, mutable film: Film, settings: Settings = Settings()) uses Random:
+    parallel for pixel in film.pixels:
+        mutable sum = Color[Linear].black
+        repeat film.samples_per_pixel times:
+            ray = scene.camera.ray(through: pixel.position + (random_number(), random_number()))
             sum += trace(scene, ray, settings)
-        }
         pixel.color = sum / film.samples_per_pixel
-    }
-}
 
-function image(differentiable scene: Scene, settings: Settings = Settings()) -> Image[Linear] uses Random {
-    let mutable film = scene.film.blank()
+function image(differentiable scene: Scene, settings: Settings = Settings()) -> Image[Linear] uses Random:
+    mutable film = scene.film.blank()
     render(scene, mutable film, settings)
     return film.image
-}
 
-function trace(differentiable scene: Scene, first_ray: Ray, settings: Settings) -> Color[Linear]
-    uses Random
+function trace(differentiable scene: Scene, first_ray: Ray, settings: Settings) -> Color[Linear] uses Random:
     derivative trace_replay
-{
-    let mutable radiance = Color[Linear].black
-    let mutable throughput = Color[Linear].white
-    let mutable ray = first_ray
-    let mutable previous_pdf: Optional[Pdf[SolidAngle]] = Optional.missing
+    mutable radiance = Color[Linear].black
+    mutable throughput = Color[Linear].white
+    mutable ray = first_ray
+    mutable previous_pdf: Optional[Pdf[SolidAngle]] = Optional.missing
 
-    repeat settings.maximum_depth times {
-        let hit = scene.intersect(ray)
+    repeat settings.maximum_depth times:
+        hit = scene.intersect(ray)
             otherwise return radiance
 
-        if hit.light is present(light) {
+        if hit.light is present(light):
             radiance += throughput * emitted(light, hit, ray, previous_pdf)
-        }
 
         radiance += throughput * sample_light(scene, hit, outgoing: ray.direction.reversed)
 
-        let sample = hit.material.sample(outgoing: ray.direction.reversed, normal: hit.normal)
+        sample = hit.material.sample(outgoing: ray.direction.reversed, normal: hit.normal)
             otherwise return radiance
         throughput *= sample.value * absolute_cosine(sample.direction, hit.normal) / sample.pdf
 
-        if settings.russian_roulette {
-            let survival = minimum(1, detach throughput.maximum)
-            if random_number() >= survival { return radiance }
+        if settings.russian_roulette:
+            survival = minimum(1, detach throughput.maximum)
+            if random_number() >= survival: return radiance
             throughput /= survival
-        }
 
         previous_pdf = Optional.present(detach sample.pdf)
         ray = Ray(from: hit.position, toward: sample.direction)
-    }
     return radiance
-}
 
-function sample_light(scene: Scene, hit: Hit, outgoing: Vector[World]) -> Color[Linear] uses Random {
-    let light_sample = scene.lights.sample(toward: hit.position)
+function sample_light(scene: Scene, hit: Hit, outgoing: Vector[World]) -> Color[Linear] uses Random:
+    light_sample = scene.lights.sample(toward: hit.position)
         otherwise return Color[Linear].black
-    if scene.occluded(from: hit.position, to: light_sample.position) {
+    if scene.occluded(from: hit.position, to: light_sample.position):
         return Color[Linear].black
-    }
-    let light_pdf: Pdf[SolidAngle] = to_solid_angle(light_sample.pdf, from: hit.position, at: light_sample)
-    let material_pdf = hit.material.pdf(outgoing: outgoing, incoming: light_sample.direction, normal: hit.normal)
-    let weight = power_heuristic(detach light_pdf, detach material_pdf)
-    let value = hit.material.evaluate(outgoing: outgoing, incoming: light_sample.direction, normal: hit.normal)
+    light_pdf: Pdf[SolidAngle] = to_solid_angle(light_sample.pdf, from: hit.position, at: light_sample)
+    material_pdf = hit.material.pdf(outgoing: outgoing, incoming: light_sample.direction, normal: hit.normal)
+    weight = power_heuristic(detach light_pdf, detach material_pdf)
+    value = hit.material.evaluate(outgoing: outgoing, incoming: light_sample.direction, normal: hit.normal)
     return weight * value * light_sample.radiance * absolute_cosine(light_sample.direction, hit.normal) / light_pdf
-}
 
-function emitted(light: Light, hit: Hit, ray: Ray, previous_pdf: Optional[Pdf[SolidAngle]]) -> Color[Linear] {
-    let material_pdf = previous_pdf
-        otherwise return light.radiance(at: hit, toward: ray.direction.reversed)    // seen directly by the camera
-    let light_pdf = to_solid_angle(light.pdf(at: hit), from: ray.origin, at: hit)
+function emitted(light: Light, hit: Hit, ray: Ray, previous_pdf: Optional[Pdf[SolidAngle]]) -> Color[Linear]:
+    material_pdf = previous_pdf
+        otherwise return light.radiance(at: hit, toward: ray.direction.reversed)    # seen directly by the camera
+    light_pdf = to_solid_angle(light.pdf(at: hit), from: ray.origin, at: hit)
     return power_heuristic(material_pdf, detach light_pdf) * light.radiance(at: hit, toward: ray.direction.reversed)
-}
 
-// Path replay backpropagation (Vicini, Speierer and Jakob 2021): replay each path with the
-// same random numbers and push the adjoint into the scene, without storing a tape.
+# Path replay backpropagation (Vicini, Speierer and Jakob 2021): replay each path with the
+# same random numbers and push the adjoint into the scene, without storing a tape.
 function trace_replay(scene: Scene, first_ray: Ray, settings: Settings,
-                      result: Color[Linear], adjoint: Color[Linear])
-    -> Scene.Tangent
-    uses Random
-{
-    let mutable gradient = Scene.Tangent.zero
-    let mutable remaining = result
-    let mutable throughput = Color[Linear].white
-    let mutable ray = first_ray
-    let mutable previous_pdf: Optional[Pdf[SolidAngle]] = Optional.missing
+                      result: Color[Linear], adjoint: Color[Linear]) -> Scene.Tangent uses Random:
+    mutable gradient = Scene.Tangent.zero
+    mutable remaining = result
+    mutable throughput = Color[Linear].white
+    mutable ray = first_ray
+    mutable previous_pdf: Optional[Pdf[SolidAngle]] = Optional.missing
 
-    repeat settings.maximum_depth times {
-        let hit = scene.intersect(ray)
+    repeat settings.maximum_depth times:
+        hit = scene.intersect(ray)
             otherwise return gradient
 
-        if hit.light is present(light) {
+        if hit.light is present(light):
             remaining -= throughput * emitted(light, hit, ray, previous_pdf)
-        }
 
-        let direct = throughput * sample_light(scene, hit, outgoing: ray.direction.reversed)
+        direct = throughput * sample_light(scene, hit, outgoing: ray.direction.reversed)
         gradient += pullback(of: sample_light, at: (scene, hit), cotangent: adjoint * throughput)
         remaining -= direct
 
-        let sample = hit.material.sample(outgoing: ray.direction.reversed, normal: hit.normal)
+        sample = hit.material.sample(outgoing: ray.direction.reversed, normal: hit.normal)
             otherwise return gradient
-        let value = hit.material.evaluate(outgoing: ray.direction.reversed, incoming: sample.direction,
-                                          normal: hit.normal)
+        value = hit.material.evaluate(outgoing: ray.direction.reversed, incoming: sample.direction,
+                                      normal: hit.normal)
         gradient += pullback(of: hit.material.evaluate, at: hit,
                              cotangent: adjoint * remaining / detach value)
         throughput *= sample.value * absolute_cosine(sample.direction, hit.normal) / sample.pdf
 
-        if settings.russian_roulette {
-            let survival = minimum(1, detach throughput.maximum)
-            if random_number() >= survival { return gradient }
+        if settings.russian_roulette:
+            survival = minimum(1, detach throughput.maximum)
+            if random_number() >= survival: return gradient
             throughput /= survival
-        }
 
         previous_pdf = Optional.present(detach sample.pdf)
         ray = Ray(from: hit.position, toward: sample.direction)
-    }
     return gradient
-}

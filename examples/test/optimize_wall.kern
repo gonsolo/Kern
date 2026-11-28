@@ -1,41 +1,37 @@
-// Inverse rendering: change the left wall's colour, then recover it by gradient descent.
-// All five walls are free (15 parameters), so the unchanged ones must stay put: that catches
-// gradients leaking into the wrong parameters.
+# Inverse rendering: change the left wall's colour, then recover it by gradient descent.
+# All five walls are free (15 parameters), so the unchanged ones must stay put: that catches
+# gradients leaking into the wrong parameters.
 
-import kern.testing.expect
-import kern.optimize.Adam
-import kern.color.{Color, Linear}
-import kern.image.Image
-import scene.cornell_box.{cornell_box, Walls}
-import render.path_tracer.{image, Settings}
+from kern.testing import expect
+from kern.optimize import Adam
+from kern.color import Color, Linear
+from kern.image import Image
+from scene.cornell_box import cornell_box, Walls
+from render.path_tracer import image, Settings
 
-let blue = Color[Linear](0.05, 0.10, 0.60)
-let settings = Settings(maximum_depth: 5)
+blue = Color[Linear](0.05, 0.10, 0.60)
+settings = Settings(maximum_depth: 5)
 
-function small_render(walls: Walls, samples: Natural) -> Image[Linear] uses Random {
+function small_render(walls: Walls, samples: Natural) -> Image[Linear] uses Random:
     return image(cornell_box(walls: walls, width: 64, height: 64, samples_per_pixel: samples), settings)
-}
 
-function test_left_wall_recovers_its_colour() uses Random {
-    let target_walls = Walls(left: blue)
-    let target = with random_seed(1) do small_render(target_walls, samples: 256)
+function test_left_wall_recovers_its_colour() uses Random:
+    target_walls = Walls(left: blue)
+    target = with random_seed(1) do small_render(target_walls, samples: 256)
 
-    let mutable walls = Walls()                                 // left wall starts red
-    let mutable adam = Adam[Walls](rate: 0.03, decay: 0.98)
+    mutable walls = Walls()                                 # left wall starts red
+    mutable adam = Adam[Walls](rate: 0.03, decay: 0.98)
 
-    for step in 0 until 200 {
-        // Two independent renders: one for the residual, one for the gradient. The squared
-        // error of a single noisy render is biased toward black (§8). New seeds every step,
-        // so the optimisation does not fit one noise pattern.
-        let first = with random_seed(2 * step) do small_render(walls, samples: 4)
-        let residual = detach (2 * (first - target) / target.pixel_count)
-        let slope = with random_seed(2 * step + 1) do
+    for step in 0 until 200:
+        # Two independent renders: one for the residual, one for the gradient. The squared
+        # error of a single noisy render is biased toward black (§8). New seeds every step,
+        # so the optimisation does not fit one noise pattern.
+        first = with random_seed(2 * step) do small_render(walls, samples: 4)
+        residual = detach (2 * (first - target) / target.pixel_count)
+        slope = with random_seed(2 * step + 1) do
             gradient of residual.dot(small_render(walls, samples: 4)) with respect to walls
         adam.step(mutable walls, slope)
-        walls = walls.clamped(minimum: 0.001, maximum: 1)        // no logit needed away from 0 and 1
-    }
+        walls = walls.clamped(minimum: 0.001, maximum: 1)        # no logit needed away from 0 and 1
 
-    for wall in Walls.fields {
+    for wall in Walls.fields:
         expect(walls[wall], within_relative: 0.05, of: target_walls[wall])
-    }
-}

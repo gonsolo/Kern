@@ -1,32 +1,30 @@
-// The whole stack against the reference: the same path tracer on the CPU and on the
-// simulated tiny GPU, same scene, same seed.
+# The whole stack against the reference: the same path tracer on the CPU and on the
+# simulated tiny GPU, same scene, same seed.
 
-import kern.testing.expect
-import scene.cornell_box.cornell_box
-import render.path_tracer.image
-import sim.testbench.{build, run, Options, Backend, Outcome}
-import driver.user.{render_on_device, tracer, RenderArguments}
-import hardware.registers.JobDescriptor
+from kern.testing import expect
+from scene.cornell_box import cornell_box
+from render.path_tracer import image
+from sim.testbench import build, run, Options, Backend, Outcome
+from driver.user import render_on_device, tracer, RenderArguments
+from hardware.registers import JobDescriptor
 
-let scene = cornell_box(width: 32, height: 32, samples_per_pixel: 4)
+scene = cornell_box(width: 32, height: 32, samples_per_pixel: 4)
 
-// Without a kernel: the testbench loads program and scene itself.
-function test_simulator_matches_cpu() uses Random, Files {
-    let expected = with random_seed(3) do image(scene)
-    let options = Options(backend: Backend.arcilator, memory_latency: 20, memory_jitter: 8)
-    let mutable bench = build(options)
-    let outcome = bench.run(program: tracer, arguments: RenderArguments.packed(scene, seed: 3),
-                            descriptor: JobDescriptor.for(tracer, items: 32 * 32), options: options)
+# Without a kernel: the testbench loads program and scene itself.
+function test_simulator_matches_cpu() uses Random, Files:
+    expected = with random_seed(3) do image(scene)
+    options = Options(backend: Backend.arcilator, memory_latency: 20, memory_jitter: 8)
+    mutable bench = build(options)
+    outcome = bench.run(program: tracer, arguments: RenderArguments.packed(scene, seed: 3),
+                        descriptor: JobDescriptor.for(tracer, items: 32 * 32), options: options)
     expect(outcome is done)
-    let result = bench.film(width: 32, height: 32)
-    // Bit-identical: contraction, rounding and denormals are fixed per backend (§7, §9).
+    result = bench.film(width: 32, height: 32)
+    # Bit-identical: contraction, rounding and denormals are fixed per backend (§7, §9).
     expect(result == expected)
     result.write_ppm("simulator.ppm")
-}
 
-// Through the drivers: user-space driver → kernel shim → simulator.
-function test_driver_stack_matches_cpu() uses Random, Files {
-    let expected = with random_seed(3) do image(scene)
-    let result = render_on_device(scene, seed: 3)
+# Through the drivers: user-space driver → kernel shim → simulator.
+function test_driver_stack_matches_cpu() uses Random, Files:
+    expected = with random_seed(3) do image(scene)
+    result = render_on_device(scene, seed: 3)
     expect(result is success(image) and image == expected)
-}

@@ -1,24 +1,24 @@
-// The tiny GPU: register block, command processor, core, and one memory port.
+# The tiny GPU: register block, command processor, core, and one memory port.
 
-import kern.hardware.{Signal, Clock, Decoupled, MmioRequest, MmioResponse, arbiter, register_block, cycle_counter}
-import hardware.registers.{TinyRegisters, thread_count}
-import hardware.job.JobProcessor
-import hardware.core.{Core, MemoryRequest, MemoryResponse, TraceCounters}
+from kern.hardware import Signal, Clock, Decoupled, MmioRequest, MmioResponse, arbiter, register_block, cycle_counter
+from hardware.registers import TinyRegisters, thread_count
+from hardware.job import JobProcessor
+from hardware.core import Core, MemoryRequest, MemoryResponse, TraceCounters
 
-let tiny_gpu_id = UInt[32](0x7419_0001)
+tiny_gpu_id = UInt[32](0x7419_0001)
 
-module TinyGpu[domain: Clock] {
+module TinyGpu[domain: Clock]:
     input mmio: Decoupled[MmioRequest, domain]
     output mmio_reply: Decoupled[MmioResponse, domain]
     output memory: Decoupled[MemoryRequest, domain]
     input memory_reply: Decoupled[MemoryResponse, domain]
     output interrupt: Signal[Bool, domain]
-    output trace: Signal[TraceCounters, domain]               // first-class, survives every flow
+    output trace: Signal[TraceCounters, domain]               # first-class, survives every flow
 
-    // Generated at compile time from the shared definition, field by field.
-    let registers = register_block[TinyRegisters](domain, bus: mmio, reply: mmio_reply)
-    let job = JobProcessor[domain]
-    let core = Core[domain]
+    # Generated at compile time from the shared definition, field by field.
+    registers = register_block[TinyRegisters](domain, bus: mmio, reply: mmio_reply)
+    job = JobProcessor[domain]
+    core = Core[domain]
 
     registers.id = tiny_gpu_id
     registers.status = job.status
@@ -32,8 +32,8 @@ module TinyGpu[domain: Clock] {
     job.fault = core.fault.is_present
     core.start = job.start
 
-    // One port to memory, shared by instruction fetch, data and descriptor reads.
-    let shared = arbiter(job.memory_port, core.instruction_port, core.data_port)
+    # One port to memory, shared by instruction fetch, data and descriptor reads.
+    shared = arbiter(job.memory_port, core.instruction_port, core.data_port)
     memory = shared.request
     job.memory_reply = shared.reply(0)
     core.instruction_reply = shared.reply(1)
@@ -43,4 +43,3 @@ module TinyGpu[domain: Clock] {
     interrupt = registers.interrupt.pending
     registers.interrupt.raise = job.interrupt
     trace = core.trace
-}

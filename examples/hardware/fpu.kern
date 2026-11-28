@@ -1,38 +1,41 @@
-// Floating-point units. The golden models are the library's pure Float32 functions;
-// the circuits are generated from them and checked against them.
+# Floating-point units. The golden models are the library's pure Float32 functions;
+# the circuits are generated from them and checked against them.
 
-import kern.hardware.{Signal, Clock, Decoupled, register, lift}
-import kern.float.{fused_multiply_add, Float32}
+from kern.hardware import Signal, Clock, Decoupled, register, lift
+from kern.float import fused_multiply_add, Float32
 
-// Add and multiply are FMA with 1 or 0 as an operand.
-schedule fused_multiply_add for Hardware {
+# Add and multiply are FMA with 1 or 0 as an operand.
+schedule fused_multiply_add for Hardware:
     pipeline(stages: 4)
-}
 
-struct DivideRequest { numerator: Float32, denominator: Float32, square_root: Bool, thread: UInt[2] }
-struct DivideResponse { value: Float32, thread: UInt[2] }
+struct DivideRequest:
+    numerator: Float32
+    denominator: Float32
+    square_root: Bool
+    thread: UInt[2]
+struct DivideResponse:
+    value: Float32
+    thread: UInt[2]
 
-// Newton-Raphson from a table seed; one step per cycle.
-function newton_step(estimate: Float32, operand: Float32, square_root: Bool) -> Float32 {
-    if square_root {
-        return estimate * (1.5 - 0.5 * operand * estimate * estimate)    // 1 / sqrt(operand)
-    }
-    return estimate * (2 - operand * estimate)                           // 1 / operand
-}
+# Newton-Raphson from a table seed; one step per cycle.
+function newton_step(estimate: Float32, operand: Float32, square_root: Bool) -> Float32:
+    if square_root:
+        return estimate * (1.5 - 0.5 * operand * estimate * estimate)    # 1 / sqrt(operand)
+    return estimate * (2 - operand * estimate)                           # 1 / operand
 
-function seed(operand: Float32, square_root: Bool) -> Float32 { ... }    // 64-entry table
+function seed(operand: Float32, square_root: Bool) -> Float32: ...    # 64-entry table
 
-module IterativeDivider[domain: Clock] {
+module IterativeDivider[domain: Clock]:
     input request: Decoupled[DivideRequest, domain]
     output response: Decoupled[DivideResponse, domain]
 
-    let current = register(initial: DivideRequest.zero, domain)
-    let estimate = register(initial: Float32(0), domain)
-    let steps_left = register(initial: UInt[2](0), domain)
-    let done = register(initial: false, domain)
-    let busy = steps_left != 0
+    current = register(initial: DivideRequest.zero, domain)
+    estimate = register(initial: Float32(0), domain)
+    steps_left = register(initial: UInt[2](0), domain)
+    done = register(initial: false, domain)
+    busy = steps_left != 0
 
-    // Every register is driven exactly once; select instead of overlapping when blocks.
+    # Every register is driven exactly once; select instead of overlapping when blocks.
     request.ready = not busy and not done
     current.next = select(request.fires, request.bits, current)
     estimate.next = select(request.fires,
@@ -45,4 +48,3 @@ module IterativeDivider[domain: Clock] {
     response.bits = DivideResponse(
         value: select(current.square_root, estimate * current.denominator, estimate * current.numerator),
         thread: current.thread)
-}

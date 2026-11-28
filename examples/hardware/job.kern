@@ -1,21 +1,20 @@
-// The command processor: a small state machine that runs one job.
-// The transition is a pure function, lifted into hardware and testable on its own.
+# The command processor: a small state machine that runs one job.
+# The transition is a pure function, lifted into hardware and testable on its own.
 
-import kern.hardware.{Signal, Clock, Decoupled, register, lift}
-import kern.hardware.layout.DeviceAddress
-import hardware.registers.{JobDescriptor, Status, Interrupts, thread_count}
-import hardware.core.{Start, MemoryRequest, MemoryResponse}
+from kern.hardware import Signal, Clock, Decoupled, register, lift
+from kern.hardware.layout import DeviceAddress
+from hardware.registers import JobDescriptor, Status, Interrupts, thread_count
+from hardware.core import Start, MemoryRequest, MemoryResponse
 
-enum JobState {
+enum JobState:
     case idle
     case fetching_descriptor(word: UInt[3])
     case starting
     case running
     case done
     case faulted
-}
 
-struct JobInputs {
+struct JobInputs:
     doorbell: Bool
     descriptor_word_arrived: Bool
     started: Bool
@@ -23,33 +22,30 @@ struct JobInputs {
     active_threads: UInt[3]
     fault: Bool
     interrupt_cleared: Bool
-}
 
-function next_state(state: JobState, input: JobInputs) -> JobState {
-    // Plain values, so plain `if`; `lift` turns the whole function into combinational logic.
-    match state {
+function next_state(state: JobState, input: JobInputs) -> JobState:
+    # Plain values, so plain `if`; `lift` turns the whole function into combinational logic.
+    match state:
         case idle:
-            if input.doorbell { return JobState.fetching_descriptor(word: 0) }
+            if input.doorbell: return JobState.fetching_descriptor(word: 0)
         case fetching_descriptor(word):
-            if input.descriptor_word_arrived and word == 3 { return JobState.starting }
-            if input.descriptor_word_arrived { return JobState.fetching_descriptor(word: word + 1) }
+            if input.descriptor_word_arrived and word == 3: return JobState.starting
+            if input.descriptor_word_arrived: return JobState.fetching_descriptor(word: word + 1)
         case starting:
-            if input.started { return JobState.running }
+            if input.started: return JobState.running
         case running:
-            if input.fault { return JobState.faulted }
-            if input.finished_threads == input.active_threads { return JobState.done }
+            if input.fault: return JobState.faulted
+            if input.finished_threads == input.active_threads: return JobState.done
         case done, faulted:
-            if input.interrupt_cleared { return JobState.idle }
-    }
+            if input.interrupt_cleared: return JobState.idle
     return state
-}
 
 theorem every_job_ends:
     for all inputs: Stream[JobInputs] with eventually_finishes(inputs):
         eventually(run(next_state, from: JobState.idle, inputs), is: done or faulted)
 proof by automation
 
-module JobProcessor[domain: Clock] {
+module JobProcessor[domain: Clock]:
     input doorbell: Signal[Bool, domain]
     input descriptor_address: Signal[DeviceAddress, domain]
     input interrupt_cleared: Signal[Bool, domain]
@@ -62,11 +58,10 @@ module JobProcessor[domain: Clock] {
     input finished_threads: Signal[UInt[3], domain]
     input fault: Signal[Bool, domain]
 
-    let state = register(initial: JobState.idle, domain)
-    let descriptor = register(initial: JobDescriptor.zero, domain)
+    state = register(initial: JobState.idle, domain)
+    descriptor = register(initial: JobDescriptor.zero, domain)
     ...
     state.next = lift(next_state)(state, inputs)
 
     status = Status(busy: state.is(running) or state.is(starting), done: state.is(done), fault: state.is(faulted))
     interrupt = Interrupts(done: state.is(done), fault: state.is(faulted))
-}
