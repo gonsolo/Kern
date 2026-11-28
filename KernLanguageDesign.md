@@ -721,6 +721,26 @@ Most parts exist and can be reused:
 | Kernel drivers | Rust for Linux | bindings, helper shims, safe abstractions |
 | User-space driver | Mesa, NIR | Vulkan runtime, shader compiler passes |
 
+**Related work: hardware and software in one language.**
+
+| Paper | What Kern takes from it |
+| --- | --- |
+| Bjesse, Claessen, Sheeran, Singh: *Lava: Hardware Design in Haskell*, ICFP 1998 | circuits as values in a functional language |
+| Bachrach et al.: *Chisel: Constructing Hardware in a Scala Embedded Language*, DAC 2012 | hardware as a library, elaboration as ordinary code |
+| Baaij, Kooijman, Kuper, Boeijink, Gerards: *CλaSH: Structural Descriptions of Synchronous Hardware using Haskell*, DSD 2010 | functions compiled directly to circuits, as `lift` does |
+| Lockhart, Zibrat, Batten: *PyMTL: A Unified Framework for Vertically Integrated Computer Architecture Research*, MICRO 2014 | functional model, cycle model and RTL in one language |
+| Auerbach, Bacon, Cheng, Rabbah: *Lime: a Java-Compatible and Synthesizable Language for Heterogeneous Architectures*, OOPSLA 2010 | one program for CPU and FPGA; isolation through sole references |
+| Greaves, Singh: *Kiwi: Synthesis of FPGA Circuits from Parallel Programs*, FCCM 2008 | parallel software compiled to circuits |
+| Nikhil: *Bluespec SystemVerilog: Efficient, Correct RTL from High-Level Specifications*, MEMOCODE 2004 | guarded atomic actions as a hardware semantics |
+| Koeplinger et al.: *Spatial: A Language and Compiler for Application Accelerators*, PLDI 2018; Lai et al.: *HeteroCL*, FPGA 2019 | algorithm and hardware schedule written separately (§10) |
+| Nigam et al.: *Predictable Accelerator Design with Time-Sensitive Affine Types* (Dahlia), PLDI 2020 | affine types, close to ownership, rule out hardware conflicts |
+| Nigam et al.: *Modular Hardware Design with Timeline Types* (Filament), PLDI 2023 | types that say when a signal is valid |
+| Nigam, Thomas, Li, Sampson: *A Compiler Infrastructure for Accelerator Generators* (Calyx), ASPLOS 2021; Schuiki et al.: *LLHD*, PLDI 2020 | intermediate representations for hardware compilers, next to CIRCT |
+| Choi et al.: *Kami*, ICFP 2017; Bourgeat et al.: *The Essence of Bluespec* (Kôika), PLDI 2020 | hardware with a formal semantics in a proof assistant |
+| Erbsen, Gruetter, Choi, Wood, Chlipala: *Integration Verification across Software and Hardware for a Simple Embedded System*, PLDI 2021 | application, drivers, compiler and RISC-V processor verified as one object in Coq: the whole-stack goal, done for a small system |
+
+None of these combines a GPU, a differentiable renderer, drivers and hardware; Kern's contribution would be that combination with one checker for all of it.
+
 **Suggested first step:** a prototype as a Lean 4 domain-specific language covering `Pdf` measure types, the power heuristic and its theorem. Then a small path tracer that compiles to the GPU through MLIR and SPIR-V.
 
 ## 18. Open questions and next steps
