@@ -1,0 +1,106 @@
+// A fake kernel driver in the style of Mesa's drm-shim: an LD_PRELOAD library that catches
+// open, ioctl and mmap on /dev/dri/renderD128 and drives the simulator instead of hardware.
+// The shapes (ioctl table, buffer ownership, doorbell, interrupt handler) are those of a real
+// DRM driver, so only this file changes when real hardware arrives.
+
+import kern.linux.drm.{DrmDevice, GemObject, Fence, FenceQueue, Errno}
+import kern.linux.shim.{intercept, SharedMemory, SimulatorConnection}
+import kern.linux.effects.{Sleep, Allocate, Atomic, Sleepable, Mmio}
+import hardware.registers.{TinyRegisters, JobDescriptor, MemoryLayout, Interrupts, thread_count}
+import driver.uapi
+
+struct Buffer {
+    gem: GemObject
+    device_address: DeviceAddress
+}
+
+struct Job {
+    buffers: List[Buffer]                         // owned by the job until its fence signals
+    descriptor: Buffer
+}
+
+struct TinyDevice {
+    drm: DrmDevice
+    registers: Mmio[TinyRegisters]                // forwarded to the simulator over a socket
+    memory: SharedMemory                          // memfd, mapped by the simulator as device memory
+    allocator: RegionAllocator[MemoryLayout.buffers]
+    buffers: HandleTable[Buffer]
+    running: FenceQueue[Job]
+}
+
+// Startup: connect to the simulator process and register the device.
+function probe(simulator: SimulatorConnection) -> Result[TinyDevice, Errno] uses Allocate[Sleepable], Mmio {
+    let registers = Mmio[TinyRegisters](simulator.register_window)
+    if registers.id.read() != hardware.top.tiny_gpu_id { return Result.failure(Errno.no_device) }
+    let device = TinyDevice(drm: DrmDevice(name: uapi.driver_name), registers: registers,
+                            memory: simulator.shared_memory, allocator: RegionAllocator.empty,
+                            buffers: HandleTable.empty, running: FenceQueue.empty)
+    simulator.on_interrupt(device, handle_interrupt)
+    return Result.success(device)
+}
+
+let ioctls = intercept[TinyDevice] {
+    uapi.get_parameter: get_parameter
+    uapi.buffer_create: buffer_create
+    uapi.buffer_map_offset: buffer_map_offset
+    uapi.submit: submit
+    uapi.wait: wait
+}
+
+function get_parameter(device: TinyDevice, mutable request: uapi.GetParameter) -> Result[Unit, Errno] {
+    request.value = match request.parameter {
+        case id: UInt[64](device.registers.id.read())
+        case memory_size: MemoryLayout.buffers.size
+        case thread_count: thread_count
+    }
+    return Result.success(())
+}
+
+function buffer_create(mutable device: TinyDevice, mutable request: uapi.BufferCreate)
+    -> Result[Unit, Errno] uses Allocate[Sleepable]
+{
+    let range = device.allocator.allocate(size: request.size, align: 4096)
+        otherwise return Result.failure(Errno.out_of_memory)
+    let buffer = Buffer(gem: GemObject(backing: device.memory.slice(range)), device_address: range.start)
+    request.handle = device.buffers.insert(move buffer)
+    request.device_address = range.start
+    return Result.success(())
+}
+
+function buffer_map_offset(device: TinyDevice, mutable request: uapi.BufferMapOffset) -> Result[Unit, Errno] {
+    let buffer = device.buffers[request.handle] otherwise return Result.failure(Errno.not_found)
+    request.offset = buffer.gem.map_offset
+    return Result.success(())
+}
+
+// Ownership does the bookkeeping: the job takes the buffers, the fence gives them back.
+function submit(mutable device: TinyDevice, mutable request: uapi.Submit)
+    -> Result[Unit, Errno] uses Allocate[Sleepable], Mmio
+{
+    let descriptor = device.buffers.take(request.descriptor_handle)
+        otherwise return Result.failure(Errno.not_found)
+    if not descriptor.device_address.is_aligned(to: JobDescriptor.alignment) {
+        return Result.failure(Errno.invalid_argument)
+    }
+    let buffers = device.buffers.take_all(request.buffers.read(count: request.buffer_count))
+        otherwise return Result.failure(Errno.not_found)
+
+    device.registers.job.write(descriptor.device_address)
+    device.registers.doorbell.strobe()
+    request.sequence_number = device.running.push(Job(buffers: move buffers, descriptor: move descriptor))
+    return Result.success(())
+}
+
+function wait(mutable device: TinyDevice, request: uapi.Wait) -> Result[Unit, Errno] uses Sleep {
+    return device.running.wait(for: request.sequence_number, timeout: request.timeout_nanoseconds)
+}
+
+// No Sleep in the signature: anything that sleeps or allocates sleepably is an effect error here.
+function handle_interrupt(mutable device: TinyDevice) uses Mmio, Allocate[Atomic] {
+    let cause: Interrupts = device.registers.interrupt.read()
+    device.registers.interrupt.clear(cause)
+    if cause.done or cause.fault {
+        let job = device.running.signal_oldest(error: cause.fault)
+        device.buffers.restore(move job.buffers)              // handles stay valid for user space
+    }
+}

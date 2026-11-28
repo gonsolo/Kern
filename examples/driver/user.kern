@@ -1,0 +1,64 @@
+// The user-space driver: render a scene on the tiny GPU through ordinary DRM ioctls.
+// The same code runs against the kernel shim today and a real kernel driver later.
+
+import kern.linux.drm.{RenderNode, Errno}
+import kern.compiler.compile
+import kern.image.Image
+import kern.render.Scene
+import driver.uapi
+import hardware.registers.{JobDescriptor, thread_count}
+import hardware.top.TinyGpu
+import render.path_tracer.render
+
+// Compiled at build time for the tiny GPU's RV32I + Zfinx + Zmmul target.
+let tracer = compile[render, target: TinyGpu, entry_arguments: RenderArguments]
+
+struct RenderArguments layout(C) {
+    scene: DeviceAddress
+    film: DeviceAddress
+    width: UInt[32]
+    height: UInt[32]
+    seed: UInt[64]
+}
+
+struct DeviceBuffer {
+    handle: UInt[32]
+    address: DeviceAddress
+    mapping: MappedBytes                           // a borrow of the node until unmapped
+}
+
+function create(node: RenderNode, size: Natural) -> Result[DeviceBuffer, Errno] uses Files {
+    let mutable created = uapi.BufferCreate(size: size)
+    node.ioctl(uapi.buffer_create, mutable created) otherwise fail
+    let mutable offset = uapi.BufferMapOffset(handle: created.handle)
+    node.ioctl(uapi.buffer_map_offset, mutable offset) otherwise fail
+    return Result.success(DeviceBuffer(handle: created.handle, address: created.device_address,
+                                       mapping: node.map(offset: offset.offset, size: size)))
+}
+
+function render_on_device(scene: Scene, seed: UInt[64]) -> Result[Image, Errno] uses Files {
+    let node = RenderNode.open(driver: uapi.driver_name) otherwise fail
+    let film_size = scene.film.width * scene.film.height * 16
+
+    let program = create(node, size: tracer.size) otherwise fail
+    let scene_data = create(node, size: scene.packed_size) otherwise fail
+    let film = create(node, size: film_size) otherwise fail
+    let arguments = create(node, size: RenderArguments.size) otherwise fail
+    let descriptor = create(node, size: JobDescriptor.size) otherwise fail   // page-aligned: meets align 32
+
+    program.mapping.write(tracer.bytes)
+    scene_data.mapping.write(scene.packed())
+    arguments.mapping.write(RenderArguments(scene: scene_data.address, film: film.address,
+                                            width: scene.film.width, height: scene.film.height, seed: seed))
+    descriptor.mapping.write(JobDescriptor(entry: program.address, arguments: arguments.address,
+                                           items: scene.film.width * scene.film.height, threads: thread_count))
+
+    let mutable job = uapi.Submit(descriptor_handle: descriptor.handle,
+                                  buffers: List(program.handle, scene_data.handle, film.handle, arguments.handle))
+    node.ioctl(uapi.submit, mutable job) otherwise fail
+    node.ioctl(uapi.wait, uapi.Wait(sequence_number: job.sequence_number,
+                                    timeout_nanoseconds: seconds(60).nanoseconds)) otherwise fail
+
+    return Result.success(Image.from_linear_rgba(film.mapping.read(film_size),
+                                                 width: scene.film.width, height: scene.film.height))
+}

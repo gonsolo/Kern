@@ -1,0 +1,60 @@
+// The Cornell box, after the measured data from the Cornell Program of Computer Graphics.
+// Pure: no files, everything is generated here.
+
+import kern.render.{Scene, PerspectiveCamera, RgbFilm, IndependentSampler}
+import kern.render.shapes.{Quad, Box}
+import kern.render.materials.Diffuse
+import kern.render.lights.DiffuseAreaLight
+import kern.geometry.{Point, Vector, degrees, rotation, translation}
+import kern.color.{Color, Linear}
+
+let white = Color[Linear](0.725, 0.71, 0.68)
+let red   = Color[Linear](0.63, 0.065, 0.05)
+let green = Color[Linear](0.14, 0.45, 0.091)
+let light_radiance = Color[Linear](17, 12, 4)
+
+// The five walls are the differentiable parameters; boxes and light stay fixed.
+struct Walls derives Differentiable {
+    left: Color[Linear] = red
+    right: Color[Linear] = green
+    floor: Color[Linear] = white
+    ceiling: Color[Linear] = white
+    back: Color[Linear] = white
+}
+
+function cornell_box(
+    differentiable walls: Walls = Walls(),
+    width: Natural = 256,
+    height: Natural = 256,
+    samples_per_pixel: Natural = 64
+) -> Scene {
+    let camera = PerspectiveCamera(
+        from: Point(278, 273, -800), toward: Point(278, 273, 0), up: Vector(0, 1, 0),
+        field_of_view: degrees(39.3))
+
+    return Scene(camera: camera,
+                 film: RgbFilm(width: width, height: height),
+                 sampler: IndependentSampler(samples_per_pixel: samples_per_pixel)) { world in
+        let matte = Diffuse(reflectance: white)
+
+        world.add(Quad(Point(0, 0, 0), Point(556, 0, 0), Point(556, 0, 559), Point(0, 0, 559)),
+                  material: Diffuse(reflectance: walls.floor))
+        world.add(Quad(Point(0, 549, 0), Point(0, 549, 559), Point(556, 549, 559), Point(556, 549, 0)),
+                  material: Diffuse(reflectance: walls.ceiling))
+        world.add(Quad(Point(0, 0, 559), Point(556, 0, 559), Point(556, 549, 559), Point(0, 549, 559)),
+                  material: Diffuse(reflectance: walls.back))
+        world.add(Quad(Point(556, 0, 0), Point(556, 549, 0), Point(556, 549, 559), Point(556, 0, 559)),
+                  material: Diffuse(reflectance: walls.left))                 // left, seen from the camera
+        world.add(Quad(Point(0, 0, 0), Point(0, 0, 559), Point(0, 549, 559), Point(0, 549, 0)),
+                  material: Diffuse(reflectance: walls.right))
+
+        world.add(Quad(Point(343, 548.8, 227), Point(343, 548.8, 332), Point(213, 548.8, 332), Point(213, 548.8, 227)),
+                  material: Diffuse(reflectance: Color[Linear](0.78, 0.78, 0.78)),
+                  light: DiffuseAreaLight(radiance: light_radiance))
+
+        world.add(Box(size: Vector(165, 165, 165)), material: matte,
+                  at: translation(185, 82.5, 169) * rotation(degrees(-18), around: Vector(0, 1, 0)))
+        world.add(Box(size: Vector(165, 330, 165)), material: matte,
+                  at: translation(368, 165, 351) * rotation(degrees(15), around: Vector(0, 1, 0)))
+    }
+}

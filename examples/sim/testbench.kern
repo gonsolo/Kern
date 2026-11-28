@@ -1,0 +1,72 @@
+// Runs the tiny GPU in a simulator: arcilator for speed, Verilator for traces.
+
+import kern.hardware.simulation.{Arcilator, Verilator, Simulator}
+import kern.random.{Generator, seeded}
+import hardware.top.TinyGpu
+import hardware.registers.{TinyRegisters, JobDescriptor, MemoryLayout}
+
+enum Backend { case arcilator, verilator }
+
+struct Options {
+    backend: Backend = Backend.arcilator
+    memory_latency: Natural = 0                    // extra cycles per memory reply
+    memory_jitter: Natural = 0                     // random extra cycles, finds ordering bugs
+    cycle_limit: Natural = 2_000_000_000
+}
+
+struct Testbench {
+    simulator: Simulator[TinyGpu]
+    memory: Array[UInt[32]]                        // flat, owned by the testbench
+    pending: Queue[(reply: MemoryResponse, ready_at: Natural)]
+    jitter: Generator
+}
+
+function build(options: Options) -> Testbench uses Files {
+    let simulator = match options.backend {
+        case arcilator: Arcilator.compile(TinyGpu)
+        case verilator: Verilator.compile(TinyGpu, tracing: true)
+    }
+    return Testbench(simulator: simulator, memory: Array.zeroed(MemoryLayout.size / 4),
+                     pending: Queue.empty, jitter: seeded(1))
+}
+
+function write_register[R](mutable bench: Testbench, field: Field[TinyRegisters, R], value: R) {
+    bench.simulator.mmio_write(address: field.offset, data: field.encode(value))
+}
+
+// One clock edge: service the memory port and deliver replies whose latency has passed.
+function tick(mutable bench: Testbench, options: Options) uses Random {
+    let gpu = bench.simulator.ports
+    if gpu.memory.valid {
+        let request = gpu.memory.bits
+        if request.write { bench.memory[request.address / 4] = request.data }
+        let delay = options.memory_latency + bench.jitter.below(options.memory_jitter + 1)
+        bench.pending.push((reply: MemoryResponse(data: bench.memory[request.address / 4], thread: request.thread),
+                            ready_at: bench.simulator.cycle + delay))
+    }
+    gpu.memory.ready = true
+    gpu.memory_reply.valid = bench.pending.front is present(p) and p.ready_at <= bench.simulator.cycle
+    if gpu.memory_reply.fires { bench.pending.pop() }
+    bench.simulator.step()
+}
+
+enum Outcome { case done(cycles: Natural), case fault(program_counter: UInt[32]), case timeout }
+
+function run(mutable bench: Testbench, program: Binary, arguments: Bytes, descriptor: JobDescriptor,
+             options: Options) -> Outcome uses Random
+{
+    bench.memory.copy(from: program, at: MemoryLayout.program.start)
+    bench.memory.copy(from: arguments, at: MemoryLayout.buffers.start)
+    bench.memory.copy(from: descriptor.encoded, at: MemoryLayout.descriptors.start)
+
+    bench.write_register(TinyRegisters.job, MemoryLayout.descriptors.start)
+    bench.write_register(TinyRegisters.doorbell, Strobe.fire)
+
+    repeat at most options.cycle_limit times {
+        bench.tick(options)
+        let status = bench.simulator.mmio_read(TinyRegisters.status)
+        if status.done { return Outcome.done(cycles: bench.simulator.cycle) }
+        if status.fault { return Outcome.fault(program_counter: bench.simulator.mmio_read(TinyRegisters.fault_pc)) }
+    }
+    return Outcome.timeout
+}

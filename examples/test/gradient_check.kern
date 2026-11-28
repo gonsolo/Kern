@@ -1,0 +1,39 @@
+// Is the gradient right? Fixed samples, a tiny image, Float64, no Russian roulette
+// (a decision that flips under a small change ruins finite differences).
+
+import kern.testing.expect
+import kern.color.{Color, Linear}
+import kern.image.Image
+import scene.cornell_box.{cornell_box, Walls}
+import render.path_tracer.{image, Settings}
+
+let settings = Settings(maximum_depth: 5, russian_roulette: false)
+
+function objective(walls: Walls[Float64], residual: Image[Linear, Float64]) -> Float64 uses Random {
+    let scene = cornell_box[scalar: Float64](walls: walls, width: 8, height: 8, samples_per_pixel: 1)
+    return residual.dot(image(scene, settings))
+}
+
+// Path replay (trace's declared derivative) against central differences.
+function test_path_replay_matches_finite_differences() uses Random {
+    let walls = Walls[Float64](left: Color(0.3, 0.5, 0.2))
+    let residual = with random_seed(7) do Image[Linear, Float64].random(width: 8, height: 8)
+    let analytic = with random_seed(11) do gradient of objective(walls, residual) with respect to walls
+
+    let step = 1e-5
+    for parameter in Walls.parameters {
+        let above = with random_seed(11) do objective(walls.nudged(parameter, by: step), residual)
+        let below = with random_seed(11) do objective(walls.nudged(parameter, by: -step), residual)
+        expect(analytic[parameter], within_relative: 1e-6, of: (above - below) / (2 * step))
+    }
+}
+
+// Path replay against the engine's own reverse mode with a full tape, on identical samples.
+function test_path_replay_matches_full_tape() uses Random {
+    let walls = Walls[Float64]()
+    let residual = with random_seed(7) do Image[Linear, Float64].random(width: 8, height: 8)
+    let replayed = with random_seed(11) do gradient of objective(walls, residual) with respect to walls
+    let taped = with random_seed(11) do
+        gradient of objective(walls, residual) with respect to walls ignoring derivative trace
+    expect(replayed, within_relative: 1e-12, of: taped)
+}

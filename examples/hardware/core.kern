@@ -1,0 +1,58 @@
+// A barrel-scheduled core: four threads take turns, one instruction per cycle.
+// No hazard logic and no forwarding; FPU and memory latency hide behind the other threads.
+
+import kern.hardware.{Signal, Clock, Decoupled, Memory, register, lift, round_robin}
+import hardware.isa.{decode, Instruction, execute_integer}
+import hardware.fpu.{fused_multiply_add, IterativeDivider}
+import hardware.registers.thread_count
+
+struct MemoryRequest { address: UInt[32], data: UInt[32], write: Bool, thread: UInt[2] }
+struct MemoryResponse { data: UInt[32], thread: UInt[2] }
+
+struct Start { entry: UInt[32], arguments: UInt[32], active: UInt[3] }
+
+struct TraceCounters { issued: UInt[32], waiting_on_memory: UInt[32], waiting_on_fpu: UInt[32] }
+
+module Core[domain: Clock] {
+    input start: Decoupled[Start, domain]
+    output finished_threads: Signal[UInt[3], domain]
+    output fault: Signal[Optional[UInt[32]], domain]              // program counter of an illegal instruction
+
+    output instruction_port: Decoupled[MemoryRequest, domain]
+    input instruction_reply: Decoupled[MemoryResponse, domain]
+    output data_port: Decoupled[MemoryRequest, domain]
+    input data_reply: Decoupled[MemoryResponse, domain]
+
+    output trace: Signal[TraceCounters, domain]
+
+    // 4 threads × 32 registers in one block RAM; a read during a write returns the old value.
+    let register_file = Memory[UInt[32], entries: thread_count * 32](domain,
+        read_during_write: old_value, reset: none)
+    let program_counters = register(initial: Array[UInt[32], thread_count].zero, domain)
+    let waiting = register(initial: Array[Bool, thread_count].filled(true), domain)
+    let finished = register(initial: Array[Bool, thread_count].filled(false), domain)
+
+    // Stage 1: pick the next thread that is neither waiting nor finished, and fetch.
+    let ready = lift(zip_with)(waiting, finished) { w, f in not w and not f }
+    let thread = round_robin(ready, domain)
+    instruction_port.valid = thread.is_present
+    instruction_port.bits = MemoryRequest(address: program_counters[thread.value], data: 0,
+                                          write: false, thread: thread.value)
+
+    // Stage 2: decode with the golden model's own decoder, read two source registers.
+    let instruction = instruction_reply.bits.data.map(decode)
+    let issuing = instruction_reply.bits.thread
+    let first = register_file.read(issuing * 32 + instruction.first_source)
+    let second = register_file.read(issuing * 32 + instruction.second_source)
+
+    // Stage 3: integer results write back now; FPU, divider and memory results write back
+    // when they return, tagged with their thread, which waits until then.
+    let fma = fused_multiply_add.circuit(domain)
+    let divider = IterativeDivider[domain]
+    ...
+
+    fault = register(initial: Optional.missing, domain,
+                     next: select(instruction.is_illegal, Optional.present(program_counters[issuing]), fault))
+    finished_threads = finished.count_true()
+    trace = counters(issued: instruction_reply.fires, memory: waiting_on(data_port), fpu: waiting_on(fma))
+}

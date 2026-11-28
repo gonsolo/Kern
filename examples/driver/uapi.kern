@@ -1,0 +1,46 @@
+// The interface between user space and the kernel driver: ioctl numbers and C-layout structs.
+// Shared by the kernel shim and the user-space driver, so both sides agree by construction.
+
+import kern.linux.ioctl.{read_write, write_only, DrmCommand}
+
+let driver_name = "tinygpu"
+
+enum Parameter: UInt[32] { case id = 1, memory_size = 2, thread_count = 3 }
+
+struct GetParameter layout(C) {
+    parameter: Parameter
+    padding: UInt[32]
+    value: UInt[64]                                // out
+}
+
+struct BufferCreate layout(C) {
+    size: UInt[64]
+    handle: UInt[32]                               // out
+    padding: UInt[32]
+    device_address: UInt[64]                       // out
+}
+
+struct BufferMapOffset layout(C) {
+    handle: UInt[32]
+    padding: UInt[32]
+    offset: UInt[64]                               // out: pass to mmap
+}
+
+struct Submit layout(C) {
+    descriptor_handle: UInt[32]
+    buffer_count: UInt[32]
+    buffers: UserPointer[Array[UInt[32]]]          // kept alive until the job finishes
+    sequence_number: UInt[64]                      // out
+}
+
+struct Wait layout(C) {
+    sequence_number: UInt[64]
+    timeout_nanoseconds: Int[64]
+}
+
+let get_parameter = read_write[GetParameter](DrmCommand.driver_base + 0x00)
+let buffer_create = read_write[BufferCreate](DrmCommand.driver_base + 0x01)
+let buffer_map_offset = read_write[BufferMapOffset](DrmCommand.driver_base + 0x02)
+let submit = read_write[Submit](DrmCommand.driver_base + 0x03)
+let wait = write_only[Wait](DrmCommand.driver_base + 0x04)
+// Closing a buffer is the generic GEM_CLOSE.
