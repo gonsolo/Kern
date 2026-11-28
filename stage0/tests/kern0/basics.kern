@@ -1,0 +1,65 @@
+# Exercises every Kern0 construct; expected output is in basics.expected.
+
+limit = 10
+
+struct Counter:
+    name: String
+    mutable count: Int = 0
+
+    function increment(mutable self, by: Int = 1):
+        self.count += by
+
+enum Shape:
+    case circle(radius: Float)
+    case rectangle(width: Float, height: Float)
+    case empty
+
+function area(shape: Shape) -> Float:
+    match shape:
+        case circle(radius): return 3.0 * radius * radius
+        case rectangle(width, height): return width * height
+        case empty: return 0.0
+
+function double(x: Int) -> Int:
+    return x + x
+
+theorem double_is_twice:
+    for all x: Int:
+        double(x) = 2 * x
+proof by automation
+
+function find(names: List[String], wanted: String) -> Optional[Int]:
+    for i in 0 until names.length:
+        if names[i] == wanted:
+            return Optional.present(i)
+    return Optional.missing
+
+function main(arguments: List[String]) -> Int:
+    mutable counter = Counter(name: "steps")
+    for i in 1 through limit:
+        counter.increment(by: i)
+    print(counter.name + ": " + string(counter.count))
+
+    shapes = List(Shape.circle(radius: 1.0), Shape.rectangle(width: 2.0, height: 3.0), Shape.empty)
+    mutable total = 0.0
+    for shape in shapes:
+        total += area(shape)
+    print("area: " + string(total))
+
+    mutable n = 0
+    while true:
+        n += 1
+        if n == 3: continue
+        else if n > 5: break
+    print("n: " + string(n))
+
+    index = find(List("a", "b", "c"), "c")
+        otherwise return 1
+    print("index: " + string(index))
+
+    mutable ages = Map[Int]()
+    ages["ada"] = 36
+    if ages.contains("ada") and not ages.contains("bob"):
+        print("ada: " + string(ages["ada"]))
+    print("double: " + string(double(21)))
+    return 0
