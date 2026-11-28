@@ -1,0 +1,19 @@
+# Must be rejected: the claim is false.
+
+function absolute(x: Int) -> Int:
+    if x < 0:
+        return -x
+    return x
+
+theorem absolute_is_identity:
+    for all x: Int:
+        absolute(x) = x
+proof by automation
+
+theorem absolute_is_not_negative:
+    for all x: Int:
+        absolute(x) >= 0
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

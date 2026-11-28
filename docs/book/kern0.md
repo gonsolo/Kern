@@ -65,3 +65,17 @@ Precedence from low to high: `or`, `and`, `not`, comparisons, `until` and `throu
   Kern's move rules cannot tell the difference from value semantics.
 - A small C runtime provides strings, lists, maps, files and process control. Stage 1 replaces
   it with Kern code over raw memory primitives.
+
+## Proofs in stage 0
+
+`kern0 prove FILE` translates every `theorem` in FILE, and the pure functions it uses, to Lean 4,
+and Lean's kernel checks them. `proof by automation` becomes a fixed tactic: unfold the
+definitions, normalise, split every `if`, then `omega`.
+
+- Supported: functions over `Int` and `Bool` built from bindings, `if` and `return`; theorems
+  with `for all`, an optional `with` assumption, and `=` or a Boolean claim.
+- `Int` is read as the mathematical integers. That machine integers do not overflow is an
+  assumption, listed in the trusted base like the float model.
+- Division and remainder map to `Int.tdiv` and `Int.tmod`, which round toward zero like the
+  generated code.
+- Not yet: recursion (needs `decreasing`), equation chains, other types.

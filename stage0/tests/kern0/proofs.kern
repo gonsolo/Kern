@@ -1,0 +1,29 @@
+# Proofs that must succeed.
+
+function absolute(x: Int) -> Int:
+    if x < 0:
+        return -x
+    return x
+
+function maximum(a: Int, b: Int) -> Int:
+    if a > b:
+        return a
+    return b
+
+theorem absolute_is_not_negative:
+    for all x: Int:
+        absolute(x) >= 0
+proof by automation
+
+theorem maximum_is_an_upper_bound:
+    for all a: Int, b: Int:
+        maximum(a, b) >= a and maximum(a, b) >= b
+proof by automation
+
+theorem maximum_of_absolutes:
+    for all x: Int, y: Int with x >= 0 and y >= 0:
+        maximum(absolute(x), absolute(y)) = maximum(x, y)
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

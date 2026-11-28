@@ -702,6 +702,7 @@ impl Parser {
                     }
                     _ => None,
                 };
+                self.accept_keyword("mutable");
                 let value = self.parse_expr()?;
                 arguments.push(Argument { label, value });
                 if !self.accept_op(",") {
