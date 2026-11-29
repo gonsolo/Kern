@@ -156,7 +156,7 @@ struct Lexer:
                 break
         text = join(digits, "")
         if is_float:
-            self.tokens.append(Token(kind: "float", floating: parse_float(text), line: self.line, column: column))
+            self.tokens.append(Token(kind: "float", text: text, floating: parse_float(text), line: self.line, column: column))
             return
         mutable value = 0
         for i in 0 until text.length:

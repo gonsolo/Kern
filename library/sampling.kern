@@ -1,0 +1,23 @@
+# Multiple importance sampling weights, with the proof that they sum to one.
+
+function power_heuristic(a: Float, b: Float) -> Float:
+    return a * a / (a * a + b * b)
+
+function balance_heuristic(a: Float, b: Float) -> Float:
+    return a / (a + b)
+
+theorem power_heuristic_sums_to_one:
+    for all a: Float, b: Float with a > 0.0 or b > 0.0:
+        power_heuristic(a, b) + power_heuristic(b, a) = 1.0
+proof:
+    a * a / (a * a + b * b) + b * b / (a * a + b * b)
+        = (a * a + b * b) / (a * a + b * b)
+        = 1.0                                       since a * a + b * b > 0.0
+
+theorem balance_heuristic_sums_to_one:
+    for all a: Float, b: Float with a + b > 0.0:
+        balance_heuristic(a, b) + balance_heuristic(b, a) = 1.0
+proof:
+    a / (a + b) + b / (a + b)
+        = (a + b) / (a + b)
+        = 1.0                                       since a + b > 0.0

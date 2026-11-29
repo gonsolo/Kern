@@ -1,13 +1,17 @@
-# Theorems to Lean 4. Only pure functions over Int and Bool are translated; Int is read as the
-# mathematical integers, so "no overflow" is an assumption (docs/book/kern0.md).
+# Theorems to Lean 4. Pure functions over Int, Bool and Float are translated. Int is read as the
+# mathematical integers and Float as the real numbers (Mathlib's ℝ), so "no overflow" and
+# "floats approximate the reals" are assumptions (docs/book/kern0.md). Integer theorems are
+# checked with Lean alone; theorems with Float use Mathlib through the project in proofs/.
 
 from compiler.ast import Item
 
 lean_toolchain = "leanprover/lean4:v4.34.1"
+proofs_directory = "proofs"
 
 struct Translation:
     lean: String
     names: List[String]
+    mathlib: Bool
 
 function list_contains(items: List[String], name: String) -> Bool:
     for item in items:
@@ -25,6 +29,46 @@ function followed_by(first: List[Stmt], rest: List[Stmt], start: Int) -> List[St
         result.append(rest[i])
     return result
 
+# A decimal literal as an exact integer or fraction, which Lean's arithmetic tactics understand.
+function real_literal(text: String) -> String:
+    mutable digits = List[String]()
+    mutable fraction_digits = 0
+    mutable in_fraction = false
+    mutable exponent = 0
+    mutable exponent_sign = 1
+    mutable in_exponent = false
+    for i in 0 until text.length:
+        c = text.byte(i)
+        if in_exponent:
+            if c == 45: exponent_sign = -1
+            else if c >= 48 and c <= 57: exponent = exponent * 10 + (c - 48)
+        else if c == 46: in_fraction = true
+        else if c == 101 or c == 69: in_exponent = true
+        else:
+            digits.append(character(c))
+            if in_fraction: fraction_digits += 1
+    while fraction_digits > 0 and digits[digits.length - 1] == "0":
+        digits.pop()
+        fraction_digits -= 1
+    mutable number = join(digits, "")
+    while number.length > 1 and number.byte(0) == 48:
+        number = number.slice(1, number.length)
+    scale = exponent_sign * exponent - fraction_digits
+    if scale >= 0:
+        for i in 0 until scale:
+            number = number + "0"
+        return "(" + number + " : ℝ)"
+    mutable denominator = "1"
+    for i in 0 until -scale:
+        denominator = denominator + "0"
+    return "((" + number + " : ℝ) / " + denominator + ")"
+
+function copy_types(types: Map[String]) -> Map[String]:
+    copy = Map[String]()
+    for key in types.keys():
+        copy[key] = types[key]
+    return copy
+
 struct Prover:
     path: String
     functions: Map[Function]
@@ -33,43 +77,87 @@ struct Prover:
         print_error(self.path + ": " + message)
         exit(1)
 
-    function lean_type(self, name: Optional[TypeName]) -> String:
+    function kern_type(self, name: Optional[TypeName]) -> String:
         match name:
             case present(type_name):
-                if type_name.name == "Int" or type_name.name == "Bool": return type_name.name
-                self.fail("proofs support Int and Bool, not " + type_name.name)
+                n = type_name.name
+                if n == "Int" or n == "Bool" or n == "Float": return n
+                self.fail("proofs support Int, Bool and Float, not " + n)
             case missing: self.fail("missing type")
         return ""
 
-    function expression(self, expr: Expr, used: List[String]) -> String:
+    function lean_type(self, kern: String) -> String:
+        if kern == "Float": return "ℝ"
+        return kern
+
+    function type_of(self, expr: Expr, types: Map[String]) -> String:
+        match expr.kind:
+            case integer(value): return "Int"
+            case floating(value, text): return "Float"
+            case boolean(value): return "Bool"
+            case name(value):
+                if types.contains(value): return types[value]
+                self.fail("unknown name " + value)
+            case unary(operator, operand):
+                if operator == "not": return "Bool"
+                return self.type_of(operand, types)
+            case binary(operator, left, right):
+                if operator == "+" or operator == "-" or operator == "*" or operator == "/" or operator == "%": return self.type_of(left, types)
+                return "Bool"
+            case call(callee, arguments):
+                match callee.kind:
+                    case name(value):
+                        if self.functions.contains(value): return self.kern_type(self.functions[value].result)
+                    case _: pass
+                self.fail("only plain function calls are supported in proofs")
+            case _: self.fail("this expression is not supported in proofs")
+        return ""
+
+    # As a Lean term; comparisons become Bool through decide, unless `as_prop` asks for a Prop.
+    function expression(self, expr: Expr, types: Map[String], used: List[String], as_prop: Bool) -> String:
         match expr.kind:
             case integer(value):
                 if value < 0: return "(" + string(value) + ")"
                 return string(value)
-            case boolean(value): return string(value)
+            case floating(value, text): return real_literal(text)
+            case boolean(value):
+                if as_prop:
+                    if value: return "True"
+                    return "False"
+                return string(value)
             case name(value): return value
             case unary(operator, operand):
-                inner = self.expression(operand, used)
+                inner = self.expression(operand, types, used, as_prop)
                 if operator == "-": return "(-" + inner + ")"
+                if as_prop: return "(¬" + inner + ")"
                 return "(!" + inner + ")"
             case binary(operator, left, right):
-                a = self.expression(left, used)
-                b = self.expression(right, used)
+                operand_type = self.type_of(left, types)
+                arithmetic = operator == "+" or operator == "-" or operator == "*" or operator == "/" or operator == "%"
+                logical = operator == "and" or operator == "or"
+                a = self.expression(left, types, used, as_prop and logical)
+                b = self.expression(right, types, used, as_prop and logical)
                 if operator == "+" or operator == "-" or operator == "*": return "(" + a + " " + operator + " " + b + ")"
-                if operator == "/": return "(Int.tdiv " + a + " " + b + ")"
+                if operator == "/":
+                    if operand_type == "Float": return "(" + a + " / " + b + ")"
+                    return "(Int.tdiv " + a + " " + b + ")"
                 if operator == "%": return "(Int.tmod " + a + " " + b + ")"
-                if operator == "==" or operator == "!=": return "(" + a + " " + operator + " " + b + ")"
-                if operator == "<" or operator == "<=" or operator == ">" or operator == ">=":
-                    return "(decide (" + a + " " + operator + " " + b + "))"
+                if operator == "=": return "(" + a + " = " + b + ")"
+                if as_prop:
+                    if operator == "and": return "(" + a + " ∧ " + b + ")"
+                    if operator == "or": return "(" + a + " ∨ " + b + ")"
+                    if operator == "==": return "(" + a + " = " + b + ")"
+                    if operator == "!=": return "(" + a + " ≠ " + b + ")"
+                    return "(" + a + " " + operator + " " + b + ")"
                 if operator == "and": return "(" + a + " && " + b + ")"
                 if operator == "or": return "(" + a + " || " + b + ")"
-                if operator == "=": return "(" + a + " = " + b + ")"
-                self.fail(operator + " is not supported in proofs")
-            case call(callee, arguments): return self.call(callee, arguments, used)
+                if operator == "==" or operator == "!=": return "(" + a + " " + operator + " " + b + ")"
+                return "(decide (" + a + " " + operator + " " + b + "))"
+            case call(callee, arguments): return self.call(callee, arguments, types, used)
             case _: self.fail("this expression is not supported in proofs")
         return ""
 
-    function call(self, callee: Expr, arguments: List[Argument], used: List[String]) -> String:
+    function call(self, callee: Expr, arguments: List[Argument], types: Map[String], used: List[String]) -> String:
         mutable name = ""
         match callee.kind:
             case name(value): name = value
@@ -90,7 +178,7 @@ struct Prover:
                         if function_ast.parameters[j].name == label: index = j
                     if index < 0: self.fail(name + " has no parameter " + label)
                 case missing: pass
-            ordered[index] = self.expression(argument.value, used)
+            ordered[index] = self.expression(argument.value, types, used, false)
         mutable parts = List(name)
         for i in 0 until ordered.length:
             if ordered[i] != "":
@@ -98,7 +186,7 @@ struct Prover:
             else:
                 default = function_ast.parameters[i].default
                     otherwise return self.missing_parameter(name, function_ast.parameters[i].name)
-                parts.append(self.expression(default, used))
+                parts.append(self.expression(default, types, used, false))
         return "(" + join(parts, " ") + ")"
 
     function missing_parameter(self, function_name: String, parameter: String) -> String:
@@ -106,47 +194,72 @@ struct Prover:
         return ""
 
     # A body becomes nested `let` and `if` expressions.
-    function body(self, statements: List[Stmt], used: List[String]) -> String:
+    function body(self, statements: List[Stmt], types: Map[String], used: List[String]) -> String:
         if statements.length == 0: self.fail("a function in a proof must return a value on every path")
         first = statements[0]
         match first.kind:
             case return_value(value):
                 returned = value
                     otherwise return self.unsupported(first.line)
-                return self.expression(returned, used)
+                return self.expression(returned, types, used, false)
             case bind(name, is_mutable, ty, value, fallback):
                 if is_mutable or fallback.is_present: return self.unsupported(first.line)
-                bound = self.expression(value, used)
-                return "(let " + name + " := " + bound + "; " + self.body(followed_by(List[Stmt](), statements, 1), used) + ")"
+                bound = self.expression(value, types, used, false)
+                inner = copy_types(types)
+                inner[name] = self.type_of(value, types)
+                return "(let " + name + " := " + bound + "; " + self.body(followed_by(List[Stmt](), statements, 1), inner, used) + ")"
             case branch(condition, then, else_body):
-                test = self.expression(condition, used)
-                yes = self.body(followed_by(then, statements, 1), used)
-                no = self.body(followed_by(else_body, statements, 1), used)
+                test = self.expression(condition, types, used, false)
+                yes = self.body(followed_by(then, statements, 1), types, used)
+                no = self.body(followed_by(else_body, statements, 1), types, used)
                 return "(if " + test + " then " + yes + " else " + no + ")"
-            case nothing: return self.body(followed_by(List[Stmt](), statements, 1), used)
+            case nothing: return self.body(followed_by(List[Stmt](), statements, 1), types, used)
             case _: return self.unsupported(first.line)
 
     function unsupported(self, line: Int) -> String:
         self.fail("line " + string(line) + ": only bindings, if and return are supported in proofs")
         return ""
 
+    function uses_float(self, function_ast: Function) -> Bool:
+        if self.kern_type(function_ast.result) == "Float": return true
+        for parameter in function_ast.parameters:
+            if self.kern_type(parameter.ty) == "Float": return true
+        return false
+
     function definition(self, function_ast: Function, used: List[String]) -> String:
         mutable header = "def " + function_ast.name
+        if self.uses_float(function_ast): header = "noncomputable def " + function_ast.name
+        types = Map[String]()
         for parameter in function_ast.parameters:
-            header = header + " (" + parameter.name + " : " + self.lean_type(parameter.ty) + ")"
-        result = self.lean_type(function_ast.result)
-        text = self.body(function_ast.body, used)
+            kern = self.kern_type(parameter.ty)
+            types[parameter.name] = kern
+            header = header + " (" + parameter.name + " : " + self.lean_type(kern) + ")"
+        result = self.lean_type(self.kern_type(function_ast.result))
+        text = self.body(function_ast.body, types, used)
         if list_contains(used, function_ast.name):
             self.fail(function_ast.name + " is recursive; recursion in proofs needs a decreasing measure")
         return header + " : " + result + " :=\n  " + text + "\n"
 
-    function proposition(self, expr: Expr, used: List[String]) -> String:
-        text = self.expression(expr, used)
+    function proposition(self, expr: Expr, types: Map[String], used: List[String], real: Bool) -> String:
+        if real: return self.expression(expr, types, used, true)
+        text = self.expression(expr, types, used, false)
         match expr.kind:
             case binary(operator, left, right):
                 if operator == "=": return text
             case _: pass
         return "(" + text + " = true)"
+
+# Unfold the definitions, normalise the Bool encodings, split every `if`, then omega.
+function integer_tactic(unfold: String) -> String:
+    return "intros\n  simp only [" + unfold + "] at *\n  first\n    | omega\n    | decide\n    | (simp at *; done)\n    | (simp at *; omega)\n    | (simp at *; (repeat' split) <;> (try simp at *) <;> omega)"
+
+function real_hints(names: List[String], types: List[String]) -> String:
+    mutable hints = List[String]()
+    for i in 0 until names.length:
+        if types[i] == "Float":
+            hints.append("sq_nonneg " + names[i])
+            hints.append("mul_self_nonneg " + names[i])
+    return join(hints, ", ")
 
 function translate_theorems(items: List[Item], path: String) -> Translation:
     functions = Map[Function]()
@@ -159,23 +272,31 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
     defined = Map[Bool]()
     mutable theorems = List[String]()
     mutable names = List[String]()
+    mutable mathlib = false
     for item in items:
         match item:
             case theorem_item(theorem_ast):
                 mutable used = List[String]()
+                types = Map[String]()
+                mutable variable_types = List[String]()
+                mutable real = false
                 mutable binders = ""
                 for i in 0 until theorem_ast.variable_names.length:
-                    ty = prover.lean_type(Optional.present(theorem_ast.variable_types[i]))
-                    binders = binders + " (" + theorem_ast.variable_names[i] + " : " + ty + ")"
-                mutable statement_text = prover.proposition(theorem_ast.claim, used)
+                    kern = prover.kern_type(Optional.present(theorem_ast.variable_types[i]))
+                    if kern == "Float": real = true
+                    types[theorem_ast.variable_names[i]] = kern
+                    variable_types.append(kern)
+                    binders = binders + " (" + theorem_ast.variable_names[i] + " : " + prover.lean_type(kern) + ")"
+                mutable statement_text = prover.proposition(theorem_ast.claim, types, used, real)
                 match theorem_ast.assumption:
-                    case present(assumption): statement_text = prover.proposition(assumption, used) + " → " + statement_text
+                    case present(assumption): statement_text = prover.proposition(assumption, types, used, real) + " → " + statement_text
                     case missing: pass
                 # Every function the theorem uses, dependencies first.
                 mutable order = List[String]()
                 mutable index = 0
                 while index < used.length:
                     name = used[index]
+                    if prover.uses_float(functions[name]): real = true
                     inner = List[String]()
                     text = prover.definition(functions[name], inner)
                     for dependency in inner:
@@ -188,16 +309,74 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                 while i >= 0:
                     definitions.append(order[i])
                     i -= 1
-                if not theorem_ast.automatic:
-                    prover.fail("theorem " + theorem_ast.name + ": equation chains are not supported yet")
+                if real: mathlib = true
                 unfold = join(used, ", ")
-                tactic = "intros\n  simp only [" + unfold + "] at *\n  first\n    | omega\n    | decide\n    | (simp at *; done)\n    | (simp at *; omega)\n    | (simp at *; (repeat' split) <;> (try simp at *) <;> omega)"
+                mutable tactic = ""
+                if not real:
+                    if not theorem_ast.automatic: prover.fail("theorem " + theorem_ast.name + ": equation chains need Float")
+                    tactic = integer_tactic(unfold)
+                else:
+                    tactic = real_tactic(prover, theorem_ast, types, used, unfold)
                 mutable quantified = statement_text
                 if binders != "": quantified = "∀" + binders + ", " + statement_text
                 theorems.append("theorem " + theorem_ast.name + " : " + quantified + " := by\n  " + tactic + "\n")
                 names.append(theorem_ast.name)
             case _: pass
-    return Translation(lean: join(definitions, "\n") + "\n" + join(theorems, "\n"), names: names)
+    mutable header = ""
+    if mathlib: header = "import Mathlib\n\n"
+    return Translation(lean: header + join(definitions, "\n") + "\n" + join(theorems, "\n"), names: names, mathlib: mathlib)
+
+# Real-number theorems: introduce the variables and the assumption as h, unfold the definitions,
+# prove each `since` fact, then either one automatic step or a calc chain.
+function real_tactic(prover: Prover, theorem_ast: Theorem, types: Map[String], used: List[String], unfold: String) -> String:
+    hints = real_hints(theorem_ast.variable_names, typed_list(theorem_ast, types))
+    mutable lines = List[String]()
+    mutable introduced = "intro"
+    for variable in theorem_ast.variable_names:
+        introduced = introduced + " " + variable
+    if theorem_ast.assumption.is_present: introduced = introduced + " h"
+    if introduced != "intro": lines.append(introduced)
+    if unfold != "": lines.append("try simp only [" + unfold + "] at *")
+    fact = "first | positivity | linarith | nlinarith [" + hints + "] | (rcases h with h0 | h0 <;> nlinarith [mul_pos h0 h0, " + hints + "]) | aesop"
+    mutable facts = List[String]()
+    for i in 0 until theorem_ast.reasons.length:
+        if theorem_ast.reasons[i].is_present: facts.append("reason" + string(i) + "_ne'")
+    known = join(facts, ", ")
+    # Alternatives must fail when they do not close the goal: ring1, not ring, which falls back to
+    # ring_nf and succeeds with the goal still open.
+    step = "first | rfl | ring1 | (simp [" + known + "]; done) | (field_simp [" + known + "]; ring1) | (field_simp [" + known + "]; done) | linarith | nlinarith [" + hints + "] | (simp; ring1)"
+    if theorem_ast.automatic:
+        lines.append("first | ring1 | (field_simp; ring1) | (field_simp; done) | linarith | nlinarith [" + hints + "] | positivity")
+        return join(lines, "\n  ")
+    for i in 0 until theorem_ast.reasons.length:
+        match theorem_ast.reasons[i]:
+            case present(reason):
+                name = "reason" + string(i)
+                lines.append("have " + name + " : " + prover.expression(reason, types, used, true) + " := by " + fact)
+                match reason.kind:
+                    case binary(operator, left, right):
+                        if operator == ">" or operator == "<":
+                            lines.append("have " + name + "_ne : " + prover.expression(left, types, used, false) + " - " + prover.expression(right, types, used, false) + " ≠ 0 := by intro e; linarith")
+                            lines.append("have " + name + "_ne' : " + prover.expression(left, types, used, false) + " ≠ " + prover.expression(right, types, used, false) + " := by intro e; linarith")
+                    case _: pass
+            case missing: pass
+    mutable claim_right = ""
+    match theorem_ast.claim.kind:
+        case binary(operator, left, right):
+            if operator != "=": prover.fail("an equation chain needs a claim of the form a = b")
+            claim_right = prover.expression(right, types, used, false)
+        case _: prover.fail("an equation chain needs a claim of the form a = b")
+    lines.append("calc _ = " + prover.expression(theorem_ast.steps[0], types, used, false) + " := by " + step)
+    for i in 1 until theorem_ast.steps.length:
+        lines.append("  _ = " + prover.expression(theorem_ast.steps[i], types, used, false) + " := by " + step)
+    lines.append("  _ = " + claim_right + " := by " + step)
+    return join(lines, "\n  ")
+
+function typed_list(theorem_ast: Theorem, types: Map[String]) -> List[String]:
+    mutable result = List[String]()
+    for name in theorem_ast.variable_names:
+        result.append(types[name])
+    return result
 
 function prove(main: String, items: List[Item]) -> Int:
     translation = translate_theorems(items, main)
@@ -209,7 +388,9 @@ function prove(main: String, items: List[Item]) -> Int:
     if not write_file(lean_path, translation.lean):
         print_error(lean_path + ": cannot write the file")
         return 1
-    status = run("lean +" + lean_toolchain + " " + lean_path + " > " + output_path + " 2>&1")
+    mutable command = "lean +" + lean_toolchain + " " + lean_path + " > " + output_path + " 2>&1"
+    if translation.mathlib: command = "cd " + proofs_directory + " && lake env lean " + lean_path + " > " + output_path + " 2>&1"
+    status = run(command)
     if status == 0:
         for name in translation.names:
             print("proved " + name)

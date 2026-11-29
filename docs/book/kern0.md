@@ -82,10 +82,16 @@ Precedence from low to high: `or`, `and`, `not`, comparisons, `until` and `throu
 and Lean's kernel checks them. `proof by automation` becomes a fixed tactic: unfold the
 definitions, normalise, split every `if`, then `omega`.
 
-- Supported: functions over `Int` and `Bool` built from bindings, `if` and `return`; theorems
-  with `for all`, an optional `with` assumption, and `=` or a Boolean claim.
+- Supported: functions over `Int`, `Bool` and `Float` built from bindings, `if` and `return`;
+  theorems with `for all`, an optional `with` assumption, and `=` or a Boolean claim.
 - `Int` is read as the mathematical integers. That machine integers do not overflow is an
   assumption, listed in the trusted base like the float model.
+- `Float` is read as the real numbers, Mathlib's ℝ: that floats approximate the reals is an
+  assumption. Theorems with floats are checked through the Lake project in `proofs/`, which
+  shares the compiled Mathlib of the mis-lean project; decimal literals become exact fractions.
+- `proof:` takes an equation chain, `first = second = third since fact`, continued on indented
+  lines. Each `since` fact is proved first and is available to the following steps; each step is
+  proved by automation (`ring1`, `simp`, `field_simp`, `nlinarith` and others).
 - Division and remainder map to `Int.tdiv` and `Int.tmod`, which round toward zero like the
   generated code.
-- Not yet: recursion (needs `decreasing`), equation chains, other types.
+- Not yet: recursion (needs `decreasing`), randomness, other types.

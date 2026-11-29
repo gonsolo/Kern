@@ -33,6 +33,8 @@ struct Theorem:
     assumption: Optional[Expr]
     claim: Expr
     automatic: Bool
+    steps: List[Expr]
+    reasons: List[Optional[Expr]]
     line: Int
 
 enum Item:
@@ -50,7 +52,7 @@ struct Argument:
 
 enum ExprKind:
     case integer(value: Int)
-    case floating(value: Float)
+    case floating(value: Float, text: String)
     case text(value: String)
     case boolean(value: Bool)
     case name(value: String)

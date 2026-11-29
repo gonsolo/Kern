@@ -166,23 +166,32 @@ struct Parser:
         self.skip_newlines()
         self.expect_keyword("proof")
         mutable automatic = true
+        mutable steps = List[Expr]()
+        mutable reasons = List[Optional[Expr]]()
+        # An equation chain: first = second = third since fact …, continued on indented lines.
         if self.accept_op(":"):
             automatic = false
             self.expect_newline()
-            self.expect_indent("indented proof steps")
-            while true:
-                self.skip_newlines()
-                if self.at_block_end():
+            self.expect_indent("an indented equation chain")
+            steps.append(self.parse_expr())
+            reasons.append(Optional.missing)
+            while self.accept_op("="):
+                steps.append(self.parse_expr())
+                if self.is_kind("identifier") and self.peek().text == "since":
                     self.advance()
-                    break
-                self.parse_claim()
-                self.expect_newline()
+                    reasons.append(Optional.present(self.parse_expr()))
+                else:
+                    reasons.append(Optional.missing)
+            self.expect_newline()
+            self.skip_newlines()
+            if not self.at_block_end(): self.fail("expected the end of the equation chain")
+            self.advance()
         else:
             if self.expect_ident() != "by": self.fail("expected 'proof by automation' or 'proof:'")
             if self.expect_ident() != "automation": self.fail("expected 'proof by automation' or 'proof:'")
             self.expect_newline()
         result = Theorem(name: name, variable_names: names, variable_types: types, assumption: assumption,
-                         claim: claim, automatic: automatic, line: line)
+                         claim: claim, automatic: automatic, steps: steps, reasons: reasons, line: line)
         return Item.theorem_item(result)
 
     function parse_claim(mutable self) -> Expr:
@@ -549,7 +558,7 @@ struct Parser:
         line = self.line()
         token = self.advance()
         if token.kind == "integer": return expression(ExprKind.integer(token.integer), line)
-        if token.kind == "float": return expression(ExprKind.floating(token.floating), line)
+        if token.kind == "float": return expression(ExprKind.floating(token.floating, token.text), line)
         if token.kind == "text": return expression(ExprKind.text(token.text), line)
         if token.kind == "identifier" and token.text == "gradient" and self.is_kind("identifier") and self.peek().text == "of":
             self.advance()

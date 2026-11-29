@@ -1,0 +1,38 @@
+name = "KernProofs"
+
+[[require]]
+name = "mathlib"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/mathlib"
+
+[[require]]
+name = "batteries"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/batteries"
+
+[[require]]
+name = "aesop"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/aesop"
+
+[[require]]
+name = "Qq"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/Qq"
+
+[[require]]
+name = "plausible"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/plausible"
+
+[[require]]
+name = "LeanSearchClient"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/LeanSearchClient"
+
+[[require]]
+name = "importGraph"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/importGraph"
+
+[[require]]
+name = "proofwidgets"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/proofwidgets"
+
+[[require]]
+name = "Cli"
+path = "/home/gonsolo/work/mis-lean/.lake/packages/Cli"
+

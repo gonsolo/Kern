@@ -1093,7 +1093,7 @@ struct Generator:
         self.line = expr.line
         match expr.kind:
             case integer(value): return Value(operand: string(value), ty: "Int")
-            case floating(value): return Value(operand: self.float_literal(value), ty: "Float")
+            case floating(value, text): return Value(operand: self.float_literal(value), ty: "Float")
             case boolean(value):
                 if value: return Value(operand: "1", ty: "Bool")
                 return Value(operand: "0", ty: "Bool")
