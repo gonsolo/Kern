@@ -113,4 +113,8 @@ function main(arguments: List[String]) -> Int:
         print(names[i] + ": recovered " + format(average, i) + "  target " + format(expected, i) + "  (×1000)")
     write_ppm(directory + "/recovered.ppm", render(scene, from_list(average), size, size, 256, 7), size, size)
     print("largest error: " + string(int(worst * 1000.0 + 0.5)) + "/1000")
+    if worst > 0.05:
+        print("FAIL")
+        return 1
+    print("PASS")
     return 0
