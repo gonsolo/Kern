@@ -10,6 +10,16 @@ function main(arguments: List[String]) -> Int:
         otherwise return 1
     mutable m = machine(4 * 1024 * 1024)
     load_program(m, program)
+    # Arguments for the program at 0x00FF0000: a count, then NUL-terminated strings.
+    mutable address = 0x00FF0000
+    m.store(address, arguments.length - 1, 4)
+    address += 4
+    for i in 1 until arguments.length:
+        text = arguments[i]
+        for k in 0 until text.length:
+            m.store(address + k, text.byte(k), 1)
+        m.store(address + text.length, 0, 1)
+        address += text.length + 1
     while not m.halted:
         m.step()
     write_file("/dev/stdout", join(m.console, ""))

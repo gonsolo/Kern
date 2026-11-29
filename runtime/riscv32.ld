@@ -8,5 +8,5 @@ SECTIONS {
     .bss : { *(.bss .bss.* .sbss .sbss.* COMMON) } > RAM
     . = ALIGN(16);
     _heap_start = .;
-    _stack_top = ORIGIN(RAM) + LENGTH(RAM);
+    _stack_top = 0x00FF0000;   /* arguments from the simulator above, see freestanding.c */
 }

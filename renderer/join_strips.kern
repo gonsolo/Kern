@@ -1,0 +1,26 @@
+# Joins interleaved strips into a PPM image: SIZE CORES PREFIX OUTPUT. Strip k holds rows k, k + CORES, …
+
+from library.text import parse_int
+
+function main(arguments: List[String]) -> Int:
+    size = parse_int(arguments[0])
+    cores = parse_int(arguments[1])
+    mutable strips = List[List[String]]()
+    for k in 0 until cores:
+        text = read_file(arguments[2] + string(k) + ".txt")
+            otherwise return 1
+        mutable lines = List[String]()
+        mutable start = 0
+        for i in 0 until text.length:
+            if text.byte(i) == 10:
+                lines.append(text.slice(start, i))
+                start = i + 1
+        strips.append(lines)
+    mutable output = List("P3", string(size) + " " + string(size), "255")
+    for y in 0 until size:
+        strip = strips[y % cores]
+        row = y / cores
+        for x in 0 until size:
+            output.append(strip[row * size + x])
+    if not write_file(arguments[3], join(output, "\n") + "\n"): return 1
+    return 0

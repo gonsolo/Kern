@@ -271,9 +271,8 @@ function llvm_simulator(c: Circuit) -> String:
     lines.append("")
     lines.append("define void @circuit_cycle() {")
     lines.append("entry:")
-    for i in 0 until c.nodes.length:
-        for instruction in simulator_node(c, i):
-            lines.append("  " + instruction)
+    lazy = lazy_contexts(c)
+    emit_context(c, lazy, 0, lines)
     for i in 0 until c.outputs.length:
         node = c.output_nodes[i]
         lines.append("  store " + width_type(c, node) + " " + value_name(node) + ", ptr @output." + c.outputs[i])
@@ -297,6 +296,104 @@ function llvm_simulator(c: Circuit) -> String:
     lines.append("  ret void")
     lines.append("}")
     return join(lines, "\n") + "\n"
+
+# Lazy evaluation: each node belongs to the root or to one side of a mux, the lowest common
+# context of its uses. Logic that only one side of a mux needs is computed only on that side.
+struct Lazy:
+    contexts: List[Int]
+    parent: List[Int]
+    depth: List[Int]
+    members: List[List[Int]]
+    mutable label: String = "entry"
+
+function common_context(lazy: Lazy, a: Int, b: Int) -> Int:
+    if a < 0: return b
+    mutable x = a
+    mutable y = b
+    while lazy.depth[x] > lazy.depth[y]:
+        x = lazy.parent[x]
+    while lazy.depth[y] > lazy.depth[x]:
+        y = lazy.parent[y]
+    while x != y:
+        x = lazy.parent[x]
+        y = lazy.parent[y]
+    return x
+
+function require(lazy: Lazy, node: Int, context: Int):
+    lazy.contexts[node] = common_context(lazy, lazy.contexts[node], context)
+
+function lazy_contexts(c: Circuit) -> Lazy:
+    count = c.nodes.length
+    mutable contexts = List[Int]()
+    for i in 0 until count:
+        contexts.append(-1)
+    mutable parent = List[Int]()
+    mutable depth = List[Int]()
+    mutable members = List[List[Int]]()
+    for i in 0 until 2 * count + 1:
+        parent.append(0)
+        depth.append(0)
+        members.append(List[Int]())
+    lazy = Lazy(contexts: contexts, parent: parent, depth: depth, members: members)
+    for node in c.output_nodes:
+        require(lazy, node, 0)
+    for i in 0 until count:
+        if c.nodes[i].kind == "register": require(lazy, c.register_next[string(i)], 0)
+    for m in c.memories:
+        for j in 0 until m.write_enable.length:
+            require(lazy, m.write_enable[j], 0)
+            require(lazy, m.write_address[j], 0)
+            require(lazy, m.write_data[j], 0)
+    mutable i = count - 1
+    while i >= 0:
+        context = lazy.contexts[i]
+        if context >= 0:
+            n = c.nodes[i]
+            if n.kind == "?":
+                for side in List(2 * i + 1, 2 * i + 2):
+                    lazy.parent[side] = context
+                    lazy.depth[side] = lazy.depth[context] + 1
+                require(lazy, n.operands[0], context)
+                require(lazy, n.operands[1], 2 * i + 1)
+                require(lazy, n.operands[2], 2 * i + 2)
+            else:
+                for operand in n.operands:
+                    require(lazy, operand, context)
+        i -= 1
+    for j in 0 until count:
+        if lazy.contexts[j] >= 0: lazy.members[lazy.contexts[j]].append(j)
+    return lazy
+
+lazy_threshold = 4
+
+function emit_context(c: Circuit, lazy: Lazy, context: Int, lines: List[String]):
+    for node in lazy.members[context]:
+        n = c.nodes[node]
+        yes = 2 * node + 1
+        no = 2 * node + 2
+        if n.kind == "?" and lazy.members[yes].length + lazy.members[no].length >= lazy_threshold:
+            base = "m" + string(node)
+            lines.append("  br i1 " + value_name(n.operands[0]) + ", label %" + base + ".yes, label %" + base + ".no")
+            lines.append(base + ".yes:")
+            lazy.label = base + ".yes"
+            emit_context(c, lazy, yes, lines)
+            yes_end = lazy.label
+            lines.append("  br label %" + base + ".merge")
+            lines.append(base + ".no:")
+            lazy.label = base + ".no"
+            emit_context(c, lazy, no, lines)
+            no_end = lazy.label
+            lines.append("  br label %" + base + ".merge")
+            lines.append(base + ".merge:")
+            lazy.label = base + ".merge"
+            t = width_type(c, node)
+            lines.append("  " + value_name(node) + " = phi " + t + " [ " + value_name(n.operands[1]) + ", %" + yes_end + " ], [ " + value_name(n.operands[2]) + ", %" + no_end + " ]")
+        else:
+            if n.kind == "?":
+                emit_context(c, lazy, yes, lines)
+                emit_context(c, lazy, no, lines)
+            for instruction in simulator_node(c, node):
+                lines.append("  " + instruction)
 
 function value_name(node: Int) -> String:
     return "%v" + string(node)

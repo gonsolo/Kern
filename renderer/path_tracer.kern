@@ -64,8 +64,14 @@ function trace(scene: Scene, walls: Walls, first_ray: Ray, mutable random: Rando
     return radiance
 
 function render(scene: Scene, walls: Walls, width: Int, height: Int, samples: Int, seed: Int) -> List[Color]:
+    return render_rows(scene, walls, width, height, samples, seed, 0, 1)
+
+# Rows first_row, first_row + step, …; each pixel's random numbers depend only on its position,
+# so interleaved parts rendered separately join into exactly the full image.
+function render_rows(scene: Scene, walls: Walls, width: Int, height: Int, samples: Int, seed: Int, first_row: Int, step: Int) -> List[Color]:
     mutable pixels = List[Color]()
-    for y in 0 until height:
+    mutable y = first_row
+    while y < height:
         for x in 0 until width:
             mutable random = seeded(seed * 1000003 + y * width + x)
             mutable sum = black()
@@ -74,6 +80,7 @@ function render(scene: Scene, walls: Walls, width: Int, height: Int, samples: In
                 v = 1.0 - (float(y) + random.uniform()) / float(height)
                 sum = sum.plus(trace(scene, walls, camera_ray(scene.view, u, v), random))
             pixels.append(sum.scaled(1.0 / float(samples)))
+        y += step
     return pixels
 
 function weighted_radiance(scene: Scene, walls: Walls, weight: Color, ray: Ray, mutable random: Random) -> Float:

@@ -7,7 +7,11 @@ function to_byte(linear: Float) -> Int:
     return int(pow(clamp(linear, 0.0, 1.0), 1.0 / 2.2) * 255.0 + 0.5)
 
 function ppm_text(pixels: List[Color], width: Int, height: Int) -> String:
-    mutable lines = List("P3", string(width) + " " + string(height), "255")
+    return "P3\n" + string(width) + " " + string(height) + "\n255\n" + ppm_pixels(pixels)
+
+# The pixel lines of a PPM file, so that strips rendered separately can be joined.
+function ppm_pixels(pixels: List[Color]) -> String:
+    mutable lines = List[String]()
     for p in pixels:
         lines.append(string(to_byte(p.red)) + " " + string(to_byte(p.green)) + " " + string(to_byte(p.blue)))
     return join(lines, "\n") + "\n"

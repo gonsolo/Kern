@@ -1,0 +1,11 @@
+# Text helpers that work on every target.
+
+function parse_int(text: String) -> Int:
+    mutable value = 0
+    mutable negative = false
+    for i in 0 until text.length:
+        c = text.byte(i)
+        if i == 0 and c == 45: negative = true
+        else if c >= 48 and c <= 57: value = value * 10 + (c - 48)
+    if negative: return -value
+    return value

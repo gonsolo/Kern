@@ -67,6 +67,14 @@ for unit in fpu divide; do
     fi
 done
 
+# The renderer on 24 simulated cores, each a separate process of the generated simulator.
+if renderer/render_on_cores.sh 32 4 24 "$work/cores.ppm" > /dev/null 2>&1 \
+    && head -c -1 "$work/small-host.ppm" | cmp -s - "$work/cores.ppm"; then
+    pass "render on 24 simulated cores, bit-identical to the host"
+else
+    fail "render on 24 simulated cores, bit-identical to the host"
+fi
+
 # The generated core: a program on the simulated hardware; with --long also the renderer,
 # which must match the instruction-set model byte for byte (about four minutes).
 core_run() {

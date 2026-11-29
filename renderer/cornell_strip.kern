@@ -1,0 +1,17 @@
+# Renders every STEP-th row of the Cornell box from FIRST_ROW and prints the PPM pixel lines:
+# SIZE SAMPLES FIRST_ROW STEP. Parts rendered on separate simulated cores join into the full image.
+
+from library.text import parse_int
+from renderer.cornell_scene import cornell_box, standard_walls
+from renderer.path_tracer import render_rows
+from renderer.image import ppm_pixels
+
+function main(arguments: List[String]) -> Int:
+    if arguments.length < 4:
+        print("usage: cornell_strip SIZE SAMPLES FIRST_ROW STEP")
+        return 2
+    size = parse_int(arguments[0])
+    samples = parse_int(arguments[1])
+    pixels = render_rows(cornell_box(), standard_walls(), size, size, samples, 1, parse_int(arguments[2]), parse_int(arguments[3]))
+    write_file("/dev/stdout", ppm_pixels(pixels))
+    return 0

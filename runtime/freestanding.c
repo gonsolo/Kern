@@ -308,13 +308,31 @@ value kern_map_count(value map) { return MAP(map)->count; }
 value kern_read_file(value path) { (void)path; return 0; }
 
 // There are no files on the device: the text goes to the console.
-value kern_write_file(value path, value text) { (void)path; kern_print(text); return 1; }
+value kern_write_file(value path, value text) {
+    (void)path;
+    String *s = STRING(text);
+    for (int64_t i = 0; i < s->length; i++) put(s->bytes[i]);
+    return 1;
+}
 
 value kern_run(value command) { (void)command; return -1; }
 
 extern value kern_main(value arguments);
 
-void kern_start(void) { kern_exit(kern_main(kern_list_new())); }
+// The simulator writes the arguments at 0x00FF0000: a 32-bit count, then NUL-terminated strings.
+void kern_start(void) {
+    const char *p = (const char *)0x00FF0000;
+    uint32_t count = *(const uint32_t *)p;
+    p += 4;
+    value arguments = kern_list_new();
+    for (uint32_t i = 0; i < count; i++) {
+        int64_t length = 0;
+        while (p[length]) length++;
+        kern_list_append(arguments, VALUE(make_string(p, length)));
+        p += length + 1;
+    }
+    kern_exit(kern_main(arguments));
+}
 
 __attribute__((naked, section(".text.start"))) void _start(void) {
     __asm__ volatile("la sp, _stack_top\n call kern_start\n1: j 1b\n");
