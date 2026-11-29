@@ -1,0 +1,8 @@
+# Integer division by zero aborts, as the semantics says it fails.
+
+function share(total: Int, count: Int) -> Int:
+    return total / count
+
+function main(arguments: List[String]) -> Int:
+    print(string(share(10, arguments.length - arguments.length)))
+    return 0

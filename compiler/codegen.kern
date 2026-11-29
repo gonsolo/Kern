@@ -569,6 +569,23 @@ struct Generator:
         self.out("  " + result + " = " + instruction)
         return result
 
+    # A zero divisor, or the quotient that overflows, aborts instead of being undefined.
+    function check_division(mutable self, dividend: String, divisor: String):
+        zero = self.emit("icmp eq i64 " + divisor + ", 0")
+        minus_one = self.emit("icmp eq i64 " + divisor + ", -1")
+        smallest = self.emit("icmp eq i64 " + dividend + ", -9223372036854775808")
+        overflow = self.emit("and i1 " + minus_one + ", " + smallest)
+        bad = self.emit("or i1 " + zero + ", " + overflow)
+        failed = self.label("division.failed")
+        fine = self.label("division.fine")
+        self.conditional(bad, failed, fine)
+        self.start_block(failed)
+        message = self.string_literal("integer division by zero or overflow")
+        self.out("  call void @kern_panic(i64 " + message + ")")
+        self.out("  unreachable")
+        self.terminated = true
+        self.start_block(fine)
+
     function start_block(mutable self, label: String):
         self.out(label + ":")
         self.terminated = false
@@ -1042,6 +1059,7 @@ struct Generator:
             else if operator == "*": instruction = "mul"
             else if operator == "/": instruction = "sdiv"
             else if operator == "%": instruction = "srem"
+            if operator == "/" or operator == "%": self.check_division(left.operand, right.operand)
             return Value(operand: self.emit(instruction + " i64 " + left.operand + ", " + right.operand), ty: "Int")
         if ty == "Float":
             mutable instruction = "fadd"
