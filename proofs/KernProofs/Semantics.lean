@@ -298,6 +298,54 @@ elab "kern_lengths" : tactic => withMainContext do
           return [g']
       catch _ => pure ()
 
+/-- Remainders of nonnegative Ints are below the divisor; SAT solvers find this hard to see. -/
+theorem srem_bounds (a b : BitVec 64) : (0#64).sle a = true → (0#64).sle b = true → b ≠ 0#64 →
+    (0#64).sle (a.srem b) = true ∧ (a.srem b).slt b = true := by
+  intro h1 h2 h3
+  have ha : a.msb = false := by revert h1; bv_decide
+  have hb : b.msb = false := by revert h2; bv_decide
+  have hr : a.srem b = a % b := by simp [BitVec.srem, ha, hb]
+  rw [hr]
+  have hpos : 0 < b.toNat := by
+    rcases Nat.eq_zero_or_pos b.toNat with h | h
+    · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h)) h3
+    · exact h
+  have hlt : a % b < b := by
+    show (a % b).toNat < b.toNat
+    rw [BitVec.toNat_umod]; exact Nat.mod_lt _ hpos
+  generalize a % b = r at *
+  revert hlt hb; bv_decide
+
+open Lean Elab Tactic Meta in
+partial def collectSrem (e : Lean.Expr) (acc : Array Lean.Expr) : Array Lean.Expr :=
+  let acc := if e.isAppOfArity ``BitVec.srem 3 && !e.hasLooseBVars && !acc.contains e then acc.push e else acc
+  match e with
+  | .app f a => collectSrem a (collectSrem f acc)
+  | .lam _ t b _ => collectSrem b (collectSrem t acc)
+  | .forallE _ t b _ => collectSrem b (collectSrem t acc)
+  | .letE _ t v b _ => collectSrem b (collectSrem v (collectSrem t acc))
+  | .mdata _ b => collectSrem b acc
+  | .proj _ _ b => collectSrem b acc
+  | _ => acc
+
+open Lean Elab Tactic Meta in
+/-- States the bounds of every Int remainder in context as facts `bv_decide` can use. -/
+elab "kern_remainders" : tactic => withMainContext do
+  let mut terms := collectSrem (← instantiateMVars (← getMainTarget)) #[]
+  for decl in ← getLCtx do
+    unless decl.isImplementationDetail do
+      terms := collectSrem (← instantiateMVars decl.type) terms
+  for t in terms do
+    try
+      let pf ← mkAppM ``srem_bounds #[t.getArg! 1, t.getArg! 2]
+      let ty ← inferType pf
+      liftMetaTactic fun g => do
+        let (_, g') ← (← g.assert `kern_remainder ty pf).intro1P
+        return [g']
+    catch _ => pure ()
+
+macro "kern_facts" : tactic => `(tactic| (kern_lengths; kern_remainders))
+
 /-- An index from `0 until values.length` is in range, for lists of machine size. -/
 theorem mem_intRange_length {n : Nat} (hn : n < 2^63) {i : BitVec 64}
     (h : i ∈ intRange 0 (BitVec.ofNat 64 n)) : i.msb = false ∧ i.toNat < n := by
@@ -740,6 +788,32 @@ theorem runRecursive_agrees {σ : Type} (call : Caller F) (index : Nat) (paramet
   split
   · exact key _ s (by assumption)
   · simp
+
+/-- A recursive function whose measure and one step compute `μ` and `f`, where the step may
+assume its recursive calls do when they keep `P` and lower the measure, computes `f`. -/
+theorem runRecursive_computes {σ : Type} (call : Caller F) (index : Nat) (parameters : List Nat) (μE : Expr)
+    (body : List Stmt) (encode : σ → List (Value F)) (μ : σ → BitVec 64) (f : Nat → σ → Value F) (P : σ → Prop)
+    (hm : ∀ s, P s → measureOf call parameters μE (encode s) = give (μ s))
+    (hstep : ∀ fuel s, P s → BitVec.sle 0 (μ s) = true →
+      (∀ s', P s' → BitVec.sle 0 (μ s') = true → BitVec.slt (μ s') (μ s) = true →
+        runMeasured call index parameters μE body fuel (encode s') (μ s') = give (f fuel s')) →
+      runMeasured call index parameters μE body (fuel + 1) (encode s) (μ s) = give (f (fuel + 1) s))
+    (s : σ) (hP : P s) (h0 : BitVec.sle 0 (μ s) = true) :
+    runRecursive call index parameters μE body (encode s) = give (f ((μ s).toInt.toNat + 1) s) := by
+  have key : ∀ fuel s, P s → BitVec.sle 0 (μ s) = true → (μ s).toInt.toNat < fuel →
+      runMeasured call index parameters μE body fuel (encode s) (μ s) = give (f fuel s) := by
+    intro fuel
+    induction fuel with
+    | zero => intro s _ _ h; omega
+    | succ n ih =>
+      intro s hPs h0s hlt
+      refine hstep n s hPs h0s (fun s' hP' h0' hlt' => ih s' hP' h0' ?_)
+      simp [BitVec.slt_iff_toInt_lt, BitVec.sle_iff_toInt_le] at hlt' h0' h0s
+      omega
+  unfold runRecursive
+  rw [hm s hP]
+  simp only [give, andThen_pure_some, h0, if_true]
+  exact key _ s hP h0 (by omega)
 
 /-- Calling the function at position `index` with argument values. -/
 def call (program : List Function) (index : Nat) (arguments : List (Value F)) : Meaning (Value F) :=

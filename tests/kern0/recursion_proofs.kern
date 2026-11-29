@@ -31,3 +31,13 @@ proof by automation
 theorem power_of_three_to_five:
     power(3, 5) == 243
 proof by automation
+
+theorem factorial_never_fails:
+    for all n: Int with n >= 0:
+        never_fails(factorial(n))
+proof by automation
+
+theorem gcd_never_fails:
+    for all a: Int, b: Int with a >= 0 and b >= 0:
+        never_fails(gcd(a, b))
+proof by automation

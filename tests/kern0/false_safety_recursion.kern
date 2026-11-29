@@ -1,0 +1,11 @@
+# Without n >= 0 the measure starts below 0 and the call aborts, so the claim must be rejected.
+
+function factorial(n: Int) -> Int:
+    decreasing n
+    if n <= 1: return 1
+    return n * factorial(n - 1)
+
+theorem factorial_never_fails:
+    for all n: Int:
+        never_fails(factorial(n))
+proof by automation

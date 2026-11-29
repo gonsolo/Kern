@@ -216,6 +216,12 @@ program's defined meaning.
   structurally recursive Lean function with the same checks, and `f` gives it the same fuel.
   `runRecursive_agrees` does the induction on fuel, so the generated proof shows one step, with
   the recursive calls agreeing by induction like calls of other functions
-  (`tests/kern0/recursion_proofs.kern`, `false_recursion.kern`). Not yet: `never_fails` for
-  recursive functions, struct parameters, mutual recursion.
+  (`tests/kern0/recursion_proofs.kern`, `false_recursion.kern`).
+- `never_fails` for a recursive function takes the theorem's condition as an invariant: by
+  `runRecursive_computes`, the step may rewrite a recursive call by induction once its arguments
+  keep the condition and lower the measure, which `bv_decide` shows from the path to the call.
+  `factorial` never aborts for n ≥ 0 and `gcd` for nonnegative inputs; without n ≥ 0 the
+  measure starts below 0 and the claim is rejected (`false_safety_recursion.kern`). SAT solvers
+  struggle with 64-bit remainders, so `kern_facts` states `0 ≤ a % b < b` for nonnegative
+  operands from a lemma proved once. Not yet: struct parameters, mutual recursion.
 - Not yet: effects as types.

@@ -584,8 +584,8 @@ struct Prover:
             block = block + "\n" + indent(inner_block)
         block = block + evaluate + "\n  all_goals (try norm_num)"
         self.current_rewrites.append(block)
-        decide = "\n  all_goals (try norm_num)\n  all_goals (try (kern_lengths; bv_decide))"
-        facts = "\n  try simp +zetaDelta [%U%] at *\n  all_goals (kern_lengths; bv_decide)"
+        decide = "\n  all_goals (try norm_num)\n  all_goals (try (kern_facts; bv_decide))"
+        facts = "\n  try simp +zetaDelta [%U%] at *\n  all_goals (kern_facts; bv_decide)"
         held = " hP_" + tuple_name + " h_" + tuple_name
         bound = "hb_" + tuple_name
         mutable safe = "try simp +zetaDelta [%U%]\ntry intros\nrefine Kern.andThen_computes (" + saved_context + "Kern.whileRun_computes " + functions + " (P := " + holds + ") (ht := ?_) (hm := ?_) (hP := ?_) (h := ?_) (hdec := ?_) " + start + " (hP0 := ?_) (h0 := ?_)) ?_\n· intro " + tuple_name + evaluate + decide + "\n· intro " + tuple_name + evaluate + decide + "\n· intro " + tuple_name + held + facts + "\n· intro " + tuple_name + held + "\n  try simp +zetaDelta [%U%] at *\n  try intros\n  (try have " + bound + " := Kern.index_in_range (by assumption) (by assumption) (by assumption))\n  (try simp +zetaDelta [%U%, " + bound + ".1, " + bound + ".2])\n  %C%"
@@ -1268,8 +1268,11 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     real = true
                 else:
                     statement_text = prover.proposition(theorem_ast.claim, types, used, real)
+                mutable condition_text = "True"
                 match theorem_ast.assumption:
-                    case present(assumption): statement_text = prover.proposition(assumption, types, used, real) + " → " + statement_text
+                    case present(assumption):
+                        condition_text = prover.proposition(assumption, types, used, real)
+                        statement_text = condition_text + " → " + statement_text
                     case missing: pass
                 # Machine lists are shorter than 2^63, so their length is a valid Int.
                 if safety:
@@ -1311,7 +1314,9 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     unfolded.append(helper)
                 unfold = join(unfolded, ", ")
                 mutable tactic = ""
-                if safety:
+                if safety and is_measured(functions[safety_target(prover, theorem_ast)]):
+                    tactic = recursive_safety(prover, theorem_ast, condition_text)
+                else if safety:
                     calls = safety_calls(prover)
                     mutable steps = List(safety_introduction(prover, theorem_ast), "rename_i kern_bound kern_below", entry(program_index(prover, safety_target(prover, theorem_ast))), "simp [%SEM%, *]", calls)
                     for block in prover.safety_blocks[safety_target(prover, theorem_ast)]:
@@ -1448,6 +1453,58 @@ function recursive_agreement(prover: Prover, f: Function, index: Int, local: Str
     if calls != "": step_calls = "repeat (first | " + induction + " | " + calls.slice(16, calls.length - 1) + ")"
     unfold = local + ", Kern.measureOf, Kern.runMeasured"
     return "  " + entry(index) + "\n  simp [kern_le, deep_" + deep_name(f.name) + "]\n  refine Kern.runRecursive_agrees (encode := " + encode + ") (μ := " + measure + ") (f := " + shallow + ") (hm := ?_) (hstep := ?_) (s := " + tuple + ")\n  · rintro " + pattern + "\n    simp [" + unfold + "]\n    " + deeper(settle("", unfold)) + "\n  · rintro kern_fuel " + pattern + " kern_h0 kern_ih\n    simp [" + unfold + "] at kern_ih ⊢\n    " + step_calls + "\n    " + deeper(settle(step_calls, unfold)) + "\n    all_goals (try norm_num)"
+
+# never_fails for a recursive function: by runRecursive_computes, one step, where a recursive call
+# is rewritten by induction (kern_ih) once its arguments keep the theorem's condition and lower the
+# measure, which bv_decide shows from the path to the call.
+function recursive_safety(prover: Prover, theorem_ast: Theorem, condition: String) -> String:
+    target = safety_target(prover, theorem_ast)
+    f = prover.functions[target]
+    arguments = safety_arguments(theorem_ast.claim)
+    mutable names = List[String]()
+    mutable types = List[String]()
+    for parameter in f.parameters:
+        names.append(parameter.name)
+        types.append(prover.lean_type(prover.kern_type(parameter.ty)))
+    mutable tuple = names[0]
+    mutable pattern = names[0]
+    if names.length > 1:
+        tuple = "(" + join(names, ", ") + ")"
+        pattern = "⟨" + join(names, ", ") + "⟩"
+    binder = "(kern_s : " + join(types, " × ") + ")"
+    mutable unpacked = List[String]()
+    mutable lets = ""
+    for i in 0 until names.length:
+        mutable component = "kern_s"
+        if names.length > 1: component = "kern_s" + projection(i, names.length)
+        unpacked.append(component)
+        match arguments[i].kind:
+            case name(variable): lets = lets + "let " + variable + " := " + component + "; "
+            case _: pass
+    mutable encoded = List[String]()
+    for i in 0 until f.parameters.length:
+        encoded.append(value_constructor(prover.kern_type(f.parameters[i].ty)) + " " + unpacked[i])
+    shown = join(unpacked, " ")
+    encode = "(fun " + binder + " => [" + join(encoded, ", ") + "])"
+    measure = "(fun " + binder + " => " + f.name + "_measure (F := F) " + shown + ")"
+    shallow = "(fun (kern_fuel : Nat) " + binder + " => " + value_constructor(prover.kern_type(f.result)) + " (" + f.name + "_fuel (F := F) kern_fuel " + shown + "))"
+    holds = "(fun " + binder + " => " + lets + condition + ")"
+    unfold = own_unfold(prover, target) + ", Kern.measureOf, Kern.runMeasured"
+    calls = safety_calls(prover)
+    induction = "(simp (disch := (first | assumption | omega | decide | (kern_facts; bv_decide))) only [kern_ih]; try simp +zetaDelta [" + unfold + "])"
+    mutable step_calls = "repeat (first | " + induction + ")"
+    if calls != "": step_calls = "repeat (first | " + induction + " | " + replace_all(calls.slice(16, calls.length - 1), "%SEM%", unfold) + ")"
+    mutable steps = List(safety_introduction(prover, theorem_ast), "rename_i kern_bound kern_below", entry(program_index(prover, target)), "simp [kern_le, deep_" + deep_name(target) + "]")
+    steps.append("refine Kern.runRecursive_computes (encode := " + encode + ") (μ := " + measure + ") (f := " + shallow + ") (P := " + holds + ") (hm := ?_) (hstep := ?_) (s := " + tuple + ") (hP := ?_) (h0 := ?_)")
+    steps.append("· rintro " + pattern + " kern_hP\n    try simp [" + unfold + "] at *\n    " + deeper(settle("", unfold)))
+    mutable step = "· rintro kern_fuel " + pattern + " kern_hP kern_h0 kern_ih\n    try simp [" + unfold + "] at *\n    " + step_calls
+    for block in prover.safety_blocks[target]:
+        step = step + "\n    " + replace_all(replace_all(replace_all(block, "%U%", unfold), "%C%", step_calls), "\n", "\n    ")
+    step = step + "\n    " + deeper(settle(step_calls, unfold)) + "\n    all_goals (try norm_num)\n    all_goals (try (kern_facts; bv_decide))"
+    steps.append(step)
+    steps.append("· try simp [" + unfold + "] at *\n    all_goals (first | assumption | (kern_facts; bv_decide))")
+    steps.append("· try simp [" + unfold + "] at *\n    all_goals (kern_facts; bv_decide)")
+    return join(steps, "\n  ")
 
 function deeper(tactic: String) -> String:
     return replace_all(tactic, "\n  ", "\n    ")
