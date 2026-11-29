@@ -1,0 +1,35 @@
+# A return inside a loop ends it early: the loop becomes a fold that can stop with a result.
+
+function contains(values: List[Int], target: Int) -> Bool:
+    for v in values:
+        if v == target: return true
+    return false
+
+function first_negative(values: List[Float]) -> Int:
+    mutable index = 0
+    for v in values:
+        if v < 0.0: return index
+        index += 1
+    return -1
+
+function share_until_zero(values: List[Int]) -> Int:
+    mutable total = 0
+    for v in values:
+        if v == 0: return total
+        total += 100 / v
+    return total
+
+theorem contains_never_fails:
+    for all values: List[Int], target: Int:
+        never_fails(contains(values, target))
+proof by automation
+
+theorem first_negative_never_fails:
+    for all values: List[Float]:
+        never_fails(first_negative(values))
+proof by automation
+
+theorem share_until_zero_never_fails:
+    for all values: List[Int]:
+        never_fails(share_until_zero(values))
+proof by automation

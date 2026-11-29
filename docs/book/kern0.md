@@ -114,7 +114,7 @@ program's defined meaning.
   cross product is perpendicular to its inputs.
 - Mutable variables and `for` loops over lists and `until` ranges. In the evaluator a loop names
   the variables it updates and runs its body once per element; in proofs it is a `List.foldl`
-  over a tuple of those variables. The general lemma `loopMeaning_foldl` relates the two, so each
+  over a tuple of those variables. The general lemma `loopMeaning_agrees` relates the two, so each
   agreement proof is one rewrite per loop. Automation proves facts about a fold with
   `foldl_invariant`: true at the start and kept by every step (`tests/kern0/loop_proofs.kern`).
 - `invariant condition` as the first line of a loop body is ghost code: erased when compiling,
@@ -152,5 +152,11 @@ program's defined meaning.
   `intersect_quad` through the vector methods, and `Scene.intersect`, the closest-hit loop that
   indexes `self.surfaces[i]`, for every scene. Floats are reals in these proofs; machine rounding
   is not covered yet.
+- A `return` inside a loop ends it early. The evaluator's loop state is `Except`: a returned
+  value, or the variables to go on with. In proofs such a loop is `foldReturn`, a fold whose
+  step returns `Except.error value` or `Except.ok state`, followed by a `match` on how it ended;
+  `loopMeaning_return_agrees` and `loopMeaning_return_computes` relate the two
+  (`tests/kern0/return_proofs.kern`, `false_safety_return.kern`). Such a loop may not be nested
+  yet.
 - Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types, the gap between
   Float and ℝ.

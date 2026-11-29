@@ -23,10 +23,10 @@ $kern build tests/kern0/divide_by_zero.kern --root . -o "$work/divide_by_zero" >
 "$work/divide_by_zero" > /dev/null 2>&1
 if [ $? -eq 101 ]; then pass "abort divide_by_zero"; else fail "abort divide_by_zero"; fi
 
-for file in tests/kern0/basics.kern tests/kern0/proofs.kern tests/kern0/vector_proofs.kern tests/kern0/loop_proofs.kern tests/kern0/partial_proofs.kern tests/kern0/call_proofs.kern; do
+for file in tests/kern0/basics.kern tests/kern0/proofs.kern tests/kern0/vector_proofs.kern tests/kern0/loop_proofs.kern tests/kern0/partial_proofs.kern tests/kern0/call_proofs.kern tests/kern0/return_proofs.kern; do
     if $kern prove "$file" --root . > /dev/null 2>&1; then pass "prove $file"; else fail "prove $file"; fi
 done
-for file in tests/kern0/false_theorem.kern tests/kern0/false_real_theorem.kern tests/kern0/false_roulette.kern tests/kern0/false_loop.kern tests/kern0/false_invariant.kern tests/kern0/false_unsigned.kern tests/kern0/false_safety_index.kern tests/kern0/false_safety_division.kern tests/kern0/false_safety_call.kern; do
+for file in tests/kern0/false_theorem.kern tests/kern0/false_real_theorem.kern tests/kern0/false_roulette.kern tests/kern0/false_loop.kern tests/kern0/false_invariant.kern tests/kern0/false_unsigned.kern tests/kern0/false_safety_index.kern tests/kern0/false_safety_division.kern tests/kern0/false_safety_call.kern tests/kern0/false_safety_return.kern; do
     if $kern prove "$file" --root . > /dev/null 2>&1; then fail "reject $file"; else pass "reject $file"; fi
 done
 # Real-number proofs with Mathlib, through the project in proofs/.

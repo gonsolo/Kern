@@ -1,0 +1,13 @@
+# The return guards the wrong value: 100 / 0 still aborts, so the safety claim must be rejected.
+
+function share_until_one(values: List[Int]) -> Int:
+    mutable total = 0
+    for v in values:
+        if v == 1: return total
+        total += 100 / v
+    return total
+
+theorem share_until_one_never_fails:
+    for all values: List[Int]:
+        never_fails(share_until_one(values))
+proof by automation

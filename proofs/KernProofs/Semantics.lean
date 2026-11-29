@@ -107,21 +107,32 @@ def give {β : Type} (b : β) : Meaning β := .pure (some b)
 def intRange (a b : BitVec 64) : List (BitVec 64) :=
   (List.range (b.toInt - a.toInt).toNat).map fun k => a + BitVec.ofNat 64 k
 
-/-- A loop's state through all elements: a fold whose steps may draw numbers or fail. -/
-def loopMeaning {F : Type} (step : List (Value F) → Value F → Meaning (List (Value F))) :
-    List (Value F) → List (Value F) → Meaning (List (Value F))
-  | state, [] => give state
-  | state, x :: xs => andThen (step state x) fun next => loopMeaning step next xs
+/-- A loop's state through all elements: a fold whose steps may draw numbers or fail, and end it
+early with a returned value (`error`). -/
+def loopMeaning {F : Type} (step : List (Value F) → Value F → Meaning (Except (Value F) (List (Value F)))) :
+    List (Value F) → List (Value F) → Meaning (Except (Value F) (List (Value F)))
+  | state, [] => give (.ok state)
+  | state, x :: xs => andThen (step state x) fun r => match r with
+      | .error v => give (.error v)
+      | .ok next => loopMeaning step next xs
 
-/-- When every step is pure and computes `g`, the loop computes `List.foldl g`. -/
-theorem loopMeaning_foldl {F σ α : Type} (step : List (Value F) → Value F → Meaning (List (Value F)))
-    (encode : σ → List (Value F)) (element : α → Value F) (g : σ → α → σ)
-    (h : ∀ s x, step (encode s) (element x) = give (encode (g s x))) :
-    ∀ (xs : List α) (s : σ), loopMeaning step (encode s) (xs.map element) = give (encode (xs.foldl g s))
-  | [], _ => rfl
-  | x :: xs, s => by
-      simp only [List.map_cons, List.foldl_cons, loopMeaning, h, give, andThen]
-      exact loopMeaning_foldl step encode element g h xs (g s x)
+/-- A fold that a step can end early with a result: a loop with `return` in its body. -/
+def foldReturn {σ α β : Type} (g : σ → α → Except β σ) : σ → List α → Except β σ
+  | s, [] => .ok s
+  | s, x :: xs => match g s x with
+      | .error b => .error b
+      | .ok next => foldReturn g next xs
+
+/-- A fold's result as the evaluator holds it. -/
+def encodeExcept {F σ β : Type} (ret : β → Value F) (encode : σ → List (Value F)) :
+    Except β σ → Except (Value F) (List (Value F))
+  | .error b => .error (ret b)
+  | .ok s => .ok (encode s)
+
+@[simp] theorem encodeExcept_error {F σ β : Type} (ret : β → Value F) (encode : σ → List (Value F)) (b : β) :
+    encodeExcept ret encode (.error b) = .error (ret b) := rfl
+@[simp] theorem encodeExcept_ok {F σ β : Type} (ret : β → Value F) (encode : σ → List (Value F)) (s : σ) :
+    encodeExcept ret encode (.ok s) = .ok (encode s) := rfl
 
 /-- An invariant that holds initially and is kept by every step holds after a fold. -/
 theorem foldl_invariant {σ α : Type} {P : σ → Prop} {g : σ → α → σ} {s : σ} {xs : List α}
@@ -131,16 +142,32 @@ theorem foldl_invariant {σ α : Type} {P : σ → Prop} {g : σ → α → σ} 
   | cons x xs ih => exact ih (hstep s x h0)
 
 /-- A loop whose steps compute `g` on the elements it visits computes `List.foldl g`. -/
-theorem loopMeaning_computes {F σ α : Type} (step : List (Value F) → Value F → Meaning (List (Value F)))
+theorem loopMeaning_computes {F σ α : Type}
+    (step : List (Value F) → Value F → Meaning (Except (Value F) (List (Value F))))
     (encode : σ → List (Value F)) (element : α → Value F) (g : σ → α → σ) (xs : List α)
-    (h : ∀ s x, x ∈ xs → step (encode s) (element x) = give (encode (g s x))) :
-    ∀ (s : σ), loopMeaning step (encode s) (xs.map element) = give (encode (xs.foldl g s)) := by
+    (h : ∀ s x, x ∈ xs → step (encode s) (element x) = give (.ok (encode (g s x)))) :
+    ∀ (s : σ), loopMeaning step (encode s) (xs.map element) = give (.ok (encode (xs.foldl g s))) := by
   induction xs with
   | nil => intro s; rfl
   | cons x xs ih =>
     intro s
     simp only [List.map_cons, List.foldl_cons, loopMeaning, h s x List.mem_cons_self, give, andThen_pure_some]
     exact ih (fun s y hy => h s y (List.mem_cons_of_mem x hy)) (g s x)
+
+/-- A loop whose steps compute `g`, which may return early, computes `foldReturn g`. -/
+theorem loopMeaning_return_computes {F σ α β : Type}
+    (step : List (Value F) → Value F → Meaning (Except (Value F) (List (Value F))))
+    (encode : σ → List (Value F)) (ret : β → Value F) (element : α → Value F) (g : σ → α → Except β σ)
+    (xs : List α) (h : ∀ s x, x ∈ xs → step (encode s) (element x) = give (encodeExcept ret encode (g s x))) :
+    ∀ (s : σ), loopMeaning step (encode s) (xs.map element) = give (encodeExcept ret encode (foldReturn g s xs)) := by
+  induction xs with
+  | nil => intro s; rfl
+  | cons x xs ih =>
+    intro s
+    simp only [List.map_cons, loopMeaning, foldReturn, h s x List.mem_cons_self, give, andThen_pure_some]
+    cases hg : g s x with
+    | error b => rfl
+    | ok next => exact ih (fun s y hy => h s y (List.mem_cons_of_mem x hy)) next
 
 /-- An index from `0 until values.length` is in range, for lists of machine size. -/
 theorem mem_intRange_length {n : Nat} (hn : n < 2^63) {i : BitVec 64}
@@ -219,14 +246,30 @@ theorem andThen_computes {β γ : Type} {m : Meaning β} {a : β} {k : β → Me
   subst hm; simpa [give] using hk
 
 /-- A loop whose steps fail or compute `g` fails or computes `List.foldl g`. -/
-theorem loopMeaning_agrees {F σ α : Type} (step : List (Value F) → Value F → Meaning (List (Value F)))
+theorem loopMeaning_agrees {F σ α : Type}
+    (step : List (Value F) → Value F → Meaning (Except (Value F) (List (Value F))))
     (encode : σ → List (Value F)) (element : α → Value F) (g : σ → α → σ)
-    (h : ∀ s x, Agrees (step (encode s) (element x)) (encode (g s x))) :
-    ∀ (xs : List α) (s : σ), Agrees (loopMeaning step (encode s) (xs.map element)) (encode (xs.foldl g s))
+    (h : ∀ s x, Agrees (step (encode s) (element x)) (.ok (encode (g s x)))) :
+    ∀ (xs : List α) (s : σ), Agrees (loopMeaning step (encode s) (xs.map element)) (.ok (encode (xs.foldl g s)))
   | [], _ => by simp [loopMeaning, give]
   | x :: xs, s => by
       simp only [List.map_cons, List.foldl_cons, loopMeaning]
       exact andThen_agrees (h s x) (loopMeaning_agrees step encode element g h xs (g s x))
+
+/-- A loop whose steps fail or compute `g`, which may return early, fails or computes `foldReturn g`. -/
+theorem loopMeaning_return_agrees {F σ α β : Type}
+    (step : List (Value F) → Value F → Meaning (Except (Value F) (List (Value F))))
+    (encode : σ → List (Value F)) (ret : β → Value F) (element : α → Value F) (g : σ → α → Except β σ)
+    (h : ∀ s x, Agrees (step (encode s) (element x)) (encodeExcept ret encode (g s x))) :
+    ∀ (xs : List α) (s : σ), Agrees (loopMeaning step (encode s) (xs.map element))
+      (encodeExcept ret encode (foldReturn g s xs))
+  | [], _ => by simp [loopMeaning, foldReturn, encodeExcept, give]
+  | x :: xs, s => by
+      simp only [List.map_cons, loopMeaning, foldReturn]
+      refine andThen_agrees (h s x) ?_
+      cases g s x with
+      | error b => simp [give]
+      | ok next => exact loopMeaning_return_agrees step encode ret element g h xs next
 
 section
 variable {F : Type} [FloatOps F]
@@ -306,10 +349,15 @@ def lengthOf : Value F → Option (Value F)
   | .list values => some (.int (BitVec.ofNat 64 values.length))
   | _ => none
 
-/-- What a loop step leaves: the updated state, or a failure when the body returned early. -/
-def stateAfter (state : List Nat) : Outcome F → Meaning (List (Value F))
-  | .continued env => fromOption (lookupAll env state)
-  | .returned _ => .pure none
+/-- What a loop step leaves: the updated state, or the value the body returned. -/
+def stateAfter (state : List Nat) : Outcome F → Meaning (Except (Value F) (List (Value F)))
+  | .continued env => andThen (fromOption (lookupAll env state)) fun values => give (.ok values)
+  | .returned v => give (.error v)
+
+/-- After a loop: the function returns, or continues with the final state. -/
+def loopOutcome (env : Env F) (state : List Nat) : Except (Value F) (List (Value F)) → Meaning (Outcome F)
+  | .error v => give (.returned v)
+  | .ok final => give (.continued (extendAll env state final))
 
 def resultOf : Outcome F → Meaning (Value F)
   | .returned v => give v
@@ -364,8 +412,7 @@ def execOne (call : Caller F) (env : Env F) : Stmt → Meaning (Outcome F)
       andThen (fromOption (lookupAll env state)) fun initial =>
       andThen (loopMeaning (fun current x =>
           andThen (exec call (Env.extend (extendAll env state current) element x) body) (stateAfter state))
-        initial elements) fun final =>
-      give (.continued (extendAll env state final))
+        initial elements) (loopOutcome env state)
   | .loopRange state element low high body =>
       andThen (evalExpr call env low) fun lv =>
       andThen (evalExpr call env high) fun hv =>
@@ -374,8 +421,7 @@ def execOne (call : Caller F) (env : Env F) : Stmt → Meaning (Outcome F)
       andThen (fromOption (lookupAll env state)) fun initial =>
       andThen (loopMeaning (fun current x =>
           andThen (exec call (Env.extend (extendAll env state current) element x) body) (stateAfter state))
-        initial ((intRange a b).map Value.int)) fun final =>
-      give (.continued (extendAll env state final))
+        initial ((intRange a b).map Value.int)) (loopOutcome env state)
 
 /-- Statements run until a `return`, or to their end with the environment they leave. -/
 def exec (call : Caller F) (env : Env F) : List Stmt → Meaning (Outcome F)
