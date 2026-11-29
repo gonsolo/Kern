@@ -2,7 +2,7 @@
 # underflow, the machine's result is this close to the exact one.
 
 from library.vector import Vector
-from library.math import sqrt
+from library.math import sqrt, absolute, clamp
 
 function midpoint(a: Float, b: Float) -> Float:
     return (a + b) * 0.5
@@ -37,4 +37,24 @@ proof by automation
 theorem length_rounding:
     for all v: Vector with v.length() > 0.0:
         rounding_error(v.length()) <= 4.0001 * unit_roundoff * v.length()
+proof by automation
+
+# Branches on inputs: the machine and the exact run take the same path.
+function smaller_square(a: Float, b: Float) -> Float:
+    if a < b: return a * a
+    return b * b
+
+theorem absolute_rounding:
+    for all x: Float:
+        rounding_error(absolute(x)) <= 0.0
+proof by automation
+
+theorem clamp_rounding:
+    for all x: Float, low: Float, high: Float:
+        rounding_error(clamp(x, low, high)) <= 0.0
+proof by automation
+
+theorem smaller_square_rounding:
+    for all a: Float, b: Float:
+        rounding_error(smaller_square(a, b)) <= unit_roundoff * (a * a + b * b)
 proof by automation

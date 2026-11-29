@@ -10,6 +10,9 @@ structure RoundingModel (u : ℝ) where
   round : ℝ → ℝ
   bound : ∀ x, |round x - x| ≤ u * |x|
 
+@[simp] theorem RoundingModel.round_zero {u : ℝ} (M : RoundingModel u) : M.round 0 = 0 := by
+  simpa using M.bound 0
+
 /-- The machine's floats under a rounding model: every operation rounds its exact result. -/
 structure Machine {u : ℝ} (M : RoundingModel u) where
   value : ℝ
@@ -136,6 +139,9 @@ noncomputable instance : FloatOps (Tracked M) where
 @[simp] theorem ofLiteral_def (q : ℚ) : (FloatOps.ofLiteral q : Tracked M) = literal q := rfl
 @[simp] theorem lt_machine (a b : Tracked M) : (a < b) = (a.machine < b.machine) := rfl
 @[simp] theorem le_machine (a b : Tracked M) : (a ≤ b) = (a.machine ≤ b.machine) := rfl
+
+@[simp] theorem decide_lt (a b : Tracked M) : decide (a < b) = decide (a.machine < b.machine) := rfl
+@[simp] theorem decide_le (a b : Tracked M) : decide (a ≤ b) = decide (a.machine ≤ b.machine) := rfl
 
 theorem valid_input (x : ℝ) : Valid (input (M := M) x) := by simp [Valid]
 
@@ -291,6 +297,10 @@ end Tracked
     (FloatOps.sqrt a).value = M.round (Real.sqrt a.value) := rfl
 @[simp] theorem Machine.value_literal {u : ℝ} {M : RoundingModel u} (q : ℚ) :
     (FloatOps.ofLiteral q : Machine M).value = M.round q := rfl
+@[simp] theorem Machine.decide_lt {u : ℝ} {M : RoundingModel u} (a b : Machine M) :
+    decide (a < b) = decide (a.value < b.value) := rfl
+@[simp] theorem Machine.decide_le {u : ℝ} {M : RoundingModel u} (a b : Machine M) :
+    decide (a ≤ b) = decide (a.value ≤ b.value) := rfl
 @[simp] theorem Machine.lt_value {u : ℝ} {M : RoundingModel u} (a b : Machine M) : (a < b) = (a.value < b.value) := rfl
 @[simp] theorem Machine.le_value {u : ℝ} {M : RoundingModel u} (a b : Machine M) : (a ≤ b) = (a.value ≤ b.value) := rfl
 

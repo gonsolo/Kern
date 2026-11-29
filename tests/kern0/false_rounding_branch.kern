@@ -1,0 +1,11 @@
+# The branch compares a rounded product: the machine can take the other path, so the result can be
+# off by |a - b|, not by nothing.
+
+function pick(a: Float, b: Float) -> Float:
+    if a * b < 1.0: return a
+    return b
+
+theorem pick_rounding:
+    for all a: Float, b: Float:
+        rounding_error(pick(a, b)) <= 0.0
+proof by automation

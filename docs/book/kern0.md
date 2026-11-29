@@ -180,5 +180,10 @@ program's defined meaning.
   denominators are cleared by `field_simp`. `Vector.length` is within 4.0001 · 2^-53 of the
   exact length. The square root's bound is the argument's relative error times √size, which
   loses the halving a square root gives, so the tight constant would be about 2.5. Not yet:
-  negative divisors, and branches, where the machine and the reals can go different ways.
+  negative divisors.
+- Branches. A tracked run follows the machine's comparisons, so its exact part is the real run
+  only where both decide alike. That is automatic for comparisons of inputs with each other and
+  with 0 (rounding keeps 0): `absolute` and `clamp` are exact, and each path of a branching
+  function gets its own bound. A branch on a computed value can go the other way on the machine,
+  and such a claim is rejected (`false_rounding_branch.kern`); bounding it needs a margin.
 - Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types.
