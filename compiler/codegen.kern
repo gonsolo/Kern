@@ -433,7 +433,6 @@ struct Generator:
                     self.measure_slot = self.slot("Int")
                     start = self.expression(value)
                     self.check("Int", start.ty)
-                    self.check_measure(start.operand, "")
                     self.out("  store i64 " + start.operand + ", ptr " + self.measure_slot)
                     statements = List[Stmt]()
                     for i in 1 until function_ast.body.length:
@@ -736,8 +735,8 @@ struct Generator:
             case loop_invariant(condition): pass
             case loop_measure(value): self.fail("decreasing must open a function, or a while loop next to its invariants")
 
-    # A `decreasing` measure is checked: at least 0 on entry, and lower but at least 0 after every
-    # step, so a loop the proofs show to end cannot run forever, and one they cannot aborts.
+    # A `decreasing` measure is checked: at least 0 before every step and lower after it, so a
+    # loop the proofs show to end cannot run forever, and one they cannot aborts.
     function while_loop(mutable self, condition: Expr, body: List[Stmt]):
         head = self.label("while")
         inside = self.label("body")
@@ -761,7 +760,6 @@ struct Generator:
                 slot = self.slot("Int")
                 start = self.expression(value)
                 self.check("Int", start.ty)
-                self.check_measure(start.operand, "")
                 self.out("  store i64 " + start.operand + ", ptr " + slot)
                 next = self.label("measure")
             case missing: pass
@@ -772,6 +770,7 @@ struct Generator:
         truth = self.truth(computed.operand)
         self.conditional(truth, inside, end)
         self.start_block(inside)
+        if slot != "": self.check_measure(self.emit("load i64, ptr " + slot), "", true)
         self.loops.append(LoopLabels(continue_label: next, break_label: end))
         self.block(statements)
         self.loops.pop()
@@ -781,7 +780,7 @@ struct Generator:
                 self.start_block(next)
                 previous = self.emit("load i64, ptr " + slot)
                 current = self.expression(value)
-                self.check_measure(current.operand, previous)
+                self.check_measure(current.operand, previous, false)
                 self.out("  store i64 " + current.operand + ", ptr " + slot)
                 self.branch(head)
             case missing: pass
@@ -802,13 +801,16 @@ struct Generator:
         current = self.expression(measure)
         self.scopes.pop()
         previous = self.emit("load i64, ptr " + self.measure_slot)
-        self.check_measure(current.operand, previous)
+        self.check_measure(current.operand, previous, true)
 
-    function check_measure(mutable self, current: String, previous: String):
-        mutable bad = self.emit("icmp slt i64 " + current + ", 0")
+    # Below 0 where the loop or recursion goes on, or not below the previous measure: abort.
+    function check_measure(mutable self, current: String, previous: String, nonnegative: Bool):
+        mutable bad = "false"
+        if nonnegative: bad = self.emit("icmp slt i64 " + current + ", 0")
         if previous != "":
             higher = self.emit("icmp sge i64 " + current + ", " + previous)
-            bad = self.emit("or i1 " + bad + ", " + higher)
+            if nonnegative: bad = self.emit("or i1 " + bad + ", " + higher)
+            else: bad = higher
         failed = self.label("measure.failed")
         fine = self.label("measure.fine")
         self.conditional(bad, failed, fine)

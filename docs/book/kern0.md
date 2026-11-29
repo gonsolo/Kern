@@ -58,14 +58,15 @@ external function write(descriptor: Int, text: String) -> Int
 `otherwise` and a statement, for `Optional` values.
 
 `decreasing measure` at the top of a `while` body, next to its invariants, names an `Int` that
-each step lowers and that stays at least 0. It is checked as the loop runs: a measure below 0 on
-entry, or one that does not decrease, aborts (`tests/kern0/measure.kern`, `measure_abort.kern`).
-So a loop that proofs show never aborts also ends.
+each step lowers. As in Dafny it is checked only where the loop goes on: before each step it
+must be at least 0, and after it lower than before, or the loop aborts
+(`tests/kern0/measure.kern`, `measure_abort.kern`). So a loop that proofs show never aborts also
+ends, and a loop that does not run never aborts.
 
-A recursive function opens with `decreasing measure` over its parameters. On entry the measure
-must be at least 0, and at every recursive call it is evaluated on the arguments and must be at
-least 0 and below the caller's, or the call aborts (`tests/kern0/recursion.kern`,
-`recursion_abort.kern`).
+A recursive function opens with `decreasing measure` over its parameters. At every recursive call
+it is evaluated on the arguments and must be at least 0 and below the caller's, or the call
+aborts (`tests/kern0/recursion.kern`, `recursion_abort.kern`). A call from outside is not
+checked.
 
 ## Expressions
 
@@ -202,17 +203,19 @@ program's defined meaning.
   with 0 (rounding keeps 0): `absolute` and `clamp` are exact, and each path of a branching
   function gets its own bound. A branch on a computed value can go the other way on the machine,
   and such a claim is rejected (`false_rounding_branch.kern`); bounding it needs a margin.
-- A `while` loop needs a `decreasing` measure. The evaluator runs it for at most the measure on
-  entry plus one steps and fails, as the compiled code aborts, when a step does not lower the
-  measure or takes it below 0; so failure never means an exhausted budget. In proofs it is
+- A `while` loop needs a `decreasing` measure. The evaluator runs at most the measure on entry
+  plus two tests and fails, as the compiled code aborts, when a step starts with the measure
+  below 0 or does not lower it; so failure never means an exhausted budget. In proofs it is
   `whileLoop`, which steps while the test holds, bounded the same way, and `whileRun_agrees`
-  relates the two. `never_fails` also proves, with `bv_decide`, that every step lowers the
-  measure; steps may assume the loop's invariants, which are proved to survive each step
-  (`tests/kern0/while_proofs.kern`, `false_while.kern`). Not yet: `return` or `break` in a
-  `while`, and invariants about its result.
+  relates the two. `never_fails` also proves, with `bv_decide`, that the measure is at least 0
+  whenever the test holds and that every step lowers it; steps may assume the loop's
+  invariants, which are proved to survive each step
+  (`tests/kern0/while_proofs.kern`, `false_while.kern`). A `break` makes it `whileBreak`, whose
+  step returns `Except.error state` to stop. Not yet: `return` in a `while`, and invariants
+  about its result.
 - A recursive function needs a `decreasing` measure. The evaluator runs it with fuel: the
   measure on entry plus one calls deep, each recursive call failing, as the compiled code
-  aborts, unless it lowers the measure and keeps it at least 0. In proofs it is `f_fuel`, a
+  aborts, unless its measure is at least 0 and below the caller's. In proofs it is `f_fuel`, a
   structurally recursive Lean function with the same checks, and `f` gives it the same fuel.
   `runRecursive_agrees` does the induction on fuel, so the generated proof shows one step, with
   the recursive calls agreeing by induction like calls of other functions
@@ -220,8 +223,8 @@ program's defined meaning.
 - `never_fails` for a recursive function takes the theorem's condition as an invariant: by
   `runRecursive_computes`, the step may rewrite a recursive call by induction once its arguments
   keep the condition and lower the measure, which `bv_decide` shows from the path to the call.
-  `factorial` never aborts for n ≥ 0 and `gcd` for nonnegative inputs; without n ≥ 0 the
-  measure starts below 0 and the claim is rejected (`false_safety_recursion.kern`). SAT solvers
+  `factorial` never aborts and `gcd` never aborts for nonnegative inputs; for a < 0 a recursive
+  call's measure is below 0 and the claim is rejected (`false_safety_recursion.kern`). SAT solvers
   struggle with 64-bit remainders, so `kern_facts` states `0 ≤ a % b < b` for nonnegative
   operands from a lemma proved once. Not yet: struct parameters, mutual recursion.
 - A `String` is its bytes: in proofs a list of Int, so `s.length` is a list's length and

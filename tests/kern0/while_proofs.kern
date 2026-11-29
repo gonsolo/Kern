@@ -34,7 +34,7 @@ theorem digits_of_12345:
 proof by automation
 
 theorem digits_never_fails:
-    for all n: Int with n >= 0:
+    for all n: Int:
         never_fails(digits(n))
 proof by automation
 
@@ -45,4 +45,31 @@ proof by automation
 
 theorem staircase_of_four:
     staircase(4) == 6
+proof by automation
+
+function first_square_above(limit: Int) -> Int:
+    mutable n = 0
+    while n < 100:
+        decreasing 100 - n
+        if n * n > limit: break
+        n += 1
+    return n
+
+function word_end(text: String, start: Int) -> Int:
+    mutable position = start
+    while position < text.length:
+        invariant position >= 0
+        decreasing text.length - position
+        b = text.byte(position)
+        if not ((b >= 97 and b <= 122) or b == 95): break
+        position += 1
+    return position
+
+theorem first_square_above_fifty:
+    first_square_above(50) == 8
+proof by automation
+
+theorem word_end_never_fails:
+    for all text: String, start: Int with start >= 0:
+        never_fails(word_end(text, start))
 proof by automation

@@ -33,7 +33,7 @@ theorem power_of_three_to_five:
 proof by automation
 
 theorem factorial_never_fails:
-    for all n: Int with n >= 0:
+    for all n: Int:
         never_fails(factorial(n))
 proof by automation
 
