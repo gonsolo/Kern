@@ -1,0 +1,9 @@
+# Writes the core as Verilog, with its memory loaded from a hex file in simulation.
+
+from hardware.core import build_core
+
+function main(arguments: List[String]) -> Int:
+    mutable program = "program.hex"
+    if arguments.length >= 1: program = arguments[0]
+    if not write_file("core.v", build_core(program).verilog()): return 1
+    return 0

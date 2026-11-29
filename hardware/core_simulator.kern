@@ -1,0 +1,55 @@
+# Writes a fast simulator of the core as LLVM IR: the circuit from the hardware library plus a
+# main loop that loads a program binary, runs cycles, prints the console and stops at exit.
+
+from library.hardware import Circuit, llvm_simulator
+from hardware.core import build_core
+
+testbench_lines = List(
+    "declare ptr @fopen(ptr, ptr)",
+    "declare i64 @fread(ptr, i64, i64, ptr)",
+    "declare i32 @fclose(ptr)",
+    "declare i32 @putchar(i32)",
+    "declare i32 @fprintf(ptr, ptr, ...)",
+    "@stderr = external global ptr",
+    "@.mode = private constant [3 x i8] c\"rb\\00\"",
+    "@.report = private constant [48 x i8] c\"%llu instructions, %llu cycles, exit code %u\\0A\\00\\00\\00\"",
+    "",
+    "define i32 @main(i32 %count, ptr %arguments) {",
+    "entry:",
+    "  %path_address = getelementptr ptr, ptr %arguments, i64 1",
+    "  %path = load ptr, ptr %path_address",
+    "  %file = call ptr @fopen(ptr %path, ptr @.mode)",
+    "  %read = call i64 @fread(ptr @memory.ram, i64 1, i64 16777216, ptr %file)",
+    "  %closed = call i32 @fclose(ptr %file)",
+    "  br label %loop",
+    "loop:",
+    "  %cycles = phi i64 [ 0, %entry ], [ %next_cycles, %continue ]",
+    "  %instructions = phi i64 [ 0, %entry ], [ %next_instructions, %continue ]",
+    "  call void @circuit_cycle()",
+    "  %console = load i1, ptr @output.console_valid",
+    "  br i1 %console, label %print, label %check",
+    "print:",
+    "  %byte = load i8, ptr @output.console_data",
+    "  %character = zext i8 %byte to i32",
+    "  %printed = call i32 @putchar(i32 %character)",
+    "  br label %check",
+    "check:",
+    "  %retired = load i1, ptr @output.retire_valid",
+    "  %retired_count = zext i1 %retired to i64",
+    "  %next_instructions = add i64 %instructions, %retired_count",
+    "  %next_cycles = add i64 %cycles, 1",
+    "  %done = load i1, ptr @output.exit_valid",
+    "  br i1 %done, label %finish, label %continue",
+    "continue:",
+    "  br label %loop",
+    "finish:",
+    "  %code = load i32, ptr @output.exit_code",
+    "  %error = load ptr, ptr @stderr",
+    "  %reported = call i32 (ptr, ptr, ...) @fprintf(ptr %error, ptr @.report, i64 %next_instructions, i64 %next_cycles, i32 %code)",
+    "  ret i32 %code",
+    "}")
+
+function main(arguments: List[String]) -> Int:
+    ir = llvm_simulator(build_core("")) + "\n" + join(testbench_lines, "\n") + "\n"
+    if not write_file("core_simulator.ll", ir): return 1
+    return 0

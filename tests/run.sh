@@ -73,7 +73,7 @@ core_run() {
     $kern build "$1" --root . --target riscv32 --float32 -o "$work/core_program" \
         && $kern build hardware/to_hex.kern --root . -o "$work/to_hex" \
         && "$work/to_hex" "$work/core_program.bin" "$work/program.hex" \
-        && $kern build hardware/core.kern --root . -o "$work/core_generator" \
+        && $kern build hardware/core_verilog.kern --root . -o "$work/core_generator" \
         && (cd "$work" && ./core_generator program.hex) \
         && (cd "$work" && verilator --binary -O3 -Wall -Wno-UNUSEDSIGNAL -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC --timing \
                --x-initial 0 --Mdir obj_core -o core_sim core.v "$OLDPWD/tests/hardware/core_test_bench.sv" > core.log 2>&1) \

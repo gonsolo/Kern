@@ -253,3 +253,153 @@ function range_text(width: Int) -> String:
 function circuit(name: String) -> Circuit:
     return Circuit(name: name, nodes: List[Node](), inputs: List[Int](), outputs: List[String](),
                    output_nodes: List[Int](), register_next: Map[Int](), memories: List[Memory]())
+
+# A fast simulator: the circuit as LLVM IR, one integer of exact width per wire. `circuit_cycle`
+# evaluates every node from the current registers and memories, then commits registers and memory
+# writes. Outputs are globals named @output.NAME; memories are arrays named @memory.NAME.
+function llvm_simulator(c: Circuit) -> String:
+    mutable lines = List[String]()
+    for i in 0 until c.nodes.length:
+        n = c.nodes[i]
+        if n.kind == "register": lines.append("@register." + string(i) + " = internal global i" + string(n.width) + " " + string(n.value))
+    for m in c.memories:
+        lines.append("@memory." + m.name + " = global [" + string(m.words) + " x i" + string(m.width) + "] zeroinitializer")
+    for i in 0 until c.outputs.length:
+        lines.append("@output." + c.outputs[i] + " = global i" + string(c.nodes[c.output_nodes[i]].width) + " 0")
+    for node in c.inputs:
+        lines.append("@input." + c.nodes[node].name + " = global i" + string(c.nodes[node].width) + " 0")
+    lines.append("")
+    lines.append("define void @circuit_cycle() {")
+    lines.append("entry:")
+    for i in 0 until c.nodes.length:
+        for instruction in simulator_node(c, i):
+            lines.append("  " + instruction)
+    for i in 0 until c.outputs.length:
+        node = c.output_nodes[i]
+        lines.append("  store " + width_type(c, node) + " " + value_name(node) + ", ptr @output." + c.outputs[i])
+    # Commit: memory writes, then registers, all from values computed above.
+    mutable write_count = 0
+    for m in c.memories:
+        for j in 0 until m.write_enable.length:
+            write_count += 1
+            label = "write" + string(write_count)
+            lines.append("  br i1 " + value_name(m.write_enable[j]) + ", label %" + label + ", label %" + label + ".done")
+            lines.append(label + ":")
+            lines.append("  %" + label + ".index = zext " + width_type(c, m.write_address[j]) + " " + value_name(m.write_address[j]) + " to i64")
+            lines.append("  %" + label + ".address = getelementptr [" + string(m.words) + " x i" + string(m.width) + "], ptr @memory." + m.name + ", i64 0, i64 %" + label + ".index")
+            lines.append("  store i" + string(m.width) + " " + value_name(m.write_data[j]) + ", ptr %" + label + ".address")
+            lines.append("  br label %" + label + ".done")
+            lines.append(label + ".done:")
+    for i in 0 until c.nodes.length:
+        if c.nodes[i].kind == "register":
+            next = c.register_next[string(i)]
+            lines.append("  store " + width_type(c, next) + " " + value_name(next) + ", ptr @register." + string(i))
+    lines.append("  ret void")
+    lines.append("}")
+    return join(lines, "\n") + "\n"
+
+function value_name(node: Int) -> String:
+    return "%v" + string(node)
+
+function width_type(c: Circuit, node: Int) -> String:
+    return "i" + string(c.nodes[node].width)
+
+# Verilog yields 0 (or the sign) when shifting by the width or more; LLVM would give poison.
+function simulator_shift(c: Circuit, node: Int, operation: String) -> List[String]:
+    n = c.nodes[node]
+    t = "i" + string(n.width)
+    v = value_name(node)
+    amount = n.operands[1]
+    amount_width = c.nodes[amount].width
+    mutable result = List[String]()
+    mutable amount_value = value_name(amount)
+    if amount_width < n.width:
+        result.append(v + ".amount = zext i" + string(amount_width) + " " + amount_value + " to " + t)
+        amount_value = v + ".amount"
+    else if amount_width > n.width:
+        result.append(v + ".wide = icmp uge i" + string(amount_width) + " " + amount_value + ", " + string(n.width))
+        result.append(v + ".narrow = trunc i" + string(amount_width) + " " + amount_value + " to " + t)
+        result.append(v + ".amount = select i1 " + v + ".wide, " + t + " " + string(n.width) + ", " + t + " " + v + ".narrow")
+        amount_value = v + ".amount"
+    result.append(v + ".big = icmp uge " + t + " " + amount_value + ", " + string(n.width))
+    result.append(v + ".safe = select i1 " + v + ".big, " + t + " 0, " + t + " " + amount_value)
+    result.append(v + ".shifted = " + operation + " " + t + " " + value_name(n.operands[0]) + ", " + v + ".safe")
+    mutable overflow = t + " 0"
+    if operation == "ashr":
+        result.append(v + ".fill = ashr " + t + " " + value_name(n.operands[0]) + ", " + string(n.width - 1))
+        overflow = t + " " + v + ".fill"
+    result.append(v + " = select i1 " + v + ".big, " + overflow + ", " + t + " " + v + ".shifted")
+    return result
+
+function simulator_node(c: Circuit, node: Int) -> List[String]:
+    n = c.nodes[node]
+    k = n.kind
+    t = "i" + string(n.width)
+    v = value_name(node)
+    o = n.operands
+    if k == "input": return List(v + " = load " + t + ", ptr @input." + n.name)
+    if k == "constant": return List(v + " = add " + t + " " + string(n.value) + ", 0")
+    if k == "register": return List(v + " = load " + t + ", ptr @register." + string(node))
+    if k == "+" or k == "-" or k == "*" or k == "&" or k == "|" or k == "^":
+        mutable operation = "add"
+        if k == "-": operation = "sub"
+        else if k == "*": operation = "mul"
+        else if k == "&": operation = "and"
+        else if k == "|": operation = "or"
+        else if k == "^": operation = "xor"
+        return List(v + " = " + operation + " " + t + " " + value_name(o[0]) + ", " + value_name(o[1]))
+    if k == "/" or k == "%":
+        mutable operation = "udiv"
+        if k == "%": operation = "urem"
+        return List(v + ".zero = icmp eq " + t + " " + value_name(o[1]) + ", 0",
+                    v + ".divisor = select i1 " + v + ".zero, " + t + " 1, " + t + " " + value_name(o[1]),
+                    v + " = " + operation + " " + t + " " + value_name(o[0]) + ", " + v + ".divisor")
+    if k == "~": return List(v + " = xor " + t + " " + value_name(o[0]) + ", -1")
+    if k == "or_reduce": return List(v + " = icmp ne " + width_type(c, o[0]) + " " + value_name(o[0]) + ", 0")
+    if k == "<<": return simulator_shift(c, node, "shl")
+    if k == ">>": return simulator_shift(c, node, "lshr")
+    if k == ">>>": return simulator_shift(c, node, "ashr")
+    if k == "==" or k == "<" or k == "<s":
+        mutable predicate = "eq"
+        if k == "<": predicate = "ult"
+        else if k == "<s": predicate = "slt"
+        return List(v + " = icmp " + predicate + " " + width_type(c, o[0]) + " " + value_name(o[0]) + ", " + value_name(o[1]))
+    if k == "?": return List(v + " = select i1 " + value_name(o[0]) + ", " + t + " " + value_name(o[1]) + ", " + t + " " + value_name(o[2]))
+    if k == "bits":
+        source = width_type(c, o[0])
+        if n.value == 0 and c.nodes[o[0]].width == n.width: return List(v + " = add " + t + " " + value_name(o[0]) + ", 0")
+        mutable result = List[String]()
+        mutable shifted = value_name(o[0])
+        if n.value > 0:
+            result.append(v + ".shifted = lshr " + source + " " + value_name(o[0]) + ", " + string(n.value))
+            shifted = v + ".shifted"
+        if c.nodes[o[0]].width == n.width: result.append(v + " = add " + t + " " + shifted + ", 0")
+        else: result.append(v + " = trunc " + source + " " + shifted + " to " + t)
+        return result
+    if k == "zext" or k == "sext": return List(v + " = " + k + " " + width_type(c, o[0]) + " " + value_name(o[0]) + " to " + t)
+    if k == "concat":
+        mutable result = List[String]()
+        mutable position = n.width
+        mutable accumulated = t + " 0"
+        mutable index = 0
+        for part in o:
+            width = c.nodes[part].width
+            position -= width
+            name = v + ".part" + string(index)
+            if width == n.width: result.append(name + ".wide = add " + t + " " + value_name(part) + ", 0")
+            else: result.append(name + ".wide = zext i" + string(width) + " " + value_name(part) + " to " + t)
+            result.append(name + ".placed = shl " + t + " " + name + ".wide, " + string(position))
+            result.append(name + " = or " + accumulated + ", " + name + ".placed")
+            accumulated = t + " " + name
+            index += 1
+        result.append(v + " = add " + accumulated + ", 0")
+        return result
+    if k == "read":
+        m = c.memories[n.value]
+        address = o[0]
+        return List(v + ".index = zext " + width_type(c, address) + " " + value_name(address) + " to i64",
+                    v + ".masked = and i64 " + v + ".index, " + string(m.words - 1),
+                    v + ".address = getelementptr [" + string(m.words) + " x i" + string(m.width) + "], ptr @memory." + m.name + ", i64 0, i64 " + v + ".masked",
+                    v + " = load " + t + ", ptr " + v + ".address")
+    c.fail("the simulator cannot handle " + k)
+    return List[String]()

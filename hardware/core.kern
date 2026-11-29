@@ -193,9 +193,3 @@ function build_core(program_hex: String) -> Circuit:
     c.output("retire_rd", rd)
     c.output("retire_value", value)
     return c
-
-function main(arguments: List[String]) -> Int:
-    mutable program = "program.hex"
-    if arguments.length >= 1: program = arguments[0]
-    write_file("core.v", build_core(program).verilog())
-    return 0
