@@ -92,6 +92,7 @@ inductive Stmt where
   | loop : List Nat → Nat → Expr → List Stmt → Stmt
   | loopRange : List Nat → Nat → Expr → Expr → List Stmt → Stmt
   | stop : Stmt
+  | skip : Stmt
 
 structure Function where
   name : String
@@ -252,6 +253,7 @@ inductive Outcome (F : Type) where
   | returned : Value F → Outcome F
   | continued : Env F → Outcome F
   | stopped : Env F → Outcome F
+  | skipped : Env F → Outcome F
 
 def lookupAll {F : Type} (env : Env F) (names : List Nat) : Option (List (Value F)) :=
   names.mapM env
@@ -429,9 +431,11 @@ def lengthOf : Value F → Option (Value F)
   | .list values => some (.int (BitVec.ofNat 64 values.length))
   | _ => none
 
-/-- What a loop step leaves: the updated state, the state at a `break`, or the returned value. -/
+/-- What a loop step leaves: the updated state (also at a `continue`), the state at a `break`, or
+the returned value. -/
 def stateAfter (state : List Nat) : Outcome F → Meaning (Except (Ended F) (List (Value F)))
   | .continued env => andThen (fromOption (lookupAll env state)) fun values => give (.ok values)
+  | .skipped env => andThen (fromOption (lookupAll env state)) fun values => give (.ok values)
   | .stopped env => andThen (fromOption (lookupAll env state)) fun values => give (.error (.ok values))
   | .returned v => give (.error (.error v))
 
@@ -444,6 +448,7 @@ def resultOf : Outcome F → Meaning (Value F)
   | .returned v => give v
   | .continued _ => .pure none
   | .stopped _ => .pure none
+  | .skipped _ => .pure none
 
 def bindParameters (parameters : List Nat) (arguments : List (Value F)) : Env F :=
   (parameters.zip arguments).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)
@@ -484,6 +489,7 @@ mutual
 def execOne (call : Caller F) (env : Env F) : Stmt → Meaning (Outcome F)
   | .ret e => andThen (evalExpr call env e) fun v => give (.returned v)
   | .stop => give (.stopped env)
+  | .skip => give (.skipped env)
   | .bind name e => andThen (evalExpr call env e) fun v => give (.continued (Env.extend env name v))
   | .branch c yes no =>
       andThen (evalExpr call env c) fun v =>
@@ -513,6 +519,7 @@ def exec (call : Caller F) (env : Env F) : List Stmt → Meaning (Outcome F)
       | .returned v => give (.returned v)
       | .continued after => exec call after rest
       | .stopped after => give (.stopped after)
+      | .skipped after => give (.skipped after)
 end
 
 /-- Calling the function at position `index`: its body can call only the functions before it, so

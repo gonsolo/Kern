@@ -1,0 +1,13 @@
+# The continue skips the wrong value: 100 / 0 still aborts, so the safety claim must be rejected.
+
+function share_of_not_one(values: List[Int]) -> Int:
+    mutable total = 0
+    for v in values:
+        if v == 1: continue
+        total += 100 / v
+    return total
+
+theorem share_of_not_one_never_fails:
+    for all values: List[Int]:
+        never_fails(share_of_not_one(values))
+proof by automation

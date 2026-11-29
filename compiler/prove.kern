@@ -599,7 +599,8 @@ struct Prover:
                 if self.loop_returns: return "(Except.error " + self.expression(returned, types, used, false) + ")"
                 self.fail("line " + string(first.line) + ": a return inside a nested loop is not supported in proofs")
             case leave_loop: return "(Except.error " + tuple_text(state) + ")"
-            case _: self.fail("line " + string(first.line) + ": loops in proofs may bind, assign, branch, loop, return and break, but not continue")
+            case next_iteration: return self.loop_step(List[Stmt](), state, types, used)
+            case _: self.fail("line " + string(first.line) + ": a loop in a proof may bind, assign, branch, loop, return, break and continue")
         return ""
 
     # A random function's body as a program: each uniform draw in a statement binds a variable
@@ -1494,6 +1495,7 @@ function deep_statements(prover: Prover, statements: List[Stmt]) -> String:
             case nothing: pass
             case loop_invariant(condition): pass
             case leave_loop: parts.append("Kern.Stmt.stop")
+            case next_iteration: parts.append("Kern.Stmt.skip")
             case _: prover.unsupported(statement_ast.line)
     return "[" + join(parts, ", ") + "]"
 

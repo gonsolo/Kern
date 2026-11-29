@@ -1,4 +1,5 @@
 # A break ends a loop early: the loop becomes a fold that can stop with its state.
+# A continue ends one step with the state as it is.
 
 function share_until_zero(values: List[Int]) -> Int:
     mutable total = 0
@@ -23,6 +24,20 @@ function rows_until_zero(rows: List[List[Int]]) -> Int:
         total += 1
     return total
 
+function share_of_nonzero(values: List[Int]) -> Int:
+    mutable total = 0
+    for v in values:
+        if v == 0: continue
+        total += 100 / v
+    return total
+
+function sum_of_odd_until(limit: Int) -> Int:
+    mutable total = 0
+    for i in 0 until limit:
+        if i % 2 == 0: continue
+        total += i
+    return total
+
 theorem share_until_zero_never_fails:
     for all values: List[Int]:
         never_fails(share_until_zero(values))
@@ -35,4 +50,13 @@ proof by automation
 theorem rows_until_zero_never_fails:
     for all rows: List[List[Int]]:
         never_fails(rows_until_zero(rows))
+proof by automation
+
+theorem share_of_nonzero_never_fails:
+    for all values: List[Int]:
+        never_fails(share_of_nonzero(values))
+proof by automation
+
+theorem sum_of_odd_until_seven:
+    sum_of_odd_until(7) == 9
 proof by automation

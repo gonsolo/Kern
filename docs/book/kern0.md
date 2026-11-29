@@ -166,6 +166,8 @@ program's defined meaning.
   whose step returns `Except.error state` to stop, so it is a value like `List.foldl` and nests
   like any loop (`tests/kern0/break_proofs.kern`, `false_safety_break.kern`). In the evaluator a
   step ends the loop with `error`: a returned value or, after `break`, the state.
+- A `continue` ends one step with the state as it is: in proofs the step's value at that point is
+  the state tuple (`false_safety_continue.kern`).
 - Rounding errors. `rounding_error(f(x)) <= bound` claims that for every rounding with relative
   error at most 2^-53 (`RoundingModel`, which IEEE doubles satisfy while nothing overflows or
   underflows), the machine's result is within `bound` of the exact one; `unit_roundoff` is 2^-53
@@ -190,4 +192,4 @@ program's defined meaning.
   with 0 (rounding keeps 0): `absolute` and `clamp` are exact, and each path of a branching
   function gets its own bound. A branch on a computed value can go the other way on the machine,
   and such a claim is rejected (`false_rounding_branch.kern`); bounding it needs a margin.
-- Not yet: `while`, `continue`, recursion (needs `decreasing`), effects as types.
+- Not yet: `while`, recursion (needs `decreasing`), effects as types.
