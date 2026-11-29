@@ -19,7 +19,7 @@ for expected in tests/kern0/*.expected; do
     fi
 done
 
-for name in divide_by_zero measure_abort; do
+for name in divide_by_zero measure_abort recursion_abort; do
     $kern build "tests/kern0/$name.kern" --root . -o "$work/$name" > /dev/null 2>&1
     "$work/$name" > /dev/null 2>&1
     if [ $? -eq 101 ]; then pass "abort $name"; else fail "abort $name"; fi

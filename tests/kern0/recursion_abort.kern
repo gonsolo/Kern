@@ -1,0 +1,10 @@
+# A recursive call that does not lower the measure aborts, as the semantics says it fails.
+
+function countdown(n: Int) -> Int:
+    decreasing n
+    if n <= 0: return 0
+    return countdown(n + 1)
+
+function main(arguments: List[String]) -> Int:
+    print(string(countdown(3)))
+    return 0

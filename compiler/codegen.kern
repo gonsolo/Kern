@@ -156,6 +156,9 @@ struct Generator:
     mutable temp: Int = 0
     mutable result: String = "Unit"
     mutable terminated: Bool = false
+    mutable measure: Optional[Expr] = Optional.missing
+    mutable measure_slot: String = ""
+    mutable measured_function: String = ""
     mutable line: Int = 0
     float32: Bool = false
     mutable tracked_locals: Map[Bool]
@@ -419,7 +422,24 @@ struct Generator:
                 slot = self.slot(parameter.ty)
                 self.out("  store " + llvm + " %p" + string(i) + ", ptr " + slot)
                 self.scopes[0][parameter.name] = Local(ty: parameter.ty, slot: slot, is_mutable: false)
-        self.block(function_ast.body)
+        mutable statements = function_ast.body
+        self.measure = Optional.missing
+        self.measured_function = ""
+        if statements.length > 0:
+            match statements[0].kind:
+                case loop_measure(value):
+                    self.measure = Optional.present(value)
+                    self.measured_function = function_ast.name
+                    self.measure_slot = self.slot("Int")
+                    start = self.expression(value)
+                    self.check("Int", start.ty)
+                    self.check_measure(start.operand, "")
+                    self.out("  store i64 " + start.operand + ", ptr " + self.measure_slot)
+                    statements = List[Stmt]()
+                    for i in 1 until function_ast.body.length:
+                        statements.append(function_ast.body[i])
+                case _: pass
+        self.block(statements)
         if not self.terminated:
             if signature.result == "Unit":
                 self.out("  ret i64 0")
@@ -714,7 +734,7 @@ struct Generator:
                 self.branch(self.loops[self.loops.length - 1].continue_label)
             case nothing: pass
             case loop_invariant(condition): pass
-            case loop_measure(value): self.fail("decreasing must open a while loop, next to its invariants")
+            case loop_measure(value): self.fail("decreasing must open a function, or a while loop next to its invariants")
 
     # A `decreasing` measure is checked: at least 0 on entry, and lower but at least 0 after every
     # step, so a loop the proofs show to end cannot run forever, and one they cannot aborts.
@@ -766,6 +786,23 @@ struct Generator:
                 self.branch(head)
             case missing: pass
         self.start_block(end)
+
+    # A recursive call must lower the measure: on the arguments it is at least 0 and below the caller's.
+    function check_recursive(mutable self, signature: Signature, values: List[Value]):
+        measure = self.measure
+            otherwise return
+        self.scopes.append(Map[Local]())
+        for i in 0 until values.length:
+            parameter = signature.parameters[i]
+            if parameter.by_reference: self.fail("a function with a decreasing measure cannot take mutable parameters")
+            coerced = self.coerce(values[i], parameter.ty)
+            slot = self.slot(parameter.ty)
+            self.out("  store " + self.llvm_type(coerced.ty) + " " + coerced.operand + ", ptr " + slot)
+            self.scopes[self.scopes.length - 1][parameter.name] = Local(ty: parameter.ty, slot: slot, is_mutable: false)
+        current = self.expression(measure)
+        self.scopes.pop()
+        previous = self.emit("load i64, ptr " + self.measure_slot)
+        self.check_measure(current.operand, previous)
 
     function check_measure(mutable self, current: String, previous: String):
         mutable bad = self.emit("icmp slt i64 " + current + ", 0")
@@ -1510,6 +1547,7 @@ struct Generator:
         if self.functions.contains(name):
             signature = self.functions[name]
             values = self.arrange(signature.parameters, arguments, name)
+            if name == self.measured_function: self.check_recursive(signature, values)
             if signature.is_external: return self.call_external(signature, values)
             if self.needs_instance(signature, values):
                 return self.call_signature(self.instance(self.function_asts[name], signature, name, values), values)

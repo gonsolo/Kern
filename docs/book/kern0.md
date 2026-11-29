@@ -62,6 +62,11 @@ each step lowers and that stays at least 0. It is checked as the loop runs: a me
 entry, or one that does not decrease, aborts (`tests/kern0/measure.kern`, `measure_abort.kern`).
 So a loop that proofs show never aborts also ends.
 
+A recursive function opens with `decreasing measure` over its parameters. On entry the measure
+must be at least 0, and at every recursive call it is evaluated on the arguments and must be at
+least 0 and below the caller's, or the call aborts (`tests/kern0/recursion.kern`,
+`recursion_abort.kern`).
+
 ## Expressions
 
 Precedence from low to high: `or`, `and`, `not`, comparisons, `until` and `through`, `+ -`,

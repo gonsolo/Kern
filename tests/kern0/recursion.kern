@@ -1,0 +1,15 @@
+# A recursive function names a decreasing measure, checked at every recursive call.
+
+function factorial(n: Int) -> Int:
+    decreasing n
+    if n <= 1: return 1
+    return n * factorial(n - 1)
+
+function gcd(a: Int, b: Int) -> Int:
+    decreasing b
+    if b == 0: return a
+    return gcd(b, a % b)
+
+function main(arguments: List[String]) -> Int:
+    print(string(factorial(10)) + " " + string(gcd(1071, 462)))
+    return 0
