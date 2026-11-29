@@ -134,4 +134,11 @@ program's defined meaning.
   list, so `values[i]` for `i in 0 until values.length` is in range. Machine lists are shorter
   than 2^63, which every list variable assumes; preconditions go in `with`
   (`tests/kern0/partial_proofs.kern`). Unsafe calls are rejected (`false_safety_*.kern`).
+- No step budget: a function can only call functions defined before it, so the evaluator
+  terminates by program position and syntax size, and failure means a real abort, never an
+  exhausted budget (which would make `Agrees` hold for nothing).
+- Proofs compose over calls. A function's theorems hold at every position after it in the
+  program; a caller's proof keeps the call folded and applies the callee's theorem: its agreement
+  for `Agrees`, its `never_fails` theorem for safety, with the callee's conditions discharged from
+  the caller's (`tests/kern0/call_proofs.kern`, `false_safety_call.kern`).
 - Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types.

@@ -304,91 +304,103 @@ def resultOf : Outcome F → Meaning (Value F)
   | .returned v => give v
   | .continued _ => .pure none
 
-mutual
-/-- Evaluation with fuel, so every program has a meaning; `none` means it ran out of fuel or went
-wrong (a type error, an unknown name). Functions are looked up in `program`. -/
-def evalExpr (program : List Function) : Nat → Env F → Expr → Meaning (Value F)
-  | 0, _, _ => .pure none
-  | _ + 1, _, .int n => give (.int (BitVec.ofInt 64 n))
-  | _ + 1, _, .float q => give (.float (FloatOps.ofLiteral q))
-  | _ + 1, _, .bool b => give (.bool b)
-  | _ + 1, env, .var name => fromOption (env name)
-  | _ + 1, _, .uniform => .uniform fun u => give (.float (FloatOps.ofReal u))
-  | fuel + 1, env, .construct fields =>
-      andThen (evalArgs program fuel env fields) fun values => give (.struct values)
-  | fuel + 1, env, .field e i =>
-      andThen (evalExpr program fuel env e) fun v => fromOption (fieldOf i v)
-  | fuel + 1, env, .listOf elements =>
-      andThen (evalArgs program fuel env elements) fun values => give (.list values)
-  | fuel + 1, env, .length e =>
-      andThen (evalExpr program fuel env e) fun v => fromOption (lengthOf v)
-  | fuel + 1, env, .index l i =>
-      andThen (evalExpr program fuel env l) fun lv =>
-      andThen (evalExpr program fuel env i) fun iv => fromOption (indexOf lv iv)
-  | fuel + 1, env, .unary op e =>
-      andThen (evalExpr program fuel env e) fun v => fromOption (applyUnary op v)
-  | fuel + 1, env, .binary op l r =>
-      andThen (evalExpr program fuel env l) fun a =>
-      andThen (evalExpr program fuel env r) fun b => fromOption (applyBinary op a b)
-  | fuel + 1, env, .call name arguments =>
-      match program.find? (·.name = name) with
-      | none => .pure none
-      | some f =>
-        andThen (evalArgs program fuel env arguments) fun values =>
-          if values.length ≠ f.parameters.length then .pure none else
-          evalBody program fuel ((f.parameters.zip values).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)) f.body
+/-- The first function named `name` before position `bound`: a function can only call functions
+defined before it, so evaluation terminates without a step budget. -/
+def lookupFrom : List Function → String → Nat → Option (Nat × Function)
+  | [], _, _ => none
+  | f :: rest, name, i => if f.name = name then some (i, f) else lookupFrom rest name (i + 1)
 
-def evalArgs (program : List Function) : Nat → Env F → List Expr → Meaning (List (Value F))
-  | 0, _, _ => .pure none
-  | _ + 1, _, [] => give []
-  | fuel + 1, env, e :: rest =>
-      andThen (evalExpr program fuel env e) fun v =>
-      andThen (evalArgs program fuel env rest) fun vs => give (v :: vs)
+def lookupBelow (program : List Function) (bound : Nat) (name : String) : Option (Fin bound × Function) :=
+  match lookupFrom program name 0 with
+  | some (i, f) => if h : i < bound then some (⟨i, h⟩, f) else none
+  | none => none
+
+def bindParameters (parameters : List String) (arguments : List (Value F)) : Env F :=
+  (parameters.zip arguments).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)
+
+mutual
+/-- `none` means the program went wrong: what the compiled code aborts on, or a type error. -/
+def evalExpr (program : List Function) (bound : Nat) (env : Env F) : Expr → Meaning (Value F)
+  | .int n => give (.int (BitVec.ofInt 64 n))
+  | .float q => give (.float (FloatOps.ofLiteral q))
+  | .bool b => give (.bool b)
+  | .var name => fromOption (env name)
+  | .uniform => .uniform fun u => give (.float (FloatOps.ofReal u))
+  | .construct fields => andThen (evalArgs program bound env fields) fun values => give (.struct values)
+  | .field e i => andThen (evalExpr program bound env e) fun v => fromOption (fieldOf i v)
+  | .listOf elements => andThen (evalArgs program bound env elements) fun values => give (.list values)
+  | .length e => andThen (evalExpr program bound env e) fun v => fromOption (lengthOf v)
+  | .index l i =>
+      andThen (evalExpr program bound env l) fun lv =>
+      andThen (evalExpr program bound env i) fun iv => fromOption (indexOf lv iv)
+  | .unary op e => andThen (evalExpr program bound env e) fun v => fromOption (applyUnary op v)
+  | .binary op l r =>
+      andThen (evalExpr program bound env l) fun a =>
+      andThen (evalExpr program bound env r) fun b => fromOption (applyBinary op a b)
+  | .call name arguments =>
+      andThen (evalArgs program bound env arguments) fun values => callAt program bound name values
+termination_by e => (bound, sizeOf e)
+
+def evalArgs (program : List Function) (bound : Nat) (env : Env F) : List Expr → Meaning (List (Value F))
+  | [] => give []
+  | e :: rest =>
+      andThen (evalExpr program bound env e) fun v =>
+      andThen (evalArgs program bound env rest) fun vs => give (v :: vs)
+termination_by es => (bound, sizeOf es)
 
 /-- Statements run until a `return`, or to their end with the environment they leave. -/
-def exec (program : List Function) : Nat → Env F → List Stmt → Meaning (Outcome F)
-  | 0, _, _ => .pure none
-  | _ + 1, env, [] => give (.continued env)
-  | fuel + 1, env, .ret e :: _ => andThen (evalExpr program fuel env e) fun v => give (.returned v)
-  | fuel + 1, env, .bind name e :: rest =>
-      andThen (evalExpr program fuel env e) fun v => exec program fuel (Env.extend env name v) rest
-  | fuel + 1, env, .branch c yes no :: rest =>
-      andThen (evalExpr program fuel env c) fun v =>
+def exec (program : List Function) (bound : Nat) (env : Env F) : List Stmt → Meaning (Outcome F)
+  | [] => give (.continued env)
+  | .ret e :: _ => andThen (evalExpr program bound env e) fun v => give (.returned v)
+  | .bind name e :: rest =>
+      andThen (evalExpr program bound env e) fun v => exec program bound (Env.extend env name v) rest
+  | .branch c yes no :: rest =>
+      andThen (evalExpr program bound env c) fun v =>
       andThen (fromOption (asBool v)) fun b =>
-        if b = true then exec program fuel env (yes ++ rest) else exec program fuel env (no ++ rest)
-  | fuel + 1, env, .loop state element source body :: rest =>
-      andThen (evalExpr program fuel env source) fun v =>
+        if b = true then
+          andThen (exec program bound env yes) fun o => match o with
+            | .returned v => give (.returned v)
+            | .continued after => exec program bound after rest
+        else
+          andThen (exec program bound env no) fun o => match o with
+            | .returned v => give (.returned v)
+            | .continued after => exec program bound after rest
+  | .loop state element source body :: rest =>
+      andThen (evalExpr program bound env source) fun v =>
       andThen (fromOption (asList v)) fun elements =>
       andThen (fromOption (lookupAll env state)) fun initial =>
       andThen (loopMeaning (fun current x =>
-          andThen (exec program fuel (Env.extend (extendAll env state current) element x) body) (stateAfter state))
+          andThen (exec program bound (Env.extend (extendAll env state current) element x) body) (stateAfter state))
         initial elements) fun final =>
-      exec program fuel (extendAll env state final) rest
-  | fuel + 1, env, .loopRange state element low high body :: rest =>
-      andThen (evalExpr program fuel env low) fun lv =>
-      andThen (evalExpr program fuel env high) fun hv =>
+      exec program bound (extendAll env state final) rest
+  | .loopRange state element low high body :: rest =>
+      andThen (evalExpr program bound env low) fun lv =>
+      andThen (evalExpr program bound env high) fun hv =>
       andThen (fromOption (asInt lv)) fun a =>
       andThen (fromOption (asInt hv)) fun b =>
       andThen (fromOption (lookupAll env state)) fun initial =>
       andThen (loopMeaning (fun current x =>
-          andThen (exec program fuel (Env.extend (extendAll env state current) element x) body) (stateAfter state))
+          andThen (exec program bound (Env.extend (extendAll env state current) element x) body) (stateAfter state))
         initial ((intRange a b).map Value.int)) fun final =>
-      exec program fuel (extendAll env state final) rest
+      exec program bound (extendAll env state final) rest
+termination_by ss => (bound, sizeOf ss)
 
-/-- A body must end in a `return`. -/
-def evalBody (program : List Function) : Nat → Env F → List Stmt → Meaning (Value F)
-  | 0, _, _ => .pure none
-  | fuel + 1, env, body => andThen (exec program fuel env body) resultOf
+/-- Calling a function: its body runs with only the functions before it callable. -/
+def callAt (program : List Function) (bound : Nat) (name : String) (arguments : List (Value F)) :
+    Meaning (Value F) :=
+  match lookupBelow program bound name with
+  | none => .pure none
+  | some (i, f) =>
+    if arguments.length ≠ f.parameters.length then .pure none else
+    andThen (exec program i.val (bindParameters f.parameters arguments) f.body) resultOf
+termination_by (bound, 0)
+decreasing_by all_goals (apply Prod.Lex.left; exact i.isLt)
 end
 
 /-- Calling a function by name with argument values. -/
-def call (program : List Function) (fuel : Nat) (name : String) (arguments : List (Value F)) :
-    Meaning (Value F) :=
-  match program.find? (·.name = name) with
-  | none => .pure none
-  | some f =>
-    if arguments.length ≠ f.parameters.length then .pure none else
-    evalBody program fuel ((f.parameters.zip arguments).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)) f.body
+def call (program : List Function) (name : String) (arguments : List (Value F)) : Meaning (Value F) :=
+  callAt program program.length name arguments
+
 
 end
 

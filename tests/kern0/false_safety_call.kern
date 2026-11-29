@@ -1,0 +1,20 @@
+# The callee needs count > 0; a caller that does not establish it must be rejected.
+
+function share(total: Int, count: Int) -> Int:
+    return total / count
+
+function shares_plus_one(total: Int, count: Int) -> Int:
+    return share(total, count) + 1
+
+theorem share_never_fails:
+    for all total: Int, count: Int with count > 0:
+        never_fails(share(total, count))
+proof by automation
+
+theorem shares_plus_one_never_fails:
+    for all total: Int, count: Int:
+        never_fails(shares_plus_one(total, count))
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0
