@@ -797,21 +797,32 @@ function contains_rounding(expr: Expr) -> Bool:
 
 # Run on Tracked floats, the bound holds; the machine and exact parts are the two runs; then the
 # bound, a polynomial in the inputs' magnitudes, is compared with the claimed one.
-function rounding_tactic(prover: Prover, theorem_ast: Theorem, unfold: String) -> String:
+function rounding_tactic(prover: Prover, theorem_ast: Theorem, types: Map[String], unfold: String) -> String:
     mutable introduced = "intro M"
     for variable in theorem_ast.variable_names:
         introduced = introduced + " " + variable
-    if theorem_ast.assumption.is_present: introduced = introduced + " h"
+    mutable hints = real_hints(prover, theorem_ast.variable_names, typed_list(theorem_ast, types))
+    if theorem_ast.assumption.is_present:
+        introduced = introduced + " h"
+        if hints == "": hints = "h"
+        else: hints = "h, " + hints
     tracked = prover.rounding_tracked
     mutable lines = List(introduced)
+    if theorem_ast.assumption.is_present: lines.append("simp [" + unfold + "] at h")
     lines.append("have kern_valid : Kern.Tracked.Valid " + tracked + " := by\n    simp only [" + unfold + "]\n    apply_rules [Kern.Tracked.valid_add, Kern.Tracked.valid_sub, Kern.Tracked.valid_mul, Kern.Tracked.valid_neg, Kern.Tracked.valid_div, Kern.Tracked.valid_sqrt, Kern.Tracked.valid_ofLiteral, Kern.Tracked.valid_input, Kern.Tracked.valid_ite]")
-    lines.append("have kern_error := Kern.Tracked.error_bound kern_valid (by simp [" + unfold + "])")
+    # Divisors and square roots stay positive: from the assumption, by nonlinear arithmetic.
+    lines.append("have kern_error := Kern.Tracked.error_bound kern_valid (by simp [" + unfold + "] <;> (try constructorm* _ ∧ _) <;> nlinarith [" + hints + "])")
     lines.append("have kern_machine : " + tracked + ".machine = " + prover.rounding_machine + ".value := by simp [" + unfold + ", apply_ite Kern.Tracked.machine, apply_ite Kern.Machine.value]")
     lines.append("have kern_exact : " + tracked + ".exact = " + prover.rounding_exact + " := by simp [" + unfold + ", apply_ite Kern.Tracked.exact]")
     lines.append("rw [kern_machine, kern_exact] at kern_error")
     lines.append("refine kern_error.trans ?_")
     lines.append("simp [" + unfold + "]")
-    lines.append("rw [← sub_nonneg]; ring_nf; positivity")
+    lines.append("rw [← sub_nonneg]")
+    if theorem_ast.assumption.is_present: lines.append("ring_nf at h ⊢")
+    else: lines.append("ring_nf")
+    lines.append("try field_simp (disch := first | assumption | positivity | (apply ne_of_gt; nlinarith [" + hints + "]))")
+    lines.append("ring_nf")
+    lines.append("positivity")
     return join(lines, "\n  ")
 
 function is_list_type(kern: String) -> Bool:
@@ -1143,7 +1154,7 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     for struct_name in prover.struct_order:
                         if translatable(prover, struct_name): rounding_unfold.append(struct_name + ".map")
                     rounding_unfold.append(real_lemmas)
-                    tactic = rounding_tactic(prover, theorem_ast, join(rounding_unfold, ", "))
+                    tactic = rounding_tactic(prover, theorem_ast, types, join(rounding_unfold, ", "))
                 else if not real:
                     if not theorem_ast.automatic: prover.fail("theorem " + theorem_ast.name + ": equation chains need Float")
                     tactic = integer_tactic(unfold, invariant_lines(prover, used))

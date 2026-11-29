@@ -172,6 +172,13 @@ program's defined meaning.
   machine and real runs; and its error, a polynomial in the inputs' magnitudes, is compared with
   the claimed bound by `ring_nf; positivity`. The renderer's `Vector.dot` is within
   3.0001 · 2^-53 · Σ|aᵢ||bᵢ| (`tests/kern0/rounding_proofs.kern`); a bound tighter than the
-  analysis is rejected (`false_rounding.kern`). Not yet: division and square roots (no bound),
-  and branches, where the machine and the reals can go different ways.
+  analysis is rejected (`false_rounding.kern`).
+- Division and square roots need their divisor or argument to stay positive on both runs, so a
+  tracked float also carries a lower bound on its exact value, which is the exact value itself
+  for inputs and their sums and products (`known`). A run is bounded only where that lower bound
+  exceeds the error; the theorem's `with` condition supplies it (`v.length() > 0.0`), and
+  denominators are cleared by `field_simp`. `Vector.length` is within 4.0001 · 2^-53 of the
+  exact length. The square root's bound is the argument's relative error times √size, which
+  loses the halving a square root gives, so the tight constant would be about 2.5. Not yet:
+  negative divisors, and branches, where the machine and the reals can go different ways.
 - Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types.

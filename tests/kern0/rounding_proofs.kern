@@ -2,6 +2,7 @@
 # underflow, the machine's result is this close to the exact one.
 
 from library.vector import Vector
+from library.math import sqrt
 
 function midpoint(a: Float, b: Float) -> Float:
     return (a + b) * 0.5
@@ -22,4 +23,18 @@ proof by automation
 theorem difference_of_squares_rounding:
     for all a: Float, b: Float:
         rounding_error(difference_of_squares(a, b)) <= 2.0001 * unit_roundoff * (abs(a) * abs(a) + abs(b) * abs(b))
+proof by automation
+
+function ratio(a: Float, b: Float) -> Float:
+    return a / b
+
+theorem ratio_rounding:
+    for all a: Float, b: Float with b > 0.0:
+        rounding_error(ratio(a, b)) <= 1.0001 * unit_roundoff * abs(a) / b
+proof by automation
+
+# The square root halves the relative error of its argument; this bound does not, so it is loose.
+theorem length_rounding:
+    for all v: Vector with v.length() > 0.0:
+        rounding_error(v.length()) <= 4.0001 * unit_roundoff * v.length()
 proof by automation
