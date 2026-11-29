@@ -1,0 +1,57 @@
+# Safety of the renderer's intersection code: these calls never abort.
+
+from library.math import absolute
+from library.vector import Vector
+from renderer.scene import Ray, Quad, Hit, Surface, Scene, intersect_quad, no_hit
+
+theorem absolute_never_fails:
+    for all x: Float:
+        never_fails(absolute(x))
+proof by automation
+
+theorem no_hit_never_fails:
+    never_fails(no_hit())
+proof by automation
+
+theorem dot_never_fails:
+    for all a: Vector, b: Vector:
+        never_fails(a.dot(b))
+proof by automation
+
+theorem cross_never_fails:
+    for all a: Vector, b: Vector:
+        never_fails(a.cross(b))
+proof by automation
+
+theorem minus_never_fails:
+    for all a: Vector, b: Vector:
+        never_fails(a.minus(b))
+proof by automation
+
+theorem plus_never_fails:
+    for all a: Vector, b: Vector:
+        never_fails(a.plus(b))
+proof by automation
+
+theorem times_never_fails:
+    for all a: Vector, s: Float:
+        never_fails(a.times(s))
+proof by automation
+
+theorem at_never_fails:
+    for all ray: Ray, distance: Float:
+        never_fails(ray.at(distance))
+proof by automation
+
+theorem intersect_quad_never_fails:
+    for all q: Quad, ray: Ray, closest: Float:
+        never_fails(intersect_quad(q, ray, closest))
+proof by automation
+
+theorem intersect_never_fails:
+    for all scene: Scene, ray: Ray:
+        never_fails(scene.intersect(ray))
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

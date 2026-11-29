@@ -32,6 +32,7 @@ done
 # Real-number proofs with Mathlib, through the project in proofs/.
 (cd proofs && lake build KernProofs > /dev/null 2>&1)
 if $kern prove library/sampling.kern --root . > /dev/null 2>&1; then pass "prove library/sampling.kern"; else fail "prove library/sampling.kern"; fi
+if $kern prove renderer/scene_proofs.kern --root . > /dev/null 2>&1; then pass "prove renderer/scene_proofs.kern"; else fail "prove renderer/scene_proofs.kern"; fi
 
 if $kern build renderer/cornell.kern --root . -o "$work/cornell" && (cd "$work" && ./cornell 16 4 > /dev/null) && cmp -s "$work/cornell.ppm" tests/renderer/cornell-16x16-4.ppm; then
     pass "render cornell box"
