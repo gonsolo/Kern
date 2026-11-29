@@ -3,6 +3,7 @@
 from library.math import sqrt, sin, cos, pi, absolute, minimum
 from library.random import Random, seeded
 from library.tape import Real
+from library.sampling import roulette
 from library.vector import Vector, Color, black
 from renderer.scene import Scene, Ray, Hit, Walls, camera_ray, wall_albedo
 
@@ -56,9 +57,10 @@ function trace(scene: Scene, walls: Walls, first_ray: Ray, mutable random: Rando
         throughput = throughput.times(wall_albedo(walls, surface.wall, material))
         radiance = radiance.plus(throughput.times(direct_light(scene, hit.position, normal, random)))
         if depth >= 3:
-            survival = minimum(detach(throughput.largest()), 0.95)
-            if random.uniform() >= survival: break
-            throughput = throughput.scaled(1.0 / survival)
+            # Russian roulette, proved unbiased in library/sampling.kern.
+            weight = roulette(1.0, minimum(detach(throughput.largest()), 0.95), random)
+            if weight == 0.0: break
+            throughput = throughput.scaled(weight)
         direction = cosine_direction(normal, random.uniform(), random.uniform())
         ray = Ray(origin: hit.position, direction: direction)
     return radiance
