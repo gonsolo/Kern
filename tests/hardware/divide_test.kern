@@ -1,0 +1,33 @@
+# Generates the divide/square-root test circuit and vectors; expected results from the host CPU.
+
+from library.hardware import Circuit, Signal, circuit
+from library.random import Random, seeded
+from hardware.fpu import divide_or_square_root
+from tests.hardware.fpu_test import operand, hex
+
+function main(arguments: List[String]) -> Int:
+    mutable c = circuit("divide_test")
+    start = c.input("start", 1)
+    root = c.input("root", 1)
+    a = c.input("a", 32)
+    b = c.input("b", 32)
+    unit = divide_or_square_root(c, start, root, a, b)
+    c.output("done", unit.done)
+    c.output("result", unit.result)
+    write_file("divide_test.v", c.verilog())
+
+    mutable random = seeded(7)
+    mutable lines = List[String]()
+    for i in 0 until 60000:
+        x = operand(random)
+        y = operand(random)
+        if i % 2 == 0: lines.append("0 " + hex(x) + " " + hex(y) + " " + hex(f32_divide(x, y)))
+        else: lines.append("1 " + hex(x) + " 00000000 " + hex(f32_sqrt(x)))
+    # Perfect squares and exact quotients, where the remainder must come out zero.
+    for i in 1 until 2000:
+        square = f32_from_int32(i * i)
+        lines.append("1 " + hex(square) + " 00000000 " + hex(f32_sqrt(square)))
+        lines.append("0 " + hex(f32_from_int32(i * 3)) + " " + hex(f32_from_int32(3)) + " " + hex(f32_divide(f32_from_int32(i * 3), f32_from_int32(3))))
+    write_file("divide_vectors.txt", join(lines, "\n") + "\n")
+    print(string(lines.length) + " vectors")
+    return 0

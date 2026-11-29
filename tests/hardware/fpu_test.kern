@@ -47,7 +47,7 @@ function hex(x: Int) -> String:
         i -= 1
     return join(parts, "")
 
-function main(arguments: List[String]) -> Int:
+function fpu_test_main(arguments: List[String]) -> Int:
     mutable c = circuit("fpu_test")
     operation = c.input("operation", 3)
     a = c.input("a", 32)

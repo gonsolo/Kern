@@ -1,0 +1,4 @@
+from tests.hardware.fpu_test import fpu_test_main
+
+function main(arguments: List[String]) -> Int:
+    return fpu_test_main(arguments)

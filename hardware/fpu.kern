@@ -154,3 +154,97 @@ function to_integer(mutable c: Circuit, x: Signal, signed: Signal) -> Signal:
     unsigned_negative = c.bit_and(u.sign, c.bit_not(c.is_zero(low32)))
     unsigned_result = c.mux(c.bit_or(u.nan, c.bit_and(c.bit_not(u.sign), unsigned_overflow)), c.constant(0xFFFFFFFF, 32), c.mux(c.bit_or(unsigned_negative, u.sign), c.constant(0, 32), low32))
     return c.mux(signed, signed_result, unsigned_result)
+
+struct Normalized:
+    significand: Signal     # leading one at bit 23
+    exponent: Signal
+
+# Subnormal significands shifted up so that the leading one is at bit 23.
+function normalize(mutable c: Circuit, u: Unpacked) -> Normalized:
+    shift = c.subtract(c.constant(23, amount_width), c.highest_bit(u.significand, amount_width))
+    return Normalized(significand: c.bits(c.shift_left(c.zero_extend(u.significand, 32), shift), 23, 0),
+                      exponent: c.subtract(u.exponent, c.zero_extend(shift, 16)))
+
+struct DivideResult:
+    done: Signal
+    result: Signal
+
+# Division or square root, one result bit per cycle, 27 cycles. `start` samples the operands;
+# `done` is high for one cycle when `result` is ready, and the result stays until the next start.
+function divide_or_square_root(mutable c: Circuit, start: Signal, square_root: Signal, a: Signal, b: Signal) -> DivideResult:
+    ua = unpack(c, a)
+    ub = unpack(c, b)
+    na = normalize(c, ua)
+    nb = normalize(c, ub)
+
+    # Square root: an even exponent, then the radicand with 28 more fraction bits.
+    e0 = c.subtract(na.exponent, c.constant(23, 16))
+    odd = c.bits(e0, 0, 0)
+    radicand_significand = c.mux(odd, c.concat(List(na.significand, c.constant(0, 1))), c.zero_extend(na.significand, 25))
+    even = c.subtract(e0, c.zero_extend(odd, 16))
+    root_top = c.add(c.shift_right_signed(even, c.constant(1, 16)), c.constant(51, 16))
+    divide_top = c.add(c.subtract(na.exponent, nb.exponent), c.constant(39, 16))
+
+    divide_nan = c.bit_or(c.bit_or(ua.nan, ub.nan), c.bit_or(c.bit_and(ua.zero, ub.zero), c.bit_and(ua.infinite, ub.infinite)))
+    divide_infinite = c.bit_and(c.bit_not(divide_nan), c.bit_or(ua.infinite, ub.zero))
+    divide_zero = c.bit_and(c.bit_not(divide_nan), c.bit_or(ua.zero, ub.infinite))
+    root_nan = c.bit_or(ua.nan, c.bit_and(ua.sign, c.bit_not(ua.zero)))
+    root_infinite = c.bit_and(c.bit_not(root_nan), ua.infinite)
+    nan = c.mux(square_root, root_nan, divide_nan)
+    infinite = c.mux(square_root, root_infinite, divide_infinite)
+    zero = c.mux(square_root, ua.zero, divide_zero)
+    sign = c.mux(square_root, ua.sign, c.bit_xor(ua.sign, ub.sign))
+
+    busy = c.register(1, 0)
+    done = c.register(1, 0)
+    count = c.register(5, 0)
+    is_root = c.register(1, 0)
+    remainder = c.register(29, 0)
+    quotient = c.register(27, 0)
+    divisor = c.register(24, 0)
+    radicand = c.register(54, 0)
+    top = c.register(16, 0)
+    result_sign = c.register(1, 0)
+    result_nan = c.register(1, 0)
+    result_infinite = c.register(1, 0)
+    result_zero = c.register(1, 0)
+
+    begin = c.bit_and(start, c.bit_not(busy))
+    last = c.equal(count, c.constant(1, 5))
+
+    # One division step: subtract the divisor when it fits, then shift.
+    fits = c.bit_not(c.less(remainder, c.zero_extend(divisor, 29)))
+    divide_remainder = c.shift_left(c.mux(fits, c.subtract(remainder, c.zero_extend(divisor, 29)), remainder), c.constant(1, 5))
+    divide_quotient = c.concat(List(c.bits(quotient, 25, 0), fits))
+    # One square-root step: bring down two radicand bits, try (root << 2) | 1.
+    brought = c.bit_or(c.shift_left(remainder, c.constant(2, 5)), c.zero_extend(c.bits(radicand, 53, 52), 29))
+    trial = c.bit_or(c.shift_left(c.zero_extend(quotient, 29), c.constant(2, 5)), c.constant(1, 29))
+    root_fits = c.bit_not(c.less(brought, trial))
+    root_remainder = c.mux(root_fits, c.subtract(brought, trial), brought)
+    root_quotient = c.concat(List(c.bits(quotient, 25, 0), root_fits))
+
+    step_remainder = c.mux(is_root, root_remainder, divide_remainder)
+    step_quotient = c.mux(is_root, root_quotient, divide_quotient)
+    radicand_start = c.zero_extend(c.concat(List(radicand_significand, c.constant(0, 28))), 54)
+
+    c.set_next(busy, c.mux(begin, c.constant(1, 1), c.mux(last, c.constant(0, 1), busy)))
+    c.set_next(done, c.bit_and(busy, last))
+    c.set_next(count, c.mux(begin, c.constant(27, 5), c.mux(busy, c.subtract(count, c.constant(1, 5)), count)))
+    c.set_next(is_root, c.mux(begin, square_root, is_root))
+    c.set_next(remainder, c.mux(begin, c.mux(square_root, c.constant(0, 29), c.zero_extend(na.significand, 29)), c.mux(busy, step_remainder, remainder)))
+    c.set_next(quotient, c.mux(begin, c.constant(0, 27), c.mux(busy, step_quotient, quotient)))
+    c.set_next(divisor, c.mux(begin, nb.significand, divisor))
+    c.set_next(radicand, c.mux(begin, radicand_start, c.mux(busy, c.shift_left(radicand, c.constant(2, 6)), radicand)))
+    c.set_next(top, c.mux(begin, c.mux(square_root, root_top, divide_top), top))
+    c.set_next(result_sign, c.mux(begin, sign, result_sign))
+    c.set_next(result_nan, c.mux(begin, nan, result_nan))
+    c.set_next(result_infinite, c.mux(begin, infinite, result_infinite))
+    c.set_next(result_zero, c.mux(begin, zero, result_zero))
+
+    sticky = c.bit_not(c.is_zero(remainder))
+    magnitude = c.zero_extend(c.concat(List(quotient, sticky)), magnitude_width)
+    special = Special(use: c.bit_or(result_nan, result_infinite), nan: result_nan, sign: result_sign)
+    packed = round_and_pack(c, result_sign, magnitude, top, special, result_sign)
+    zero_value = c.concat(List(result_sign, c.constant(0, 31)))
+    use_zero = c.bit_and(result_zero, c.bit_not(special.use))
+    return DivideResult(done: done, result: c.mux(use_zero, zero_value, packed))
