@@ -1,6 +1,6 @@
 # Safety of the renderer's intersection code: these calls never abort.
 
-from library.math import absolute
+from library.math import absolute, sqrt
 from library.vector import Vector
 from renderer.scene import Ray, Quad, Hit, Surface, Scene, intersect_quad, no_hit
 
@@ -38,6 +38,16 @@ theorem times_never_fails:
         never_fails(a.times(s))
 proof by automation
 
+theorem sqrt_never_fails:
+    for all x: Float:
+        never_fails(sqrt(x))
+proof by automation
+
+theorem length_never_fails:
+    for all a: Vector:
+        never_fails(a.length())
+proof by automation
+
 theorem at_never_fails:
     for all ray: Ray, distance: Float:
         never_fails(ray.at(distance))
@@ -51,6 +61,11 @@ proof by automation
 theorem intersect_never_fails:
     for all scene: Scene, ray: Ray:
         never_fails(scene.intersect(ray))
+proof by automation
+
+theorem occluded_never_fails:
+    for all scene: Scene, from_point: Vector, to_point: Vector:
+        never_fails(scene.occluded(from_point, to_point))
 proof by automation
 
 function main(arguments: List[String]) -> Int:

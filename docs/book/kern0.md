@@ -150,8 +150,9 @@ program's defined meaning.
   the caller's (`tests/kern0/call_proofs.kern`, `false_safety_call.kern`).
 - The renderer's own intersection code is proved never to abort (`renderer/scene_proofs.kern`):
   `intersect_quad` through the vector methods, and `Scene.intersect`, the closest-hit loop that
-  indexes `self.surfaces[i]`, for every scene. Floats are reals in these proofs; machine rounding
-  is not covered yet.
+  indexes `self.surfaces[i]`, for every scene, and `Scene.occluded`, the shadow test that returns
+  from inside its loop. Floats are reals in these proofs; machine rounding is not covered yet, and
+  `square_root` is `Real.sqrt`, which gives 0 where the machine gives NaN.
 - A `return` inside a loop ends it early. The evaluator's loop state is `Except`: a returned
   value, or the variables to go on with. In proofs such a loop is `foldReturn`, a fold whose
   step returns `Except.error value` or `Except.ok state`, followed by a `match` on how it ended;
