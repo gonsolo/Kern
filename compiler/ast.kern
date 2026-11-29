@@ -91,6 +91,7 @@ enum StmtKind:
     case next_iteration
     case nothing
     case loop_invariant(condition: Expr)
+    case loop_measure(value: Expr)
 
 struct Stmt:
     kind: StmtKind

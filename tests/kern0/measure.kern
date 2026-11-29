@@ -1,0 +1,24 @@
+# A while loop's decreasing measure is checked as it runs; this one decreases, also past continue.
+
+function digits(n: Int) -> Int:
+    mutable rest = n
+    mutable count = 1
+    while rest >= 10:
+        decreasing rest
+        rest = rest / 10
+        count += 1
+    return count
+
+function odd_sum(n: Int) -> Int:
+    mutable i = 0
+    mutable total = 0
+    while i < n:
+        decreasing n - i
+        i += 1
+        if i % 2 == 0: continue
+        total += i
+    return total
+
+function main(arguments: List[String]) -> Int:
+    print(string(digits(12345)) + " " + string(odd_sum(7)))
+    return 0

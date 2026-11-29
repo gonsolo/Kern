@@ -703,22 +703,7 @@ struct Generator:
                         self.out("  ret i64 0")
                 self.terminated = true
             case branch(condition, then, else_body): self.if_statement(condition, then, else_body)
-            case repeat_while(condition, body):
-                head = self.label("while")
-                inside = self.label("body")
-                end = self.label("done")
-                self.branch(head)
-                self.start_block(head)
-                computed = self.expression(condition)
-                self.check("Bool", computed.ty)
-                truth = self.truth(computed.operand)
-                self.conditional(truth, inside, end)
-                self.start_block(inside)
-                self.loops.append(LoopLabels(continue_label: head, break_label: end))
-                self.block(body)
-                self.loops.pop()
-                self.branch(head)
-                self.start_block(end)
+            case repeat_while(condition, body): self.while_loop(condition, body)
             case repeat_for(name, iterable, body): self.for_loop(name, iterable, body)
             case choose(value, arms): self.match_statement(value, arms)
             case leave_loop:
@@ -729,6 +714,71 @@ struct Generator:
                 self.branch(self.loops[self.loops.length - 1].continue_label)
             case nothing: pass
             case loop_invariant(condition): pass
+            case loop_measure(value): self.fail("decreasing must be the first line of a while loop")
+
+    # A `decreasing` measure is checked: at least 0 on entry, and lower but at least 0 after every
+    # step, so a loop the proofs show to end cannot run forever, and one they cannot aborts.
+    function while_loop(mutable self, condition: Expr, body: List[Stmt]):
+        head = self.label("while")
+        inside = self.label("body")
+        end = self.label("done")
+        mutable measure: Optional[Expr] = Optional.missing
+        mutable statements = body
+        if body.length > 0:
+            match body[0].kind:
+                case loop_measure(value):
+                    measure = Optional.present(value)
+                    statements = List[Stmt]()
+                    for i in 1 until body.length:
+                        statements.append(body[i])
+                case _: pass
+        mutable slot = ""
+        mutable next = head
+        match measure:
+            case present(value):
+                slot = self.slot("Int")
+                start = self.expression(value)
+                self.check("Int", start.ty)
+                self.check_measure(start.operand, "")
+                self.out("  store i64 " + start.operand + ", ptr " + slot)
+                next = self.label("measure")
+            case missing: pass
+        self.branch(head)
+        self.start_block(head)
+        computed = self.expression(condition)
+        self.check("Bool", computed.ty)
+        truth = self.truth(computed.operand)
+        self.conditional(truth, inside, end)
+        self.start_block(inside)
+        self.loops.append(LoopLabels(continue_label: next, break_label: end))
+        self.block(statements)
+        self.loops.pop()
+        self.branch(next)
+        match measure:
+            case present(value):
+                self.start_block(next)
+                previous = self.emit("load i64, ptr " + slot)
+                current = self.expression(value)
+                self.check_measure(current.operand, previous)
+                self.out("  store i64 " + current.operand + ", ptr " + slot)
+                self.branch(head)
+            case missing: pass
+        self.start_block(end)
+
+    function check_measure(mutable self, current: String, previous: String):
+        mutable bad = self.emit("icmp slt i64 " + current + ", 0")
+        if previous != "":
+            higher = self.emit("icmp sge i64 " + current + ", " + previous)
+            bad = self.emit("or i1 " + bad + ", " + higher)
+        failed = self.label("measure.failed")
+        fine = self.label("measure.fine")
+        self.conditional(bad, failed, fine)
+        self.start_block(failed)
+        message = self.string_literal("a decreasing measure did not decrease")
+        self.out("  call void @kern_panic(i64 " + message + ")")
+        self.out("  unreachable")
+        self.terminated = true
+        self.start_block(fine)
 
     function bind(mutable self, name: String, is_mutable: Bool, ty: Optional[TypeName], value: Expr, fallback: Optional[Stmt]):
         mutable computed = self.expression(value)

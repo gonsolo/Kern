@@ -348,6 +348,10 @@ struct Parser:
             condition = self.parse_expr()
             self.expect_newline()
             return statement(StmtKind.loop_invariant(condition), line)
+        if self.accept_keyword("decreasing"):
+            measure = self.parse_expr()
+            self.expect_newline()
+            return statement(StmtKind.loop_measure(measure), line)
         if self.is_keyword("if"): return self.parse_if()
         if self.accept_keyword("while"):
             condition = self.parse_expr()

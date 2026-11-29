@@ -57,6 +57,11 @@ external function write(descriptor: Int, text: String) -> Int
 `match` with `case`, `break`, `continue`, `pass`, and a binding or expression followed by
 `otherwise` and a statement, for `Optional` values.
 
+`decreasing measure` as the first line of a `while` body names an `Int` that each step lowers
+and that stays at least 0. It is checked as the loop runs: a measure below 0 on entry, or one
+that does not decrease, aborts (`tests/kern0/measure.kern`, `measure_abort.kern`). So a loop that
+proofs show never aborts also ends.
+
 ## Expressions
 
 Precedence from low to high: `or`, `and`, `not`, comparisons, `until` and `through`, `+ -`,

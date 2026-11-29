@@ -19,9 +19,11 @@ for expected in tests/kern0/*.expected; do
     fi
 done
 
-$kern build tests/kern0/divide_by_zero.kern --root . -o "$work/divide_by_zero" > /dev/null 2>&1
-"$work/divide_by_zero" > /dev/null 2>&1
-if [ $? -eq 101 ]; then pass "abort divide_by_zero"; else fail "abort divide_by_zero"; fi
+for name in divide_by_zero measure_abort; do
+    $kern build "tests/kern0/$name.kern" --root . -o "$work/$name" > /dev/null 2>&1
+    "$work/$name" > /dev/null 2>&1
+    if [ $? -eq 101 ]; then pass "abort $name"; else fail "abort $name"; fi
+done
 
 for file in tests/kern0/basics.kern tests/kern0/proofs.kern tests/kern0/vector_proofs.kern tests/kern0/loop_proofs.kern tests/kern0/partial_proofs.kern tests/kern0/call_proofs.kern tests/kern0/return_proofs.kern tests/kern0/break_proofs.kern tests/kern0/rounding_proofs.kern; do
     if $kern prove "$file" --root . > /dev/null 2>&1; then pass "prove $file"; else fail "prove $file"; fi

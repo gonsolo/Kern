@@ -1,0 +1,12 @@
+# A measure that does not decrease aborts, as the semantics says it fails.
+
+function stuck(n: Int) -> Int:
+    mutable i = 0
+    while i < n:
+        decreasing n
+        i += 1
+    return i
+
+function main(arguments: List[String]) -> Int:
+    print(string(stuck(3)))
+    return 0

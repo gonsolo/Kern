@@ -9,7 +9,7 @@ struct Token:
     line: Int = 0
     column: Int = 0
 
-keywords = List("and", "as", "break", "case", "continue", "do", "else", "enum", "external", "false", "for", "from", "function", "if", "import", "in", "invariant", "match", "mutable", "not", "or", "otherwise", "owned", "pass", "proof", "return", "struct", "theorem", "through", "true", "until", "while", "with")
+keywords = List("and", "as", "break", "case", "continue", "decreasing", "do", "else", "enum", "external", "false", "for", "from", "function", "if", "import", "in", "invariant", "match", "mutable", "not", "or", "otherwise", "owned", "pass", "proof", "return", "struct", "theorem", "through", "true", "until", "while", "with")
 
 # Longest first, so that "->" wins over "-".
 operators = List("==", "!=", "<=", ">=", "->", "+=", "-=", "*=", "/=", "(", ")", "[", "]", ",", ":", ".", "+", "-", "*", "/", "%", "<", ">", "=")
