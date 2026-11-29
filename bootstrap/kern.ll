@@ -2760,51 +2760,57 @@ declare i64 @kern_int_from_float(i64)
 @.string.2707 = private constant [1 x i8] c"("
 @.string.2708 = private constant [1 x i8] c")"
 @.string.2709 = private constant [22 x i8] c"expected an expression"
-@.string.2710 = private constant [1 x i8] c":"
-@.string.2711 = private constant [1 x i8] c":"
-@.string.2712 = private constant [2 x i8] c": "
-@.string.2713 = private constant [0 x i8] c""
-@.string.2714 = private constant [0 x i8] c""
-@.string.2715 = private constant [8 x i8] c"operator"
+@.string.2710 = private constant [37 x i8] c"a decreasing measure did not decrease"
+@.string.2711 = private constant [37 x i8] c"a decreasing measure did not decrease"
+@.string.2712 = private constant [37 x i8] c"a decreasing measure did not decrease"
+@.string.2713 = private constant [37 x i8] c"a decreasing measure did not decrease"
+@.string.2714 = private constant [37 x i8] c"a decreasing measure did not decrease"
+@.string.2715 = private constant [37 x i8] c"a decreasing measure did not decrease"
 @.string.2716 = private constant [1 x i8] c":"
-@.string.2717 = private constant [36 x i8] c"tabs are not allowed for indentation"
-@.string.2718 = private constant [7 x i8] c"newline"
+@.string.2717 = private constant [1 x i8] c":"
+@.string.2718 = private constant [2 x i8] c": "
 @.string.2719 = private constant [0 x i8] c""
-@.string.2720 = private constant [6 x i8] c"indent"
-@.string.2721 = private constant [7 x i8] c"newline"
-@.string.2722 = private constant [6 x i8] c"indent"
-@.string.2723 = private constant [6 x i8] c"dedent"
+@.string.2720 = private constant [0 x i8] c""
+@.string.2721 = private constant [8 x i8] c"operator"
+@.string.2722 = private constant [1 x i8] c":"
+@.string.2723 = private constant [36 x i8] c"tabs are not allowed for indentation"
 @.string.2724 = private constant [7 x i8] c"newline"
 @.string.2725 = private constant [0 x i8] c""
-@.string.2726 = private constant [6 x i8] c"dedent"
-@.string.2727 = private constant [46 x i8] c"indentation does not match any enclosing block"
-@.string.2728 = private constant [19 x i8] c"unterminated string"
-@.string.2729 = private constant [1 x i8] c"\5C"
-@.string.2730 = private constant [1 x i8] c"\22"
-@.string.2731 = private constant [14 x i8] c"unknown escape"
-@.string.2732 = private constant [4 x i8] c"text"
-@.string.2733 = private constant [0 x i8] c""
-@.string.2734 = private constant [1 x i8] c"."
-@.string.2735 = private constant [1 x i8] c"e"
-@.string.2736 = private constant [0 x i8] c""
-@.string.2737 = private constant [5 x i8] c"float"
-@.string.2738 = private constant [7 x i8] c"integer"
+@.string.2726 = private constant [6 x i8] c"indent"
+@.string.2727 = private constant [7 x i8] c"newline"
+@.string.2728 = private constant [6 x i8] c"indent"
+@.string.2729 = private constant [6 x i8] c"dedent"
+@.string.2730 = private constant [7 x i8] c"newline"
+@.string.2731 = private constant [0 x i8] c""
+@.string.2732 = private constant [6 x i8] c"dedent"
+@.string.2733 = private constant [46 x i8] c"indentation does not match any enclosing block"
+@.string.2734 = private constant [19 x i8] c"unterminated string"
+@.string.2735 = private constant [1 x i8] c"\5C"
+@.string.2736 = private constant [1 x i8] c"\22"
+@.string.2737 = private constant [14 x i8] c"unknown escape"
+@.string.2738 = private constant [4 x i8] c"text"
 @.string.2739 = private constant [0 x i8] c""
-@.string.2740 = private constant [10 x i8] c"identifier"
-@.string.2741 = private constant [7 x i8] c"keyword"
-@.string.2742 = private constant [1 x i8] c"("
-@.string.2743 = private constant [1 x i8] c"["
-@.string.2744 = private constant [1 x i8] c")"
-@.string.2745 = private constant [1 x i8] c"]"
-@.string.2746 = private constant [8 x i8] c"operator"
-@.string.2747 = private constant [22 x i8] c"unexpected character '"
-@.string.2748 = private constant [1 x i8] c"'"
-@.string.2749 = private constant [7 x i8] c"newline"
-@.string.2750 = private constant [6 x i8] c"dedent"
-@.string.2751 = private constant [7 x i8] c"newline"
-@.string.2752 = private constant [0 x i8] c""
-@.string.2753 = private constant [6 x i8] c"dedent"
-@.string.2754 = private constant [3 x i8] c"end"
+@.string.2740 = private constant [1 x i8] c"."
+@.string.2741 = private constant [1 x i8] c"e"
+@.string.2742 = private constant [0 x i8] c""
+@.string.2743 = private constant [5 x i8] c"float"
+@.string.2744 = private constant [7 x i8] c"integer"
+@.string.2745 = private constant [0 x i8] c""
+@.string.2746 = private constant [10 x i8] c"identifier"
+@.string.2747 = private constant [7 x i8] c"keyword"
+@.string.2748 = private constant [1 x i8] c"("
+@.string.2749 = private constant [1 x i8] c"["
+@.string.2750 = private constant [1 x i8] c")"
+@.string.2751 = private constant [1 x i8] c"]"
+@.string.2752 = private constant [8 x i8] c"operator"
+@.string.2753 = private constant [22 x i8] c"unexpected character '"
+@.string.2754 = private constant [1 x i8] c"'"
+@.string.2755 = private constant [7 x i8] c"newline"
+@.string.2756 = private constant [6 x i8] c"dedent"
+@.string.2757 = private constant [7 x i8] c"newline"
+@.string.2758 = private constant [0 x i8] c""
+@.string.2759 = private constant [6 x i8] c"dedent"
+@.string.2760 = private constant [3 x i8] c"end"
 
 define internal void @kern_initialise() {
 entry:
@@ -44670,6 +44676,234 @@ end.41:
   ret i64 99
 }
 
+define internal i64 @"k.word_end"(i64 %p0, i64 %p1) {
+entry:
+  %slot1 = alloca i64
+  %slot2 = alloca i64
+  %slot4 = alloca i64
+  %slot8 = alloca i64
+  %slot28 = alloca i64
+  %slot29 = alloca i64
+  store i64 %p0, ptr %slot1
+  store i64 %p1, ptr %slot2
+  %t3 = load i64, ptr %slot2
+  store i64 %t3, ptr %slot4
+  %t9 = load i64, ptr %slot1
+  %t10 = call i64 @kern_string_length(i64 %t9)
+  %t11 = load i64, ptr %slot4
+  %t12 = sub i64 %t10, %t11
+  store i64 %t12, ptr %slot8
+  br label %while.5
+while.5:
+  %t14 = load i64, ptr %slot4
+  %t15 = load i64, ptr %slot1
+  %t16 = call i64 @kern_string_length(i64 %t15)
+  %t17 = icmp slt i64 %t14, %t16
+  %t18 = zext i1 %t17 to i64
+  %t19 = icmp ne i64 %t18, 0
+  br i1 %t19, label %body.6, label %done.7
+body.6:
+  %t20 = load i64, ptr %slot8
+  %t21 = icmp slt i64 %t20, 0
+  br i1 %t21, label %measure.failed.22, label %measure.fine.23
+measure.failed.22:
+  %t24 = call i64 @kern_string_literal(ptr @.string.2710, i64 37)
+  call void @kern_panic(i64 %t24)
+  unreachable
+measure.fine.23:
+  %t25 = load i64, ptr %slot1
+  %t26 = load i64, ptr %slot4
+  %t27 = call i64 @kern_string_byte(i64 %t25, i64 %t26)
+  store i64 %t27, ptr %slot28
+  %t30 = load i64, ptr %slot28
+  %t31 = call i64 @"k.is_letter"(i64 %t30)
+  store i64 %t31, ptr %slot29
+  %t32 = icmp ne i64 %t31, 0
+  br i1 %t32, label %logic.34, label %right.33
+right.33:
+  %t35 = load i64, ptr %slot28
+  %t36 = call i64 @"k.is_digit"(i64 %t35)
+  store i64 %t36, ptr %slot29
+  br label %logic.34
+logic.34:
+  %t37 = load i64, ptr %slot29
+  %t38 = xor i64 %t37, 1
+  %t39 = icmp ne i64 %t38, 0
+  br i1 %t39, label %then.40, label %else.41
+then.40:
+  br label %done.7
+else.41:
+  br label %end.42
+end.42:
+  %t43 = load i64, ptr %slot4
+  %t44 = add i64 %t43, 1
+  store i64 %t44, ptr %slot4
+  br label %measure.13
+measure.13:
+  %t45 = load i64, ptr %slot8
+  %t46 = load i64, ptr %slot1
+  %t47 = call i64 @kern_string_length(i64 %t46)
+  %t48 = load i64, ptr %slot4
+  %t49 = sub i64 %t47, %t48
+  %t50 = icmp sge i64 %t49, %t45
+  br i1 %t50, label %measure.failed.51, label %measure.fine.52
+measure.failed.51:
+  %t53 = call i64 @kern_string_literal(ptr @.string.2711, i64 37)
+  call void @kern_panic(i64 %t53)
+  unreachable
+measure.fine.52:
+  store i64 %t49, ptr %slot8
+  br label %while.5
+done.7:
+  %t54 = load i64, ptr %slot4
+  ret i64 %t54
+}
+
+define internal i64 @"k.run_end"(i64 %p0, i64 %p1, i64 %p2) {
+entry:
+  %slot1 = alloca i64
+  %slot2 = alloca i64
+  %slot3 = alloca i64
+  %slot5 = alloca i64
+  %slot9 = alloca i64
+  %slot15 = alloca i64
+  store i64 %p0, ptr %slot1
+  store i64 %p1, ptr %slot2
+  store i64 %p2, ptr %slot3
+  %t4 = load i64, ptr %slot2
+  store i64 %t4, ptr %slot5
+  %t10 = load i64, ptr %slot1
+  %t11 = call i64 @kern_string_length(i64 %t10)
+  %t12 = load i64, ptr %slot5
+  %t13 = sub i64 %t11, %t12
+  store i64 %t13, ptr %slot9
+  br label %while.6
+while.6:
+  %t16 = load i64, ptr %slot5
+  %t17 = load i64, ptr %slot1
+  %t18 = call i64 @kern_string_length(i64 %t17)
+  %t19 = icmp slt i64 %t16, %t18
+  %t20 = zext i1 %t19 to i64
+  store i64 %t20, ptr %slot15
+  %t21 = icmp ne i64 %t20, 0
+  br i1 %t21, label %right.22, label %logic.23
+right.22:
+  %t24 = load i64, ptr %slot1
+  %t25 = load i64, ptr %slot5
+  %t26 = call i64 @kern_string_byte(i64 %t24, i64 %t25)
+  %t27 = load i64, ptr %slot3
+  %t28 = icmp eq i64 %t26, %t27
+  %t29 = zext i1 %t28 to i64
+  store i64 %t29, ptr %slot15
+  br label %logic.23
+logic.23:
+  %t30 = load i64, ptr %slot15
+  %t31 = icmp ne i64 %t30, 0
+  br i1 %t31, label %body.7, label %done.8
+body.7:
+  %t32 = load i64, ptr %slot9
+  %t33 = icmp slt i64 %t32, 0
+  br i1 %t33, label %measure.failed.34, label %measure.fine.35
+measure.failed.34:
+  %t36 = call i64 @kern_string_literal(ptr @.string.2712, i64 37)
+  call void @kern_panic(i64 %t36)
+  unreachable
+measure.fine.35:
+  %t37 = load i64, ptr %slot5
+  %t38 = add i64 %t37, 1
+  store i64 %t38, ptr %slot5
+  br label %measure.14
+measure.14:
+  %t39 = load i64, ptr %slot9
+  %t40 = load i64, ptr %slot1
+  %t41 = call i64 @kern_string_length(i64 %t40)
+  %t42 = load i64, ptr %slot5
+  %t43 = sub i64 %t41, %t42
+  %t44 = icmp sge i64 %t43, %t39
+  br i1 %t44, label %measure.failed.45, label %measure.fine.46
+measure.failed.45:
+  %t47 = call i64 @kern_string_literal(ptr @.string.2713, i64 37)
+  call void @kern_panic(i64 %t47)
+  unreachable
+measure.fine.46:
+  store i64 %t43, ptr %slot9
+  br label %while.6
+done.8:
+  %t48 = load i64, ptr %slot5
+  ret i64 %t48
+}
+
+define internal i64 @"k.line_end"(i64 %p0, i64 %p1) {
+entry:
+  %slot1 = alloca i64
+  %slot2 = alloca i64
+  %slot4 = alloca i64
+  %slot8 = alloca i64
+  %slot14 = alloca i64
+  store i64 %p0, ptr %slot1
+  store i64 %p1, ptr %slot2
+  %t3 = load i64, ptr %slot2
+  store i64 %t3, ptr %slot4
+  %t9 = load i64, ptr %slot1
+  %t10 = call i64 @kern_string_length(i64 %t9)
+  %t11 = load i64, ptr %slot4
+  %t12 = sub i64 %t10, %t11
+  store i64 %t12, ptr %slot8
+  br label %while.5
+while.5:
+  %t15 = load i64, ptr %slot4
+  %t16 = load i64, ptr %slot1
+  %t17 = call i64 @kern_string_length(i64 %t16)
+  %t18 = icmp slt i64 %t15, %t17
+  %t19 = zext i1 %t18 to i64
+  store i64 %t19, ptr %slot14
+  %t20 = icmp ne i64 %t19, 0
+  br i1 %t20, label %right.21, label %logic.22
+right.21:
+  %t23 = load i64, ptr %slot1
+  %t24 = load i64, ptr %slot4
+  %t25 = call i64 @kern_string_byte(i64 %t23, i64 %t24)
+  %t26 = icmp ne i64 %t25, 10
+  %t27 = zext i1 %t26 to i64
+  store i64 %t27, ptr %slot14
+  br label %logic.22
+logic.22:
+  %t28 = load i64, ptr %slot14
+  %t29 = icmp ne i64 %t28, 0
+  br i1 %t29, label %body.6, label %done.7
+body.6:
+  %t30 = load i64, ptr %slot8
+  %t31 = icmp slt i64 %t30, 0
+  br i1 %t31, label %measure.failed.32, label %measure.fine.33
+measure.failed.32:
+  %t34 = call i64 @kern_string_literal(ptr @.string.2714, i64 37)
+  call void @kern_panic(i64 %t34)
+  unreachable
+measure.fine.33:
+  %t35 = load i64, ptr %slot4
+  %t36 = add i64 %t35, 1
+  store i64 %t36, ptr %slot4
+  br label %measure.13
+measure.13:
+  %t37 = load i64, ptr %slot8
+  %t38 = load i64, ptr %slot1
+  %t39 = call i64 @kern_string_length(i64 %t38)
+  %t40 = load i64, ptr %slot4
+  %t41 = sub i64 %t39, %t40
+  %t42 = icmp sge i64 %t41, %t37
+  br i1 %t42, label %measure.failed.43, label %measure.fine.44
+measure.failed.43:
+  %t45 = call i64 @kern_string_literal(ptr @.string.2715, i64 37)
+  call void @kern_panic(i64 %t45)
+  unreachable
+measure.fine.44:
+  store i64 %t41, ptr %slot8
+  br label %while.5
+done.7:
+  %t46 = load i64, ptr %slot4
+  ret i64 %t46
+}
+
 define internal i64 @"k.Lexer.fail"(i64 %p0, i64 %p1, i64 %p2) {
 entry:
   %slot1 = alloca i64
@@ -44682,7 +44916,7 @@ entry:
   %t5 = inttoptr i64 %t4 to ptr
   %t6 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t5, i32 0, i32 1
   %t7 = load i64, ptr %t6
-  %t8 = call i64 @kern_string_literal(ptr @.string.2710, i64 1)
+  %t8 = call i64 @kern_string_literal(ptr @.string.2716, i64 1)
   %t9 = call i64 @kern_string_concat(i64 %t7, i64 %t8)
   %t10 = load i64, ptr %slot1
   %t11 = inttoptr i64 %t10 to ptr
@@ -44690,12 +44924,12 @@ entry:
   %t13 = load i64, ptr %t12
   %t14 = call i64 @kern_string_from_int(i64 %t13)
   %t15 = call i64 @kern_string_concat(i64 %t9, i64 %t14)
-  %t16 = call i64 @kern_string_literal(ptr @.string.2711, i64 1)
+  %t16 = call i64 @kern_string_literal(ptr @.string.2717, i64 1)
   %t17 = call i64 @kern_string_concat(i64 %t15, i64 %t16)
   %t18 = load i64, ptr %slot2
   %t19 = call i64 @kern_string_from_int(i64 %t18)
   %t20 = call i64 @kern_string_concat(i64 %t17, i64 %t19)
-  %t21 = call i64 @kern_string_literal(ptr @.string.2712, i64 2)
+  %t21 = call i64 @kern_string_literal(ptr @.string.2718, i64 2)
   %t22 = call i64 @kern_string_concat(i64 %t20, i64 %t21)
   %t23 = load i64, ptr %slot3
   %t24 = call i64 @kern_string_concat(i64 %t22, i64 %t23)
@@ -44717,7 +44951,7 @@ entry:
   %t6 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t5, i32 0, i32 2
   %t7 = load i64, ptr %t6
   %t8 = load i64, ptr %slot2
-  %t9 = call i64 @kern_string_literal(ptr @.string.2713, i64 0)
+  %t9 = call i64 @kern_string_literal(ptr @.string.2719, i64 0)
   %t10 = load i64, ptr %slot1
   %t11 = inttoptr i64 %t10 to ptr
   %t12 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t11, i32 0, i32 6
@@ -44755,7 +44989,7 @@ entry:
   %t9 = icmp ne i64 %t8, 0
   br i1 %t9, label %then.10, label %else.11
 then.10:
-  %t13 = call i64 @kern_string_literal(ptr @.string.2714, i64 0)
+  %t13 = call i64 @kern_string_literal(ptr @.string.2720, i64 0)
   ret i64 %t13
 else.11:
   br label %end.12
@@ -44813,7 +45047,7 @@ end.12:
   %t27 = inttoptr i64 %t26 to ptr
   %t28 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t27, i32 0, i32 0
   %t29 = load i64, ptr %t28
-  %t30 = call i64 @kern_string_literal(ptr @.string.2715, i64 8)
+  %t30 = call i64 @kern_string_literal(ptr @.string.2721, i64 8)
   %t31 = call i64 @kern_string_compare(i64 %t29, i64 %t30)
   %t32 = icmp eq i64 %t31, 0
   %t33 = zext i1 %t32 to i64
@@ -44825,7 +45059,7 @@ right.35:
   %t38 = inttoptr i64 %t37 to ptr
   %t39 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t38, i32 0, i32 1
   %t40 = load i64, ptr %t39
-  %t41 = call i64 @kern_string_literal(ptr @.string.2716, i64 1)
+  %t41 = call i64 @kern_string_literal(ptr @.string.2722, i64 1)
   %t42 = call i64 @kern_string_compare(i64 %t40, i64 %t41)
   %t43 = icmp eq i64 %t42, 0
   %t44 = zext i1 %t43 to i64
@@ -44869,461 +45103,411 @@ end.14:
 define internal i64 @"k.Lexer.line_start_tokens"(i64 %p0) {
 entry:
   %slot1 = alloca i64
-  %slot6 = alloca i64
-  %slot12 = alloca i64
-  %slot16 = alloca i64
-  %slot36 = alloca i64
-  %slot67 = alloca i64
-  %slot68 = alloca i64
-  %slot97 = alloca i64
-  %slot98 = alloca i64
-  %slot115 = alloca i64
-  %slot160 = alloca i64
-  %slot186 = alloca i64
-  %slot189 = alloca i64
-  %slot233 = alloca i64
-  %slot234 = alloca i64
-  %slot235 = alloca i64
-  %slot236 = alloca i64
+  %slot11 = alloca i64
+  %slot17 = alloca i64
+  %slot18 = alloca i64
+  %slot49 = alloca i64
+  %slot50 = alloca i64
+  %slot79 = alloca i64
+  %slot80 = alloca i64
+  %slot125 = alloca i64
+  %slot151 = alloca i64
+  %slot154 = alloca i64
+  %slot198 = alloca i64
+  %slot199 = alloca i64
+  %slot200 = alloca i64
+  %slot201 = alloca i64
   store i64 %p0, ptr %slot1
   %t2 = load i64, ptr %slot1
   %t3 = inttoptr i64 %t2 to ptr
-  %t4 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t3, i32 0, i32 5
+  %t4 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t3, i32 0, i32 0
   %t5 = load i64, ptr %t4
-  store i64 %t5, ptr %slot6
-  %t7 = load i64, ptr %slot1
-  %t8 = inttoptr i64 %t7 to ptr
-  %t9 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t8, i32 0, i32 0
-  %t10 = load i64, ptr %t9
-  %t11 = call i64 @kern_string_length(i64 %t10)
-  store i64 %t11, ptr %slot12
-  br label %while.13
-while.13:
-  %t17 = load i64, ptr %slot6
-  %t18 = load i64, ptr %slot12
-  %t19 = icmp slt i64 %t17, %t18
-  %t20 = zext i1 %t19 to i64
-  store i64 %t20, ptr %slot16
-  %t21 = icmp ne i64 %t20, 0
-  br i1 %t21, label %right.22, label %logic.23
-right.22:
-  %t24 = load i64, ptr %slot1
-  %t25 = inttoptr i64 %t24 to ptr
-  %t26 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t25, i32 0, i32 0
-  %t27 = load i64, ptr %t26
-  %t28 = load i64, ptr %slot6
-  %t29 = call i64 @kern_string_byte(i64 %t27, i64 %t28)
-  %t30 = icmp eq i64 %t29, 32
-  %t31 = zext i1 %t30 to i64
-  store i64 %t31, ptr %slot16
-  br label %logic.23
-logic.23:
-  %t32 = load i64, ptr %slot16
-  %t33 = icmp ne i64 %t32, 0
-  br i1 %t33, label %body.14, label %done.15
-body.14:
-  %t34 = load i64, ptr %slot6
-  %t35 = add i64 %t34, 1
-  store i64 %t35, ptr %slot6
-  br label %while.13
-done.15:
-  %t37 = load i64, ptr %slot6
-  %t38 = load i64, ptr %slot12
-  %t39 = icmp slt i64 %t37, %t38
-  %t40 = zext i1 %t39 to i64
-  store i64 %t40, ptr %slot36
-  %t41 = icmp ne i64 %t40, 0
-  br i1 %t41, label %right.42, label %logic.43
-right.42:
-  %t44 = load i64, ptr %slot1
-  %t45 = inttoptr i64 %t44 to ptr
-  %t46 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t45, i32 0, i32 0
-  %t47 = load i64, ptr %t46
-  %t48 = load i64, ptr %slot6
-  %t49 = call i64 @kern_string_byte(i64 %t47, i64 %t48)
-  %t50 = icmp eq i64 %t49, 9
-  %t51 = zext i1 %t50 to i64
-  store i64 %t51, ptr %slot36
-  br label %logic.43
-logic.43:
-  %t52 = load i64, ptr %slot36
-  %t53 = icmp ne i64 %t52, 0
-  br i1 %t53, label %then.54, label %else.55
-then.54:
-  %t57 = load i64, ptr %slot1
-  %t58 = load i64, ptr %slot6
-  %t59 = load i64, ptr %slot1
-  %t60 = inttoptr i64 %t59 to ptr
-  %t61 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t60, i32 0, i32 7
-  %t62 = load i64, ptr %t61
-  %t63 = sub i64 %t58, %t62
-  %t64 = add i64 %t63, 1
-  %t65 = call i64 @kern_string_literal(ptr @.string.2717, i64 36)
-  %t66 = call i64 @"k.Lexer.fail"(i64 %t57, i64 %t64, i64 %t65)
-  br label %end.56
-else.55:
-  br label %end.56
-end.56:
-  %t69 = load i64, ptr %slot6
-  %t70 = load i64, ptr %slot12
-  %t71 = icmp sge i64 %t69, %t70
-  %t72 = zext i1 %t71 to i64
-  store i64 %t72, ptr %slot68
-  %t73 = icmp ne i64 %t72, 0
-  br i1 %t73, label %logic.75, label %right.74
-right.74:
-  %t76 = load i64, ptr %slot1
-  %t77 = inttoptr i64 %t76 to ptr
-  %t78 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t77, i32 0, i32 0
-  %t79 = load i64, ptr %t78
-  %t80 = load i64, ptr %slot6
-  %t81 = call i64 @kern_string_byte(i64 %t79, i64 %t80)
-  %t82 = icmp eq i64 %t81, 10
-  %t83 = zext i1 %t82 to i64
-  store i64 %t83, ptr %slot68
-  br label %logic.75
-logic.75:
-  %t84 = load i64, ptr %slot68
-  store i64 %t84, ptr %slot67
-  %t85 = icmp ne i64 %t84, 0
-  br i1 %t85, label %logic.87, label %right.86
-right.86:
-  %t88 = load i64, ptr %slot1
-  %t89 = inttoptr i64 %t88 to ptr
-  %t90 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t89, i32 0, i32 0
-  %t91 = load i64, ptr %t90
-  %t92 = load i64, ptr %slot6
-  %t93 = call i64 @kern_string_byte(i64 %t91, i64 %t92)
-  %t94 = icmp eq i64 %t93, 35
-  %t95 = zext i1 %t94 to i64
-  store i64 %t95, ptr %slot67
-  br label %logic.87
-logic.87:
-  %t96 = load i64, ptr %slot67
-  store i64 %t96, ptr %slot97
-  %t99 = load i64, ptr %slot97
-  store i64 %t99, ptr %slot98
-  %t100 = icmp ne i64 %t99, 0
-  br i1 %t100, label %right.101, label %logic.102
-right.101:
-  %t103 = load i64, ptr %slot6
-  %t104 = load i64, ptr %slot12
-  %t105 = icmp slt i64 %t103, %t104
-  %t106 = zext i1 %t105 to i64
-  store i64 %t106, ptr %slot98
-  br label %logic.102
-logic.102:
-  %t107 = load i64, ptr %slot98
-  %t108 = icmp ne i64 %t107, 0
-  br i1 %t108, label %then.109, label %else.110
-then.109:
-  br label %while.112
-while.112:
-  %t116 = load i64, ptr %slot6
-  %t117 = load i64, ptr %slot12
-  %t118 = icmp slt i64 %t116, %t117
-  %t119 = zext i1 %t118 to i64
-  store i64 %t119, ptr %slot115
-  %t120 = icmp ne i64 %t119, 0
-  br i1 %t120, label %right.121, label %logic.122
-right.121:
-  %t123 = load i64, ptr %slot1
-  %t124 = inttoptr i64 %t123 to ptr
-  %t125 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t124, i32 0, i32 0
-  %t126 = load i64, ptr %t125
-  %t127 = load i64, ptr %slot6
-  %t128 = call i64 @kern_string_byte(i64 %t126, i64 %t127)
-  %t129 = icmp ne i64 %t128, 10
-  %t130 = zext i1 %t129 to i64
-  store i64 %t130, ptr %slot115
-  br label %logic.122
-logic.122:
-  %t131 = load i64, ptr %slot115
-  %t132 = icmp ne i64 %t131, 0
-  br i1 %t132, label %body.113, label %done.114
-body.113:
-  %t133 = load i64, ptr %slot6
-  %t134 = add i64 %t133, 1
-  store i64 %t134, ptr %slot6
-  br label %while.112
-done.114:
-  %t135 = load i64, ptr %slot6
-  %t136 = load i64, ptr %slot12
-  %t137 = icmp slt i64 %t135, %t136
-  %t138 = zext i1 %t137 to i64
-  %t139 = icmp ne i64 %t138, 0
-  br i1 %t139, label %then.140, label %else.141
-then.140:
-  %t143 = load i64, ptr %slot6
-  %t144 = add i64 %t143, 1
-  store i64 %t144, ptr %slot6
-  %t145 = load i64, ptr %slot1
-  %t146 = inttoptr i64 %t145 to ptr
-  %t147 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t146, i32 0, i32 6
-  %t148 = load i64, ptr %t147
-  %t149 = add i64 %t148, 1
-  store i64 %t149, ptr %t147
-  %t150 = load i64, ptr %slot6
-  %t151 = load i64, ptr %slot1
-  %t152 = inttoptr i64 %t151 to ptr
-  %t153 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t152, i32 0, i32 7
-  %t154 = load i64, ptr %t153
-  store i64 %t150, ptr %t153
-  br label %end.142
-else.141:
-  br label %end.142
-end.142:
-  %t155 = load i64, ptr %slot6
-  %t156 = load i64, ptr %slot1
-  %t157 = inttoptr i64 %t156 to ptr
-  %t158 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t157, i32 0, i32 5
-  %t159 = load i64, ptr %t158
-  store i64 %t155, ptr %t158
+  %t6 = load i64, ptr %slot1
+  %t7 = inttoptr i64 %t6 to ptr
+  %t8 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t7, i32 0, i32 5
+  %t9 = load i64, ptr %t8
+  %t10 = call i64 @"k.run_end"(i64 %t5, i64 %t9, i64 32)
+  store i64 %t10, ptr %slot11
+  %t12 = load i64, ptr %slot1
+  %t13 = inttoptr i64 %t12 to ptr
+  %t14 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t13, i32 0, i32 0
+  %t15 = load i64, ptr %t14
+  %t16 = call i64 @kern_string_length(i64 %t15)
+  store i64 %t16, ptr %slot17
+  %t19 = load i64, ptr %slot11
+  %t20 = load i64, ptr %slot17
+  %t21 = icmp slt i64 %t19, %t20
+  %t22 = zext i1 %t21 to i64
+  store i64 %t22, ptr %slot18
+  %t23 = icmp ne i64 %t22, 0
+  br i1 %t23, label %right.24, label %logic.25
+right.24:
+  %t26 = load i64, ptr %slot1
+  %t27 = inttoptr i64 %t26 to ptr
+  %t28 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t27, i32 0, i32 0
+  %t29 = load i64, ptr %t28
+  %t30 = load i64, ptr %slot11
+  %t31 = call i64 @kern_string_byte(i64 %t29, i64 %t30)
+  %t32 = icmp eq i64 %t31, 9
+  %t33 = zext i1 %t32 to i64
+  store i64 %t33, ptr %slot18
+  br label %logic.25
+logic.25:
+  %t34 = load i64, ptr %slot18
+  %t35 = icmp ne i64 %t34, 0
+  br i1 %t35, label %then.36, label %else.37
+then.36:
+  %t39 = load i64, ptr %slot1
+  %t40 = load i64, ptr %slot11
+  %t41 = load i64, ptr %slot1
+  %t42 = inttoptr i64 %t41 to ptr
+  %t43 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t42, i32 0, i32 7
+  %t44 = load i64, ptr %t43
+  %t45 = sub i64 %t40, %t44
+  %t46 = add i64 %t45, 1
+  %t47 = call i64 @kern_string_literal(ptr @.string.2723, i64 36)
+  %t48 = call i64 @"k.Lexer.fail"(i64 %t39, i64 %t46, i64 %t47)
+  br label %end.38
+else.37:
+  br label %end.38
+end.38:
+  %t51 = load i64, ptr %slot11
+  %t52 = load i64, ptr %slot17
+  %t53 = icmp sge i64 %t51, %t52
+  %t54 = zext i1 %t53 to i64
+  store i64 %t54, ptr %slot50
+  %t55 = icmp ne i64 %t54, 0
+  br i1 %t55, label %logic.57, label %right.56
+right.56:
+  %t58 = load i64, ptr %slot1
+  %t59 = inttoptr i64 %t58 to ptr
+  %t60 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t59, i32 0, i32 0
+  %t61 = load i64, ptr %t60
+  %t62 = load i64, ptr %slot11
+  %t63 = call i64 @kern_string_byte(i64 %t61, i64 %t62)
+  %t64 = icmp eq i64 %t63, 10
+  %t65 = zext i1 %t64 to i64
+  store i64 %t65, ptr %slot50
+  br label %logic.57
+logic.57:
+  %t66 = load i64, ptr %slot50
+  store i64 %t66, ptr %slot49
+  %t67 = icmp ne i64 %t66, 0
+  br i1 %t67, label %logic.69, label %right.68
+right.68:
+  %t70 = load i64, ptr %slot1
+  %t71 = inttoptr i64 %t70 to ptr
+  %t72 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t71, i32 0, i32 0
+  %t73 = load i64, ptr %t72
+  %t74 = load i64, ptr %slot11
+  %t75 = call i64 @kern_string_byte(i64 %t73, i64 %t74)
+  %t76 = icmp eq i64 %t75, 35
+  %t77 = zext i1 %t76 to i64
+  store i64 %t77, ptr %slot49
+  br label %logic.69
+logic.69:
+  %t78 = load i64, ptr %slot49
+  store i64 %t78, ptr %slot79
+  %t81 = load i64, ptr %slot79
+  store i64 %t81, ptr %slot80
+  %t82 = icmp ne i64 %t81, 0
+  br i1 %t82, label %right.83, label %logic.84
+right.83:
+  %t85 = load i64, ptr %slot11
+  %t86 = load i64, ptr %slot17
+  %t87 = icmp slt i64 %t85, %t86
+  %t88 = zext i1 %t87 to i64
+  store i64 %t88, ptr %slot80
+  br label %logic.84
+logic.84:
+  %t89 = load i64, ptr %slot80
+  %t90 = icmp ne i64 %t89, 0
+  br i1 %t90, label %then.91, label %else.92
+then.91:
+  %t94 = load i64, ptr %slot1
+  %t95 = inttoptr i64 %t94 to ptr
+  %t96 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t95, i32 0, i32 0
+  %t97 = load i64, ptr %t96
+  %t98 = load i64, ptr %slot11
+  %t99 = call i64 @"k.line_end"(i64 %t97, i64 %t98)
+  store i64 %t99, ptr %slot11
+  %t100 = load i64, ptr %slot11
+  %t101 = load i64, ptr %slot17
+  %t102 = icmp slt i64 %t100, %t101
+  %t103 = zext i1 %t102 to i64
+  %t104 = icmp ne i64 %t103, 0
+  br i1 %t104, label %then.105, label %else.106
+then.105:
+  %t108 = load i64, ptr %slot11
+  %t109 = add i64 %t108, 1
+  store i64 %t109, ptr %slot11
+  %t110 = load i64, ptr %slot1
+  %t111 = inttoptr i64 %t110 to ptr
+  %t112 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t111, i32 0, i32 6
+  %t113 = load i64, ptr %t112
+  %t114 = add i64 %t113, 1
+  store i64 %t114, ptr %t112
+  %t115 = load i64, ptr %slot11
+  %t116 = load i64, ptr %slot1
+  %t117 = inttoptr i64 %t116 to ptr
+  %t118 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t117, i32 0, i32 7
+  %t119 = load i64, ptr %t118
+  store i64 %t115, ptr %t118
+  br label %end.107
+else.106:
+  br label %end.107
+end.107:
+  %t120 = load i64, ptr %slot11
+  %t121 = load i64, ptr %slot1
+  %t122 = inttoptr i64 %t121 to ptr
+  %t123 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t122, i32 0, i32 5
+  %t124 = load i64, ptr %t123
+  store i64 %t120, ptr %t123
   ret i64 1
-else.110:
-  br label %end.111
-end.111:
-  store i64 0, ptr %slot160
-  %t161 = load i64, ptr %slot6
-  %t162 = load i64, ptr %slot12
-  %t163 = icmp slt i64 %t161, %t162
-  %t164 = zext i1 %t163 to i64
+else.92:
+  br label %end.93
+end.93:
+  store i64 0, ptr %slot125
+  %t126 = load i64, ptr %slot11
+  %t127 = load i64, ptr %slot17
+  %t128 = icmp slt i64 %t126, %t127
+  %t129 = zext i1 %t128 to i64
+  %t130 = icmp ne i64 %t129, 0
+  br i1 %t130, label %then.131, label %else.132
+then.131:
+  %t134 = load i64, ptr %slot11
+  %t135 = load i64, ptr %slot1
+  %t136 = inttoptr i64 %t135 to ptr
+  %t137 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t136, i32 0, i32 7
+  %t138 = load i64, ptr %t137
+  %t139 = sub i64 %t134, %t138
+  store i64 %t139, ptr %slot125
+  br label %end.133
+else.132:
+  br label %end.133
+end.133:
+  %t140 = load i64, ptr %slot1
+  %t141 = inttoptr i64 %t140 to ptr
+  %t142 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t141, i32 0, i32 3
+  %t143 = load i64, ptr %t142
+  %t144 = load i64, ptr %slot1
+  %t145 = inttoptr i64 %t144 to ptr
+  %t146 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t145, i32 0, i32 3
+  %t147 = load i64, ptr %t146
+  %t148 = call i64 @kern_list_length(i64 %t147)
+  %t149 = sub i64 %t148, 1
+  %t150 = call i64 @kern_list_get(i64 %t143, i64 %t149)
+  store i64 %t150, ptr %slot151
+  %t152 = load i64, ptr %slot125
+  %t153 = add i64 %t152, 1
+  store i64 %t153, ptr %slot154
+  %t155 = load i64, ptr %slot125
+  %t156 = load i64, ptr %slot151
+  %t157 = icmp sgt i64 %t155, %t156
+  %t158 = zext i1 %t157 to i64
+  %t159 = icmp ne i64 %t158, 0
+  br i1 %t159, label %then.160, label %else.161
+then.160:
+  %t163 = load i64, ptr %slot1
+  %t164 = call i64 @"k.Lexer.last_is_colon"(i64 %t163)
   %t165 = icmp ne i64 %t164, 0
   br i1 %t165, label %then.166, label %else.167
 then.166:
-  %t169 = load i64, ptr %slot6
-  %t170 = load i64, ptr %slot1
-  %t171 = inttoptr i64 %t170 to ptr
-  %t172 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t171, i32 0, i32 7
-  %t173 = load i64, ptr %t172
-  %t174 = sub i64 %t169, %t173
-  store i64 %t174, ptr %slot160
+  %t169 = load i64, ptr %slot1
+  %t170 = inttoptr i64 %t169 to ptr
+  %t171 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t170, i32 0, i32 3
+  %t172 = load i64, ptr %t171
+  %t173 = load i64, ptr %slot125
+  call void @kern_list_append(i64 %t172, i64 %t173)
+  %t174 = load i64, ptr %slot1
+  %t175 = inttoptr i64 %t174 to ptr
+  %t176 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t175, i32 0, i32 2
+  %t177 = load i64, ptr %t176
+  %t178 = call i64 @kern_string_literal(ptr @.string.2724, i64 7)
+  %t179 = call i64 @kern_string_literal(ptr @.string.2725, i64 0)
+  %t180 = load i64, ptr %slot1
+  %t181 = inttoptr i64 %t180 to ptr
+  %t182 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t181, i32 0, i32 6
+  %t183 = load i64, ptr %t182
+  %t184 = call i64 @kern_allocate(i64 48)
+  %t185 = inttoptr i64 %t184 to ptr
+  %t186 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t185, i32 0, i32 0
+  store i64 %t178, ptr %t186
+  %t187 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t185, i32 0, i32 1
+  store i64 %t179, ptr %t187
+  %t188 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t185, i32 0, i32 2
+  store i64 0, ptr %t188
+  %t189 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t185, i32 0, i32 3
+  store i64 0, ptr %t189
+  %t190 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t185, i32 0, i32 4
+  store i64 %t183, ptr %t190
+  %t191 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t185, i32 0, i32 5
+  store i64 1, ptr %t191
+  call void @kern_list_append(i64 %t177, i64 %t184)
+  %t192 = load i64, ptr %slot1
+  %t193 = call i64 @kern_string_literal(ptr @.string.2726, i64 6)
+  %t194 = load i64, ptr %slot154
+  %t195 = call i64 @"k.Lexer.add"(i64 %t192, i64 %t193, i64 %t194)
   br label %end.168
 else.167:
   br label %end.168
 end.168:
-  %t175 = load i64, ptr %slot1
-  %t176 = inttoptr i64 %t175 to ptr
-  %t177 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t176, i32 0, i32 3
-  %t178 = load i64, ptr %t177
-  %t179 = load i64, ptr %slot1
-  %t180 = inttoptr i64 %t179 to ptr
-  %t181 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t180, i32 0, i32 3
-  %t182 = load i64, ptr %t181
-  %t183 = call i64 @kern_list_length(i64 %t182)
-  %t184 = sub i64 %t183, 1
-  %t185 = call i64 @kern_list_get(i64 %t178, i64 %t184)
-  store i64 %t185, ptr %slot186
-  %t187 = load i64, ptr %slot160
-  %t188 = add i64 %t187, 1
-  store i64 %t188, ptr %slot189
-  %t190 = load i64, ptr %slot160
-  %t191 = load i64, ptr %slot186
-  %t192 = icmp sgt i64 %t190, %t191
-  %t193 = zext i1 %t192 to i64
-  %t194 = icmp ne i64 %t193, 0
-  br i1 %t194, label %then.195, label %else.196
-then.195:
-  %t198 = load i64, ptr %slot1
-  %t199 = call i64 @"k.Lexer.last_is_colon"(i64 %t198)
-  %t200 = icmp ne i64 %t199, 0
-  br i1 %t200, label %then.201, label %else.202
-then.201:
-  %t204 = load i64, ptr %slot1
-  %t205 = inttoptr i64 %t204 to ptr
-  %t206 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t205, i32 0, i32 3
-  %t207 = load i64, ptr %t206
-  %t208 = load i64, ptr %slot160
-  call void @kern_list_append(i64 %t207, i64 %t208)
-  %t209 = load i64, ptr %slot1
-  %t210 = inttoptr i64 %t209 to ptr
-  %t211 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t210, i32 0, i32 2
-  %t212 = load i64, ptr %t211
-  %t213 = call i64 @kern_string_literal(ptr @.string.2718, i64 7)
-  %t214 = call i64 @kern_string_literal(ptr @.string.2719, i64 0)
-  %t215 = load i64, ptr %slot1
-  %t216 = inttoptr i64 %t215 to ptr
-  %t217 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t216, i32 0, i32 6
-  %t218 = load i64, ptr %t217
-  %t219 = call i64 @kern_allocate(i64 48)
-  %t220 = inttoptr i64 %t219 to ptr
-  %t221 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t220, i32 0, i32 0
-  store i64 %t213, ptr %t221
-  %t222 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t220, i32 0, i32 1
-  store i64 %t214, ptr %t222
-  %t223 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t220, i32 0, i32 2
-  store i64 0, ptr %t223
-  %t224 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t220, i32 0, i32 3
-  store i64 0, ptr %t224
-  %t225 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t220, i32 0, i32 4
-  store i64 %t218, ptr %t225
-  %t226 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t220, i32 0, i32 5
-  store i64 1, ptr %t226
-  call void @kern_list_append(i64 %t212, i64 %t219)
-  %t227 = load i64, ptr %slot1
-  %t228 = call i64 @kern_string_literal(ptr @.string.2720, i64 6)
-  %t229 = load i64, ptr %slot189
-  %t230 = call i64 @"k.Lexer.add"(i64 %t227, i64 %t228, i64 %t229)
-  br label %end.203
-else.202:
-  br label %end.203
-end.203:
-  br label %end.197
-else.196:
-  %t231 = load i64, ptr %slot1
-  %t232 = call i64 @"k.Lexer.last_kind"(i64 %t231)
-  store i64 %t232, ptr %slot233
-  %t237 = load i64, ptr %slot1
-  %t238 = inttoptr i64 %t237 to ptr
-  %t239 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t238, i32 0, i32 2
-  %t240 = load i64, ptr %t239
-  %t241 = call i64 @kern_list_length(i64 %t240)
-  %t242 = icmp sgt i64 %t241, 0
-  %t243 = zext i1 %t242 to i64
-  store i64 %t243, ptr %slot236
-  %t244 = icmp ne i64 %t243, 0
-  br i1 %t244, label %right.245, label %logic.246
-right.245:
-  %t247 = load i64, ptr %slot233
-  %t248 = call i64 @kern_string_literal(ptr @.string.2721, i64 7)
-  %t249 = call i64 @kern_string_compare(i64 %t247, i64 %t248)
-  %t250 = icmp ne i64 %t249, 0
-  %t251 = zext i1 %t250 to i64
-  store i64 %t251, ptr %slot236
-  br label %logic.246
-logic.246:
-  %t252 = load i64, ptr %slot236
-  store i64 %t252, ptr %slot235
-  %t253 = icmp ne i64 %t252, 0
-  br i1 %t253, label %right.254, label %logic.255
-right.254:
-  %t256 = load i64, ptr %slot233
-  %t257 = call i64 @kern_string_literal(ptr @.string.2722, i64 6)
-  %t258 = call i64 @kern_string_compare(i64 %t256, i64 %t257)
-  %t259 = icmp ne i64 %t258, 0
-  %t260 = zext i1 %t259 to i64
-  store i64 %t260, ptr %slot235
-  br label %logic.255
-logic.255:
-  %t261 = load i64, ptr %slot235
-  store i64 %t261, ptr %slot234
-  %t262 = icmp ne i64 %t261, 0
-  br i1 %t262, label %right.263, label %logic.264
-right.263:
-  %t265 = load i64, ptr %slot233
-  %t266 = call i64 @kern_string_literal(ptr @.string.2723, i64 6)
-  %t267 = call i64 @kern_string_compare(i64 %t265, i64 %t266)
-  %t268 = icmp ne i64 %t267, 0
-  %t269 = zext i1 %t268 to i64
-  store i64 %t269, ptr %slot234
-  br label %logic.264
-logic.264:
-  %t270 = load i64, ptr %slot234
-  %t271 = icmp ne i64 %t270, 0
-  br i1 %t271, label %then.272, label %else.273
-then.272:
-  %t275 = load i64, ptr %slot1
-  %t276 = inttoptr i64 %t275 to ptr
-  %t277 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t276, i32 0, i32 2
-  %t278 = load i64, ptr %t277
-  %t279 = call i64 @kern_string_literal(ptr @.string.2724, i64 7)
-  %t280 = call i64 @kern_string_literal(ptr @.string.2725, i64 0)
+  br label %end.162
+else.161:
+  %t196 = load i64, ptr %slot1
+  %t197 = call i64 @"k.Lexer.last_kind"(i64 %t196)
+  store i64 %t197, ptr %slot198
+  %t202 = load i64, ptr %slot1
+  %t203 = inttoptr i64 %t202 to ptr
+  %t204 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t203, i32 0, i32 2
+  %t205 = load i64, ptr %t204
+  %t206 = call i64 @kern_list_length(i64 %t205)
+  %t207 = icmp sgt i64 %t206, 0
+  %t208 = zext i1 %t207 to i64
+  store i64 %t208, ptr %slot201
+  %t209 = icmp ne i64 %t208, 0
+  br i1 %t209, label %right.210, label %logic.211
+right.210:
+  %t212 = load i64, ptr %slot198
+  %t213 = call i64 @kern_string_literal(ptr @.string.2727, i64 7)
+  %t214 = call i64 @kern_string_compare(i64 %t212, i64 %t213)
+  %t215 = icmp ne i64 %t214, 0
+  %t216 = zext i1 %t215 to i64
+  store i64 %t216, ptr %slot201
+  br label %logic.211
+logic.211:
+  %t217 = load i64, ptr %slot201
+  store i64 %t217, ptr %slot200
+  %t218 = icmp ne i64 %t217, 0
+  br i1 %t218, label %right.219, label %logic.220
+right.219:
+  %t221 = load i64, ptr %slot198
+  %t222 = call i64 @kern_string_literal(ptr @.string.2728, i64 6)
+  %t223 = call i64 @kern_string_compare(i64 %t221, i64 %t222)
+  %t224 = icmp ne i64 %t223, 0
+  %t225 = zext i1 %t224 to i64
+  store i64 %t225, ptr %slot200
+  br label %logic.220
+logic.220:
+  %t226 = load i64, ptr %slot200
+  store i64 %t226, ptr %slot199
+  %t227 = icmp ne i64 %t226, 0
+  br i1 %t227, label %right.228, label %logic.229
+right.228:
+  %t230 = load i64, ptr %slot198
+  %t231 = call i64 @kern_string_literal(ptr @.string.2729, i64 6)
+  %t232 = call i64 @kern_string_compare(i64 %t230, i64 %t231)
+  %t233 = icmp ne i64 %t232, 0
+  %t234 = zext i1 %t233 to i64
+  store i64 %t234, ptr %slot199
+  br label %logic.229
+logic.229:
+  %t235 = load i64, ptr %slot199
+  %t236 = icmp ne i64 %t235, 0
+  br i1 %t236, label %then.237, label %else.238
+then.237:
+  %t240 = load i64, ptr %slot1
+  %t241 = inttoptr i64 %t240 to ptr
+  %t242 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t241, i32 0, i32 2
+  %t243 = load i64, ptr %t242
+  %t244 = call i64 @kern_string_literal(ptr @.string.2730, i64 7)
+  %t245 = call i64 @kern_string_literal(ptr @.string.2731, i64 0)
+  %t246 = load i64, ptr %slot1
+  %t247 = inttoptr i64 %t246 to ptr
+  %t248 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t247, i32 0, i32 6
+  %t249 = load i64, ptr %t248
+  %t250 = call i64 @kern_allocate(i64 48)
+  %t251 = inttoptr i64 %t250 to ptr
+  %t252 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t251, i32 0, i32 0
+  store i64 %t244, ptr %t252
+  %t253 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t251, i32 0, i32 1
+  store i64 %t245, ptr %t253
+  %t254 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t251, i32 0, i32 2
+  store i64 0, ptr %t254
+  %t255 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t251, i32 0, i32 3
+  store i64 0, ptr %t255
+  %t256 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t251, i32 0, i32 4
+  store i64 %t249, ptr %t256
+  %t257 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t251, i32 0, i32 5
+  store i64 1, ptr %t257
+  call void @kern_list_append(i64 %t243, i64 %t250)
+  br label %end.239
+else.238:
+  br label %end.239
+end.239:
+  br label %while.258
+while.258:
+  %t261 = load i64, ptr %slot125
+  %t262 = load i64, ptr %slot1
+  %t263 = inttoptr i64 %t262 to ptr
+  %t264 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t263, i32 0, i32 3
+  %t265 = load i64, ptr %t264
+  %t266 = load i64, ptr %slot1
+  %t267 = inttoptr i64 %t266 to ptr
+  %t268 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t267, i32 0, i32 3
+  %t269 = load i64, ptr %t268
+  %t270 = call i64 @kern_list_length(i64 %t269)
+  %t271 = sub i64 %t270, 1
+  %t272 = call i64 @kern_list_get(i64 %t265, i64 %t271)
+  %t273 = icmp slt i64 %t261, %t272
+  %t274 = zext i1 %t273 to i64
+  %t275 = icmp ne i64 %t274, 0
+  br i1 %t275, label %body.259, label %done.260
+body.259:
+  %t276 = load i64, ptr %slot1
+  %t277 = inttoptr i64 %t276 to ptr
+  %t278 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t277, i32 0, i32 3
+  %t279 = load i64, ptr %t278
+  %t280 = call i64 @kern_list_pop(i64 %t279)
   %t281 = load i64, ptr %slot1
-  %t282 = inttoptr i64 %t281 to ptr
-  %t283 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t282, i32 0, i32 6
-  %t284 = load i64, ptr %t283
-  %t285 = call i64 @kern_allocate(i64 48)
-  %t286 = inttoptr i64 %t285 to ptr
-  %t287 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t286, i32 0, i32 0
-  store i64 %t279, ptr %t287
-  %t288 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t286, i32 0, i32 1
-  store i64 %t280, ptr %t288
-  %t289 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t286, i32 0, i32 2
-  store i64 0, ptr %t289
-  %t290 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t286, i32 0, i32 3
-  store i64 0, ptr %t290
-  %t291 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t286, i32 0, i32 4
-  store i64 %t284, ptr %t291
-  %t292 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t286, i32 0, i32 5
-  store i64 1, ptr %t292
-  call void @kern_list_append(i64 %t278, i64 %t285)
-  br label %end.274
-else.273:
-  br label %end.274
-end.274:
-  br label %while.293
-while.293:
-  %t296 = load i64, ptr %slot160
-  %t297 = load i64, ptr %slot1
-  %t298 = inttoptr i64 %t297 to ptr
-  %t299 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t298, i32 0, i32 3
-  %t300 = load i64, ptr %t299
-  %t301 = load i64, ptr %slot1
-  %t302 = inttoptr i64 %t301 to ptr
-  %t303 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t302, i32 0, i32 3
-  %t304 = load i64, ptr %t303
-  %t305 = call i64 @kern_list_length(i64 %t304)
-  %t306 = sub i64 %t305, 1
-  %t307 = call i64 @kern_list_get(i64 %t300, i64 %t306)
-  %t308 = icmp slt i64 %t296, %t307
-  %t309 = zext i1 %t308 to i64
-  %t310 = icmp ne i64 %t309, 0
-  br i1 %t310, label %body.294, label %done.295
-body.294:
-  %t311 = load i64, ptr %slot1
-  %t312 = inttoptr i64 %t311 to ptr
-  %t313 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t312, i32 0, i32 3
-  %t314 = load i64, ptr %t313
-  %t315 = call i64 @kern_list_pop(i64 %t314)
-  %t316 = load i64, ptr %slot1
-  %t317 = call i64 @kern_string_literal(ptr @.string.2726, i64 6)
-  %t318 = load i64, ptr %slot189
-  %t319 = call i64 @"k.Lexer.add"(i64 %t316, i64 %t317, i64 %t318)
-  br label %while.293
-done.295:
-  %t320 = load i64, ptr %slot160
-  %t321 = load i64, ptr %slot1
-  %t322 = inttoptr i64 %t321 to ptr
-  %t323 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t322, i32 0, i32 3
-  %t324 = load i64, ptr %t323
-  %t325 = load i64, ptr %slot1
-  %t326 = inttoptr i64 %t325 to ptr
-  %t327 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t326, i32 0, i32 3
-  %t328 = load i64, ptr %t327
-  %t329 = call i64 @kern_list_length(i64 %t328)
-  %t330 = sub i64 %t329, 1
-  %t331 = call i64 @kern_list_get(i64 %t324, i64 %t330)
-  %t332 = icmp ne i64 %t320, %t331
-  %t333 = zext i1 %t332 to i64
-  %t334 = icmp ne i64 %t333, 0
-  br i1 %t334, label %then.335, label %else.336
-then.335:
-  %t338 = load i64, ptr %slot1
-  %t339 = load i64, ptr %slot189
-  %t340 = call i64 @kern_string_literal(ptr @.string.2727, i64 46)
-  %t341 = call i64 @"k.Lexer.fail"(i64 %t338, i64 %t339, i64 %t340)
-  br label %end.337
-else.336:
-  br label %end.337
-end.337:
-  br label %end.197
-end.197:
-  %t342 = load i64, ptr %slot1
-  %t343 = inttoptr i64 %t342 to ptr
-  %t344 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t343, i32 0, i32 8
-  %t345 = load i64, ptr %t344
-  store i64 0, ptr %t344
-  %t346 = load i64, ptr %slot6
-  %t347 = load i64, ptr %slot1
-  %t348 = inttoptr i64 %t347 to ptr
-  %t349 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t348, i32 0, i32 5
-  %t350 = load i64, ptr %t349
-  store i64 %t346, ptr %t349
-  %t351 = load i64, ptr %slot6
-  %t352 = load i64, ptr %slot12
-  %t353 = icmp slt i64 %t351, %t352
-  %t354 = zext i1 %t353 to i64
-  ret i64 %t354
+  %t282 = call i64 @kern_string_literal(ptr @.string.2732, i64 6)
+  %t283 = load i64, ptr %slot154
+  %t284 = call i64 @"k.Lexer.add"(i64 %t281, i64 %t282, i64 %t283)
+  br label %while.258
+done.260:
+  %t285 = load i64, ptr %slot125
+  %t286 = load i64, ptr %slot1
+  %t287 = inttoptr i64 %t286 to ptr
+  %t288 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t287, i32 0, i32 3
+  %t289 = load i64, ptr %t288
+  %t290 = load i64, ptr %slot1
+  %t291 = inttoptr i64 %t290 to ptr
+  %t292 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t291, i32 0, i32 3
+  %t293 = load i64, ptr %t292
+  %t294 = call i64 @kern_list_length(i64 %t293)
+  %t295 = sub i64 %t294, 1
+  %t296 = call i64 @kern_list_get(i64 %t289, i64 %t295)
+  %t297 = icmp ne i64 %t285, %t296
+  %t298 = zext i1 %t297 to i64
+  %t299 = icmp ne i64 %t298, 0
+  br i1 %t299, label %then.300, label %else.301
+then.300:
+  %t303 = load i64, ptr %slot1
+  %t304 = load i64, ptr %slot154
+  %t305 = call i64 @kern_string_literal(ptr @.string.2733, i64 46)
+  %t306 = call i64 @"k.Lexer.fail"(i64 %t303, i64 %t304, i64 %t305)
+  br label %end.302
+else.301:
+  br label %end.302
+end.302:
+  br label %end.162
+end.162:
+  %t307 = load i64, ptr %slot1
+  %t308 = inttoptr i64 %t307 to ptr
+  %t309 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t308, i32 0, i32 8
+  %t310 = load i64, ptr %t309
+  store i64 0, ptr %t309
+  %t311 = load i64, ptr %slot11
+  %t312 = load i64, ptr %slot1
+  %t313 = inttoptr i64 %t312 to ptr
+  %t314 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t313, i32 0, i32 5
+  %t315 = load i64, ptr %t314
+  store i64 %t311, ptr %t314
+  %t316 = load i64, ptr %slot11
+  %t317 = load i64, ptr %slot17
+  %t318 = icmp slt i64 %t316, %t317
+  %t319 = zext i1 %t318 to i64
+  ret i64 %t319
 }
 
 define internal i64 @"k.Lexer.string_literal"(i64 %p0, i64 %p1) {
@@ -45384,7 +45568,7 @@ logic.28:
 then.42:
   %t45 = load i64, ptr %slot1
   %t46 = load i64, ptr %slot2
-  %t47 = call i64 @kern_string_literal(ptr @.string.2728, i64 19)
+  %t47 = call i64 @kern_string_literal(ptr @.string.2734, i64 19)
   %t48 = call i64 @"k.Lexer.fail"(i64 %t45, i64 %t46, i64 %t47)
   br label %end.44
 else.43:
@@ -45464,7 +45648,7 @@ else.104:
   br i1 %t111, label %then.112, label %else.113
 then.112:
   %t115 = load i64, ptr %slot4
-  %t116 = call i64 @kern_string_literal(ptr @.string.2729, i64 1)
+  %t116 = call i64 @kern_string_literal(ptr @.string.2735, i64 1)
   call void @kern_list_append(i64 %t115, i64 %t116)
   br label %end.114
 else.113:
@@ -45475,7 +45659,7 @@ else.113:
   br i1 %t120, label %then.121, label %else.122
 then.121:
   %t124 = load i64, ptr %slot4
-  %t125 = call i64 @kern_string_literal(ptr @.string.2730, i64 1)
+  %t125 = call i64 @kern_string_literal(ptr @.string.2736, i64 1)
   call void @kern_list_append(i64 %t124, i64 %t125)
   br label %end.123
 else.122:
@@ -45501,7 +45685,7 @@ else.131:
   %t143 = load i64, ptr %t142
   %t144 = sub i64 %t139, %t143
   %t145 = add i64 %t144, 1
-  %t146 = call i64 @kern_string_literal(ptr @.string.2731, i64 14)
+  %t146 = call i64 @kern_string_literal(ptr @.string.2737, i64 14)
   %t147 = call i64 @"k.Lexer.fail"(i64 %t135, i64 %t145, i64 %t146)
   br label %end.132
 end.132:
@@ -45533,9 +45717,9 @@ done.12:
   %t157 = inttoptr i64 %t156 to ptr
   %t158 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t157, i32 0, i32 2
   %t159 = load i64, ptr %t158
-  %t160 = call i64 @kern_string_literal(ptr @.string.2732, i64 4)
+  %t160 = call i64 @kern_string_literal(ptr @.string.2738, i64 4)
   %t161 = load i64, ptr %slot4
-  %t162 = call i64 @kern_string_literal(ptr @.string.2733, i64 0)
+  %t162 = call i64 @kern_string_literal(ptr @.string.2739, i64 0)
   %t163 = call i64 @kern_string_join(i64 %t161, i64 %t162)
   %t164 = load i64, ptr %slot1
   %t165 = inttoptr i64 %t164 to ptr
@@ -45772,7 +45956,7 @@ logic.148:
 then.153:
   store i64 1, ptr %slot62
   %t156 = load i64, ptr %slot64
-  %t157 = call i64 @kern_string_literal(ptr @.string.2734, i64 1)
+  %t157 = call i64 @kern_string_literal(ptr @.string.2740, i64 1)
   call void @kern_list_append(i64 %t156, i64 %t157)
   %t158 = load i64, ptr %slot1
   %t159 = inttoptr i64 %t158 to ptr
@@ -45844,7 +46028,7 @@ logic.185:
 then.206:
   store i64 1, ptr %slot62
   %t209 = load i64, ptr %slot64
-  %t210 = call i64 @kern_string_literal(ptr @.string.2735, i64 1)
+  %t210 = call i64 @kern_string_literal(ptr @.string.2741, i64 1)
   call void @kern_list_append(i64 %t209, i64 %t210)
   %t211 = load i64, ptr %slot64
   %t212 = load i64, ptr %slot97
@@ -45869,7 +46053,7 @@ end.104:
   br label %while.65
 done.67:
   %t219 = load i64, ptr %slot64
-  %t220 = call i64 @kern_string_literal(ptr @.string.2736, i64 0)
+  %t220 = call i64 @kern_string_literal(ptr @.string.2742, i64 0)
   %t221 = call i64 @kern_string_join(i64 %t219, i64 %t220)
   store i64 %t221, ptr %slot222
   %t223 = load i64, ptr %slot62
@@ -45880,7 +46064,7 @@ then.225:
   %t229 = inttoptr i64 %t228 to ptr
   %t230 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t229, i32 0, i32 2
   %t231 = load i64, ptr %t230
-  %t232 = call i64 @kern_string_literal(ptr @.string.2737, i64 5)
+  %t232 = call i64 @kern_string_literal(ptr @.string.2743, i64 5)
   %t233 = load i64, ptr %slot222
   %t234 = load i64, ptr %slot222
   %t235 = call i64 @kern_parse_float(i64 %t234)
@@ -45939,8 +46123,8 @@ done.256:
   %t271 = inttoptr i64 %t270 to ptr
   %t272 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t271, i32 0, i32 2
   %t273 = load i64, ptr %t272
-  %t274 = call i64 @kern_string_literal(ptr @.string.2738, i64 7)
-  %t275 = call i64 @kern_string_literal(ptr @.string.2739, i64 0)
+  %t274 = call i64 @kern_string_literal(ptr @.string.2744, i64 7)
+  %t275 = call i64 @kern_string_literal(ptr @.string.2745, i64 0)
   %t276 = load i64, ptr %slot249
   %t277 = load i64, ptr %slot1
   %t278 = inttoptr i64 %t277 to ptr
@@ -45970,12 +46154,10 @@ entry:
   %slot1 = alloca i64
   %slot2 = alloca i64
   %slot7 = alloca i64
-  %slot32 = alloca i64
-  %slot33 = alloca i64
-  %slot62 = alloca i64
-  %slot64 = alloca i64
-  %slot65 = alloca i64
-  %slot75 = alloca i64
+  %slot28 = alloca i64
+  %slot30 = alloca i64
+  %slot31 = alloca i64
+  %slot41 = alloca i64
   store i64 %p0, ptr %slot1
   store i64 %p1, ptr %slot2
   %t3 = load i64, ptr %slot1
@@ -45983,131 +46165,88 @@ entry:
   %t5 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t4, i32 0, i32 5
   %t6 = load i64, ptr %t5
   store i64 %t6, ptr %slot7
-  br label %while.8
-while.8:
-  %t11 = load i64, ptr %slot1
-  %t12 = inttoptr i64 %t11 to ptr
-  %t13 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t12, i32 0, i32 5
-  %t14 = load i64, ptr %t13
-  %t15 = load i64, ptr %slot1
-  %t16 = inttoptr i64 %t15 to ptr
-  %t17 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t16, i32 0, i32 0
-  %t18 = load i64, ptr %t17
-  %t19 = call i64 @kern_string_length(i64 %t18)
-  %t20 = icmp slt i64 %t14, %t19
-  %t21 = zext i1 %t20 to i64
-  %t22 = icmp ne i64 %t21, 0
-  br i1 %t22, label %body.9, label %done.10
-body.9:
+  %t8 = load i64, ptr %slot1
+  %t9 = inttoptr i64 %t8 to ptr
+  %t10 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t9, i32 0, i32 0
+  %t11 = load i64, ptr %t10
+  %t12 = load i64, ptr %slot7
+  %t13 = call i64 @"k.word_end"(i64 %t11, i64 %t12)
+  %t14 = load i64, ptr %slot1
+  %t15 = inttoptr i64 %t14 to ptr
+  %t16 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t15, i32 0, i32 5
+  %t17 = load i64, ptr %t16
+  store i64 %t13, ptr %t16
+  %t18 = load i64, ptr %slot1
+  %t19 = inttoptr i64 %t18 to ptr
+  %t20 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t19, i32 0, i32 0
+  %t21 = load i64, ptr %t20
+  %t22 = load i64, ptr %slot7
   %t23 = load i64, ptr %slot1
   %t24 = inttoptr i64 %t23 to ptr
-  %t25 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t24, i32 0, i32 0
+  %t25 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t24, i32 0, i32 5
   %t26 = load i64, ptr %t25
-  %t27 = load i64, ptr %slot1
-  %t28 = inttoptr i64 %t27 to ptr
-  %t29 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t28, i32 0, i32 5
-  %t30 = load i64, ptr %t29
-  %t31 = call i64 @kern_string_byte(i64 %t26, i64 %t30)
-  store i64 %t31, ptr %slot32
-  %t34 = load i64, ptr %slot32
-  %t35 = call i64 @"k.is_letter"(i64 %t34)
-  store i64 %t35, ptr %slot33
-  %t36 = icmp ne i64 %t35, 0
-  br i1 %t36, label %logic.38, label %right.37
-right.37:
-  %t39 = load i64, ptr %slot32
-  %t40 = call i64 @"k.is_digit"(i64 %t39)
-  store i64 %t40, ptr %slot33
-  br label %logic.38
-logic.38:
-  %t41 = load i64, ptr %slot33
-  %t42 = xor i64 %t41, 1
-  %t43 = icmp ne i64 %t42, 0
-  br i1 %t43, label %then.44, label %else.45
-then.44:
-  br label %done.10
-else.45:
-  br label %end.46
-end.46:
-  %t47 = load i64, ptr %slot1
-  %t48 = inttoptr i64 %t47 to ptr
-  %t49 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t48, i32 0, i32 5
-  %t50 = load i64, ptr %t49
-  %t51 = add i64 %t50, 1
-  store i64 %t51, ptr %t49
-  br label %while.8
-done.10:
-  %t52 = load i64, ptr %slot1
-  %t53 = inttoptr i64 %t52 to ptr
-  %t54 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t53, i32 0, i32 0
-  %t55 = load i64, ptr %t54
-  %t56 = load i64, ptr %slot7
-  %t57 = load i64, ptr %slot1
-  %t58 = inttoptr i64 %t57 to ptr
-  %t59 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t58, i32 0, i32 5
-  %t60 = load i64, ptr %t59
-  %t61 = call i64 @kern_string_slice(i64 %t55, i64 %t56, i64 %t60)
-  store i64 %t61, ptr %slot62
-  %t63 = call i64 @kern_string_literal(ptr @.string.2740, i64 10)
-  store i64 %t63, ptr %slot64
-  %t66 = load i64, ptr @"constant.keywords"
-  store i64 0, ptr %slot65
-  %t67 = call i64 @kern_list_length(i64 %t66)
-  br label %for.68
-for.68:
-  %t72 = load i64, ptr %slot65
-  %t73 = icmp slt i64 %t72, %t67
-  br i1 %t73, label %body.69, label %done.71
-body.69:
-  %t74 = call i64 @kern_list_get(i64 %t66, i64 %t72)
-  store i64 %t74, ptr %slot75
-  %t76 = load i64, ptr %slot75
-  %t77 = load i64, ptr %slot62
-  %t78 = call i64 @kern_string_compare(i64 %t76, i64 %t77)
-  %t79 = icmp eq i64 %t78, 0
-  %t80 = zext i1 %t79 to i64
-  %t81 = icmp ne i64 %t80, 0
-  br i1 %t81, label %then.82, label %else.83
-then.82:
-  %t85 = call i64 @kern_string_literal(ptr @.string.2741, i64 7)
-  store i64 %t85, ptr %slot64
-  br label %end.84
-else.83:
-  br label %end.84
-end.84:
-  br label %step.70
-step.70:
-  %t86 = load i64, ptr %slot65
-  %t87 = add i64 %t86, 1
-  store i64 %t87, ptr %slot65
-  br label %for.68
-done.71:
-  %t88 = load i64, ptr %slot1
-  %t89 = inttoptr i64 %t88 to ptr
-  %t90 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t89, i32 0, i32 2
-  %t91 = load i64, ptr %t90
-  %t92 = load i64, ptr %slot64
-  %t93 = load i64, ptr %slot62
-  %t94 = load i64, ptr %slot1
-  %t95 = inttoptr i64 %t94 to ptr
-  %t96 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t95, i32 0, i32 6
-  %t97 = load i64, ptr %t96
-  %t98 = load i64, ptr %slot2
-  %t99 = call i64 @kern_allocate(i64 48)
-  %t100 = inttoptr i64 %t99 to ptr
-  %t101 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t100, i32 0, i32 0
-  store i64 %t92, ptr %t101
-  %t102 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t100, i32 0, i32 1
-  store i64 %t93, ptr %t102
-  %t103 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t100, i32 0, i32 2
-  store i64 0, ptr %t103
-  %t104 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t100, i32 0, i32 3
-  store i64 0, ptr %t104
-  %t105 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t100, i32 0, i32 4
-  store i64 %t97, ptr %t105
-  %t106 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t100, i32 0, i32 5
-  store i64 %t98, ptr %t106
-  call void @kern_list_append(i64 %t91, i64 %t99)
+  %t27 = call i64 @kern_string_slice(i64 %t21, i64 %t22, i64 %t26)
+  store i64 %t27, ptr %slot28
+  %t29 = call i64 @kern_string_literal(ptr @.string.2746, i64 10)
+  store i64 %t29, ptr %slot30
+  %t32 = load i64, ptr @"constant.keywords"
+  store i64 0, ptr %slot31
+  %t33 = call i64 @kern_list_length(i64 %t32)
+  br label %for.34
+for.34:
+  %t38 = load i64, ptr %slot31
+  %t39 = icmp slt i64 %t38, %t33
+  br i1 %t39, label %body.35, label %done.37
+body.35:
+  %t40 = call i64 @kern_list_get(i64 %t32, i64 %t38)
+  store i64 %t40, ptr %slot41
+  %t42 = load i64, ptr %slot41
+  %t43 = load i64, ptr %slot28
+  %t44 = call i64 @kern_string_compare(i64 %t42, i64 %t43)
+  %t45 = icmp eq i64 %t44, 0
+  %t46 = zext i1 %t45 to i64
+  %t47 = icmp ne i64 %t46, 0
+  br i1 %t47, label %then.48, label %else.49
+then.48:
+  %t51 = call i64 @kern_string_literal(ptr @.string.2747, i64 7)
+  store i64 %t51, ptr %slot30
+  br label %end.50
+else.49:
+  br label %end.50
+end.50:
+  br label %step.36
+step.36:
+  %t52 = load i64, ptr %slot31
+  %t53 = add i64 %t52, 1
+  store i64 %t53, ptr %slot31
+  br label %for.34
+done.37:
+  %t54 = load i64, ptr %slot1
+  %t55 = inttoptr i64 %t54 to ptr
+  %t56 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t55, i32 0, i32 2
+  %t57 = load i64, ptr %t56
+  %t58 = load i64, ptr %slot30
+  %t59 = load i64, ptr %slot28
+  %t60 = load i64, ptr %slot1
+  %t61 = inttoptr i64 %t60 to ptr
+  %t62 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t61, i32 0, i32 6
+  %t63 = load i64, ptr %t62
+  %t64 = load i64, ptr %slot2
+  %t65 = call i64 @kern_allocate(i64 48)
+  %t66 = inttoptr i64 %t65 to ptr
+  %t67 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t66, i32 0, i32 0
+  store i64 %t58, ptr %t67
+  %t68 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t66, i32 0, i32 1
+  store i64 %t59, ptr %t68
+  %t69 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t66, i32 0, i32 2
+  store i64 0, ptr %t69
+  %t70 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t66, i32 0, i32 3
+  store i64 0, ptr %t70
+  %t71 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t66, i32 0, i32 4
+  store i64 %t63, ptr %t71
+  %t72 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t66, i32 0, i32 5
+  store i64 %t64, ptr %t72
+  call void @kern_list_append(i64 %t57, i64 %t65)
   ret i64 0
 }
 
@@ -46177,7 +46316,7 @@ logic.33:
   br i1 %t49, label %then.50, label %else.51
 then.50:
   %t54 = load i64, ptr %slot13
-  %t55 = call i64 @kern_string_literal(ptr @.string.2742, i64 1)
+  %t55 = call i64 @kern_string_literal(ptr @.string.2748, i64 1)
   %t56 = call i64 @kern_string_compare(i64 %t54, i64 %t55)
   %t57 = icmp eq i64 %t56, 0
   %t58 = zext i1 %t57 to i64
@@ -46186,7 +46325,7 @@ then.50:
   br i1 %t59, label %logic.61, label %right.60
 right.60:
   %t62 = load i64, ptr %slot13
-  %t63 = call i64 @kern_string_literal(ptr @.string.2743, i64 1)
+  %t63 = call i64 @kern_string_literal(ptr @.string.2749, i64 1)
   %t64 = call i64 @kern_string_compare(i64 %t62, i64 %t63)
   %t65 = icmp eq i64 %t64, 0
   %t66 = zext i1 %t65 to i64
@@ -46208,7 +46347,7 @@ else.70:
   br label %end.71
 end.71:
   %t79 = load i64, ptr %slot13
-  %t80 = call i64 @kern_string_literal(ptr @.string.2744, i64 1)
+  %t80 = call i64 @kern_string_literal(ptr @.string.2750, i64 1)
   %t81 = call i64 @kern_string_compare(i64 %t79, i64 %t80)
   %t82 = icmp eq i64 %t81, 0
   %t83 = zext i1 %t82 to i64
@@ -46217,7 +46356,7 @@ end.71:
   br i1 %t84, label %logic.86, label %right.85
 right.85:
   %t87 = load i64, ptr %slot13
-  %t88 = call i64 @kern_string_literal(ptr @.string.2745, i64 1)
+  %t88 = call i64 @kern_string_literal(ptr @.string.2751, i64 1)
   %t89 = call i64 @kern_string_compare(i64 %t87, i64 %t88)
   %t90 = icmp eq i64 %t89, 0
   %t91 = zext i1 %t90 to i64
@@ -46256,7 +46395,7 @@ end.106:
   %t113 = inttoptr i64 %t112 to ptr
   %t114 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t113, i32 0, i32 2
   %t115 = load i64, ptr %t114
-  %t116 = call i64 @kern_string_literal(ptr @.string.2746, i64 8)
+  %t116 = call i64 @kern_string_literal(ptr @.string.2752, i64 8)
   %t117 = load i64, ptr %slot13
   %t118 = load i64, ptr %slot1
   %t119 = inttoptr i64 %t118 to ptr
@@ -46297,7 +46436,7 @@ step.8:
 done.9:
   %t138 = load i64, ptr %slot1
   %t139 = load i64, ptr %slot2
-  %t140 = call i64 @kern_string_literal(ptr @.string.2747, i64 22)
+  %t140 = call i64 @kern_string_literal(ptr @.string.2753, i64 22)
   %t141 = load i64, ptr %slot1
   %t142 = inttoptr i64 %t141 to ptr
   %t143 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t142, i32 0, i32 0
@@ -46309,7 +46448,7 @@ done.9:
   %t149 = call i64 @kern_string_byte(i64 %t144, i64 %t148)
   %t150 = call i64 @kern_character(i64 %t149)
   %t151 = call i64 @kern_string_concat(i64 %t140, i64 %t150)
-  %t152 = call i64 @kern_string_literal(ptr @.string.2748, i64 1)
+  %t152 = call i64 @kern_string_literal(ptr @.string.2754, i64 1)
   %t153 = call i64 @kern_string_concat(i64 %t151, i64 %t152)
   %t154 = call i64 @"k.Lexer.fail"(i64 %t138, i64 %t139, i64 %t153)
   ret i64 0
@@ -46322,10 +46461,9 @@ entry:
   %slot67 = alloca i64
   %slot78 = alloca i64
   %slot108 = alloca i64
-  %slot138 = alloca i64
-  %slot204 = alloca i64
-  %slot205 = alloca i64
-  %slot206 = alloca i64
+  %slot181 = alloca i64
+  %slot182 = alloca i64
+  %slot183 = alloca i64
   store i64 %p0, ptr %slot1
   br label %while.2
 while.2:
@@ -46482,91 +46620,62 @@ else.121:
   %t131 = icmp ne i64 %t130, 0
   br i1 %t131, label %then.132, label %else.133
 then.132:
-  br label %while.135
-while.135:
+  %t135 = load i64, ptr %slot1
+  %t136 = inttoptr i64 %t135 to ptr
+  %t137 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t136, i32 0, i32 0
+  %t138 = load i64, ptr %t137
   %t139 = load i64, ptr %slot1
   %t140 = inttoptr i64 %t139 to ptr
   %t141 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t140, i32 0, i32 5
   %t142 = load i64, ptr %t141
-  %t143 = load i64, ptr %slot1
-  %t144 = inttoptr i64 %t143 to ptr
-  %t145 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t144, i32 0, i32 0
-  %t146 = load i64, ptr %t145
-  %t147 = call i64 @kern_string_length(i64 %t146)
-  %t148 = icmp slt i64 %t142, %t147
-  %t149 = zext i1 %t148 to i64
-  store i64 %t149, ptr %slot138
-  %t150 = icmp ne i64 %t149, 0
-  br i1 %t150, label %right.151, label %logic.152
-right.151:
-  %t153 = load i64, ptr %slot1
-  %t154 = inttoptr i64 %t153 to ptr
-  %t155 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t154, i32 0, i32 0
-  %t156 = load i64, ptr %t155
-  %t157 = load i64, ptr %slot1
-  %t158 = inttoptr i64 %t157 to ptr
-  %t159 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t158, i32 0, i32 5
-  %t160 = load i64, ptr %t159
-  %t161 = call i64 @kern_string_byte(i64 %t156, i64 %t160)
-  %t162 = icmp ne i64 %t161, 10
-  %t163 = zext i1 %t162 to i64
-  store i64 %t163, ptr %slot138
-  br label %logic.152
-logic.152:
-  %t164 = load i64, ptr %slot138
-  %t165 = icmp ne i64 %t164, 0
-  br i1 %t165, label %body.136, label %done.137
-body.136:
-  %t166 = load i64, ptr %slot1
-  %t167 = inttoptr i64 %t166 to ptr
-  %t168 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t167, i32 0, i32 5
-  %t169 = load i64, ptr %t168
-  %t170 = add i64 %t169, 1
-  store i64 %t170, ptr %t168
-  br label %while.135
-done.137:
+  %t143 = call i64 @"k.line_end"(i64 %t138, i64 %t142)
+  %t144 = load i64, ptr %slot1
+  %t145 = inttoptr i64 %t144 to ptr
+  %t146 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t145, i32 0, i32 5
+  %t147 = load i64, ptr %t146
+  store i64 %t143, ptr %t146
   br label %end.134
 else.133:
-  %t171 = load i64, ptr %slot67
-  %t172 = icmp eq i64 %t171, 34
-  %t173 = zext i1 %t172 to i64
-  %t174 = icmp ne i64 %t173, 0
-  br i1 %t174, label %then.175, label %else.176
-then.175:
-  %t178 = load i64, ptr %slot1
-  %t179 = load i64, ptr %slot78
-  %t180 = call i64 @"k.Lexer.string_literal"(i64 %t178, i64 %t179)
-  br label %end.177
-else.176:
-  %t181 = load i64, ptr %slot67
-  %t182 = call i64 @"k.is_digit"(i64 %t181)
-  %t183 = icmp ne i64 %t182, 0
-  br i1 %t183, label %then.184, label %else.185
-then.184:
-  %t187 = load i64, ptr %slot1
-  %t188 = load i64, ptr %slot78
-  %t189 = call i64 @"k.Lexer.number"(i64 %t187, i64 %t188)
-  br label %end.186
-else.185:
-  %t190 = load i64, ptr %slot67
-  %t191 = call i64 @"k.is_letter"(i64 %t190)
-  %t192 = icmp ne i64 %t191, 0
-  br i1 %t192, label %then.193, label %else.194
-then.193:
-  %t196 = load i64, ptr %slot1
-  %t197 = load i64, ptr %slot78
-  %t198 = call i64 @"k.Lexer.word"(i64 %t196, i64 %t197)
-  br label %end.195
-else.194:
-  %t199 = load i64, ptr %slot1
-  %t200 = load i64, ptr %slot78
-  %t201 = call i64 @"k.Lexer.operator"(i64 %t199, i64 %t200)
-  br label %end.195
-end.195:
-  br label %end.186
-end.186:
-  br label %end.177
-end.177:
+  %t148 = load i64, ptr %slot67
+  %t149 = icmp eq i64 %t148, 34
+  %t150 = zext i1 %t149 to i64
+  %t151 = icmp ne i64 %t150, 0
+  br i1 %t151, label %then.152, label %else.153
+then.152:
+  %t155 = load i64, ptr %slot1
+  %t156 = load i64, ptr %slot78
+  %t157 = call i64 @"k.Lexer.string_literal"(i64 %t155, i64 %t156)
+  br label %end.154
+else.153:
+  %t158 = load i64, ptr %slot67
+  %t159 = call i64 @"k.is_digit"(i64 %t158)
+  %t160 = icmp ne i64 %t159, 0
+  br i1 %t160, label %then.161, label %else.162
+then.161:
+  %t164 = load i64, ptr %slot1
+  %t165 = load i64, ptr %slot78
+  %t166 = call i64 @"k.Lexer.number"(i64 %t164, i64 %t165)
+  br label %end.163
+else.162:
+  %t167 = load i64, ptr %slot67
+  %t168 = call i64 @"k.is_letter"(i64 %t167)
+  %t169 = icmp ne i64 %t168, 0
+  br i1 %t169, label %then.170, label %else.171
+then.170:
+  %t173 = load i64, ptr %slot1
+  %t174 = load i64, ptr %slot78
+  %t175 = call i64 @"k.Lexer.word"(i64 %t173, i64 %t174)
+  br label %end.172
+else.171:
+  %t176 = load i64, ptr %slot1
+  %t177 = load i64, ptr %slot78
+  %t178 = call i64 @"k.Lexer.operator"(i64 %t176, i64 %t177)
+  br label %end.172
+end.172:
+  br label %end.163
+end.163:
+  br label %end.154
+end.154:
   br label %end.134
 end.134:
   br label %end.122
@@ -46575,99 +46684,99 @@ end.122:
 end.85:
   br label %while.2
 done.4:
-  %t202 = load i64, ptr %slot1
-  %t203 = call i64 @"k.Lexer.last_kind"(i64 %t202)
-  store i64 %t203, ptr %slot204
-  %t207 = load i64, ptr %slot1
-  %t208 = inttoptr i64 %t207 to ptr
-  %t209 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t208, i32 0, i32 2
-  %t210 = load i64, ptr %t209
-  %t211 = call i64 @kern_list_length(i64 %t210)
-  %t212 = icmp sgt i64 %t211, 0
-  %t213 = zext i1 %t212 to i64
-  store i64 %t213, ptr %slot206
-  %t214 = icmp ne i64 %t213, 0
-  br i1 %t214, label %right.215, label %logic.216
-right.215:
-  %t217 = load i64, ptr %slot204
-  %t218 = call i64 @kern_string_literal(ptr @.string.2749, i64 7)
-  %t219 = call i64 @kern_string_compare(i64 %t217, i64 %t218)
-  %t220 = icmp ne i64 %t219, 0
-  %t221 = zext i1 %t220 to i64
-  store i64 %t221, ptr %slot206
-  br label %logic.216
-logic.216:
-  %t222 = load i64, ptr %slot206
-  store i64 %t222, ptr %slot205
-  %t223 = icmp ne i64 %t222, 0
-  br i1 %t223, label %right.224, label %logic.225
-right.224:
-  %t226 = load i64, ptr %slot204
-  %t227 = call i64 @kern_string_literal(ptr @.string.2750, i64 6)
-  %t228 = call i64 @kern_string_compare(i64 %t226, i64 %t227)
-  %t229 = icmp ne i64 %t228, 0
-  %t230 = zext i1 %t229 to i64
-  store i64 %t230, ptr %slot205
-  br label %logic.225
-logic.225:
-  %t231 = load i64, ptr %slot205
-  %t232 = icmp ne i64 %t231, 0
-  br i1 %t232, label %then.233, label %else.234
-then.233:
-  %t236 = load i64, ptr %slot1
-  %t237 = inttoptr i64 %t236 to ptr
-  %t238 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t237, i32 0, i32 2
-  %t239 = load i64, ptr %t238
-  %t240 = call i64 @kern_string_literal(ptr @.string.2751, i64 7)
-  %t241 = call i64 @kern_string_literal(ptr @.string.2752, i64 0)
+  %t179 = load i64, ptr %slot1
+  %t180 = call i64 @"k.Lexer.last_kind"(i64 %t179)
+  store i64 %t180, ptr %slot181
+  %t184 = load i64, ptr %slot1
+  %t185 = inttoptr i64 %t184 to ptr
+  %t186 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t185, i32 0, i32 2
+  %t187 = load i64, ptr %t186
+  %t188 = call i64 @kern_list_length(i64 %t187)
+  %t189 = icmp sgt i64 %t188, 0
+  %t190 = zext i1 %t189 to i64
+  store i64 %t190, ptr %slot183
+  %t191 = icmp ne i64 %t190, 0
+  br i1 %t191, label %right.192, label %logic.193
+right.192:
+  %t194 = load i64, ptr %slot181
+  %t195 = call i64 @kern_string_literal(ptr @.string.2755, i64 7)
+  %t196 = call i64 @kern_string_compare(i64 %t194, i64 %t195)
+  %t197 = icmp ne i64 %t196, 0
+  %t198 = zext i1 %t197 to i64
+  store i64 %t198, ptr %slot183
+  br label %logic.193
+logic.193:
+  %t199 = load i64, ptr %slot183
+  store i64 %t199, ptr %slot182
+  %t200 = icmp ne i64 %t199, 0
+  br i1 %t200, label %right.201, label %logic.202
+right.201:
+  %t203 = load i64, ptr %slot181
+  %t204 = call i64 @kern_string_literal(ptr @.string.2756, i64 6)
+  %t205 = call i64 @kern_string_compare(i64 %t203, i64 %t204)
+  %t206 = icmp ne i64 %t205, 0
+  %t207 = zext i1 %t206 to i64
+  store i64 %t207, ptr %slot182
+  br label %logic.202
+logic.202:
+  %t208 = load i64, ptr %slot182
+  %t209 = icmp ne i64 %t208, 0
+  br i1 %t209, label %then.210, label %else.211
+then.210:
+  %t213 = load i64, ptr %slot1
+  %t214 = inttoptr i64 %t213 to ptr
+  %t215 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t214, i32 0, i32 2
+  %t216 = load i64, ptr %t215
+  %t217 = call i64 @kern_string_literal(ptr @.string.2757, i64 7)
+  %t218 = call i64 @kern_string_literal(ptr @.string.2758, i64 0)
+  %t219 = load i64, ptr %slot1
+  %t220 = inttoptr i64 %t219 to ptr
+  %t221 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t220, i32 0, i32 6
+  %t222 = load i64, ptr %t221
+  %t223 = call i64 @kern_allocate(i64 48)
+  %t224 = inttoptr i64 %t223 to ptr
+  %t225 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t224, i32 0, i32 0
+  store i64 %t217, ptr %t225
+  %t226 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t224, i32 0, i32 1
+  store i64 %t218, ptr %t226
+  %t227 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t224, i32 0, i32 2
+  store i64 0, ptr %t227
+  %t228 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t224, i32 0, i32 3
+  store i64 0, ptr %t228
+  %t229 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t224, i32 0, i32 4
+  store i64 %t222, ptr %t229
+  %t230 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t224, i32 0, i32 5
+  store i64 1, ptr %t230
+  call void @kern_list_append(i64 %t216, i64 %t223)
+  br label %end.212
+else.211:
+  br label %end.212
+end.212:
+  br label %while.231
+while.231:
+  %t234 = load i64, ptr %slot1
+  %t235 = inttoptr i64 %t234 to ptr
+  %t236 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t235, i32 0, i32 3
+  %t237 = load i64, ptr %t236
+  %t238 = call i64 @kern_list_length(i64 %t237)
+  %t239 = icmp sgt i64 %t238, 1
+  %t240 = zext i1 %t239 to i64
+  %t241 = icmp ne i64 %t240, 0
+  br i1 %t241, label %body.232, label %done.233
+body.232:
   %t242 = load i64, ptr %slot1
   %t243 = inttoptr i64 %t242 to ptr
-  %t244 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t243, i32 0, i32 6
+  %t244 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t243, i32 0, i32 3
   %t245 = load i64, ptr %t244
-  %t246 = call i64 @kern_allocate(i64 48)
-  %t247 = inttoptr i64 %t246 to ptr
-  %t248 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t247, i32 0, i32 0
-  store i64 %t240, ptr %t248
-  %t249 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t247, i32 0, i32 1
-  store i64 %t241, ptr %t249
-  %t250 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t247, i32 0, i32 2
-  store i64 0, ptr %t250
-  %t251 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t247, i32 0, i32 3
-  store i64 0, ptr %t251
-  %t252 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t247, i32 0, i32 4
-  store i64 %t245, ptr %t252
-  %t253 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t247, i32 0, i32 5
-  store i64 1, ptr %t253
-  call void @kern_list_append(i64 %t239, i64 %t246)
-  br label %end.235
-else.234:
-  br label %end.235
-end.235:
-  br label %while.254
-while.254:
-  %t257 = load i64, ptr %slot1
-  %t258 = inttoptr i64 %t257 to ptr
-  %t259 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t258, i32 0, i32 3
-  %t260 = load i64, ptr %t259
-  %t261 = call i64 @kern_list_length(i64 %t260)
-  %t262 = icmp sgt i64 %t261, 1
-  %t263 = zext i1 %t262 to i64
-  %t264 = icmp ne i64 %t263, 0
-  br i1 %t264, label %body.255, label %done.256
-body.255:
-  %t265 = load i64, ptr %slot1
-  %t266 = inttoptr i64 %t265 to ptr
-  %t267 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t266, i32 0, i32 3
-  %t268 = load i64, ptr %t267
-  %t269 = call i64 @kern_list_pop(i64 %t268)
-  %t270 = load i64, ptr %slot1
-  %t271 = call i64 @kern_string_literal(ptr @.string.2753, i64 6)
-  %t272 = call i64 @"k.Lexer.add"(i64 %t270, i64 %t271, i64 1)
-  br label %while.254
-done.256:
-  %t273 = load i64, ptr %slot1
-  %t274 = call i64 @kern_string_literal(ptr @.string.2754, i64 3)
-  %t275 = call i64 @"k.Lexer.add"(i64 %t273, i64 %t274, i64 1)
+  %t246 = call i64 @kern_list_pop(i64 %t245)
+  %t247 = load i64, ptr %slot1
+  %t248 = call i64 @kern_string_literal(ptr @.string.2759, i64 6)
+  %t249 = call i64 @"k.Lexer.add"(i64 %t247, i64 %t248, i64 1)
+  br label %while.231
+done.233:
+  %t250 = load i64, ptr %slot1
+  %t251 = call i64 @kern_string_literal(ptr @.string.2760, i64 3)
+  %t252 = call i64 @"k.Lexer.add"(i64 %t250, i64 %t251, i64 1)
   ret i64 0
 }
 

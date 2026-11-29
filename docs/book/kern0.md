@@ -234,4 +234,7 @@ program's defined meaning.
   `s.byte(i)` is indexing, which aborts out of range as the runtime does. Theorems about all
   such lists hold for all strings (`tests/kern0/string_proofs.kern`, `false_safety_string.kern`).
   Not yet: string literals, `slice`, comparison.
+- The compiler's own lexer scans with pure functions, `word_end`, `run_end` and `line_end`,
+  each a `while` loop with an invariant and a measure; `compiler/lexer_proofs.kern` proves that
+  they never abort for any source and any start at least 0.
 - Not yet: effects as types.

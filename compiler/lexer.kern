@@ -29,6 +29,35 @@ function digit_value(c: Int) -> Int:
     if c >= 65 and c <= 70: return c - 55
     return 99
 
+# Where a word starting at `start` ends.
+function word_end(source: String, start: Int) -> Int:
+    mutable position = start
+    while position < source.length:
+        invariant position >= 0
+        decreasing source.length - position
+        b = source.byte(position)
+        if not (is_letter(b) or is_digit(b)): break
+        position += 1
+    return position
+
+# Where a run of `value` bytes starting at `start` ends.
+function run_end(source: String, start: Int, value: Int) -> Int:
+    mutable position = start
+    while position < source.length and source.byte(position) == value:
+        invariant position >= 0
+        decreasing source.length - position
+        position += 1
+    return position
+
+# The newline ending the line that contains `start`, or the end of the source.
+function line_end(source: String, start: Int) -> Int:
+    mutable position = start
+    while position < source.length and source.byte(position) != 10:
+        invariant position >= 0
+        decreasing source.length - position
+        position += 1
+    return position
+
 struct Lexer:
     source: String
     path: String
@@ -62,16 +91,13 @@ struct Lexer:
 
     # At the start of a line outside brackets: blank lines, indentation, newlines.
     function line_start_tokens(mutable self) -> Bool:
-        mutable j = self.position
+        mutable j = run_end(self.source, self.position, 32)
         length = self.source.length
-        while j < length and self.source.byte(j) == 32:
-            j += 1
         if j < length and self.source.byte(j) == 9:
             self.fail(j - self.line_start + 1, "tabs are not allowed for indentation")
         blank = j >= length or self.source.byte(j) == 10 or self.source.byte(j) == 35
         if blank and j < length:
-            while j < length and self.source.byte(j) != 10:
-                j += 1
+            j = line_end(self.source, j)
             if j < length:
                 j += 1
                 self.line += 1
@@ -165,10 +191,7 @@ struct Lexer:
 
     function word(mutable self, column: Int):
         start = self.position
-        while self.position < self.source.length:
-            b = self.source.byte(self.position)
-            if not (is_letter(b) or is_digit(b)): break
-            self.position += 1
+        self.position = word_end(self.source, start)
         text = self.source.slice(start, self.position)
         mutable kind = "identifier"
         for k in keywords:
@@ -202,8 +225,7 @@ struct Lexer:
             else if c == 32 or c == 13:
                 self.position += 1
             else if c == 35:
-                while self.position < self.source.length and self.source.byte(self.position) != 10:
-                    self.position += 1
+                self.position = line_end(self.source, self.position)
             else if c == 34:
                 self.string_literal(column)
             else if is_digit(c):

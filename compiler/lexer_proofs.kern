@@ -1,0 +1,33 @@
+# The lexer's scanning functions never abort: every index they read is in range.
+
+from compiler.lexer import is_digit, is_letter, digit_value, word_end, run_end, line_end
+
+theorem is_digit_never_fails:
+    for all c: Int:
+        never_fails(is_digit(c))
+proof by automation
+
+theorem is_letter_never_fails:
+    for all c: Int:
+        never_fails(is_letter(c))
+proof by automation
+
+theorem digit_value_never_fails:
+    for all c: Int:
+        never_fails(digit_value(c))
+proof by automation
+
+theorem word_end_never_fails:
+    for all source: String, start: Int with start >= 0:
+        never_fails(word_end(source, start))
+proof by automation
+
+theorem run_end_never_fails:
+    for all source: String, start: Int, value: Int with start >= 0:
+        never_fails(run_end(source, start, value))
+proof by automation
+
+theorem line_end_never_fails:
+    for all source: String, start: Int with start >= 0:
+        never_fails(line_end(source, start))
+proof by automation
