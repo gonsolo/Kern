@@ -1,0 +1,12 @@
+# Int comparisons are signed, also in theorems that involve Float: false for negative x.
+
+function first(x: Int, y: Float) -> Int:
+    return x
+
+theorem first_is_not_negative:
+    for all x: Int, y: Float:
+        first(x, y) >= 0
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

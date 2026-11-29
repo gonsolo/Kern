@@ -214,11 +214,14 @@ struct Prover:
                     if operand_type == "Float": return "(" + a + " / " + b + ")"
                     return "(BitVec.sdiv " + a + " " + b + ")"
                 if operator == "%": return "(BitVec.srem " + a + " " + b + ")"
-                if operand_type == "Int" and not as_prop:
-                    if operator == "<": return "(BitVec.slt " + a + " " + b + ")"
-                    if operator == "<=": return "(BitVec.sle " + a + " " + b + ")"
-                    if operator == ">": return "(BitVec.slt " + b + " " + a + ")"
-                    if operator == ">=": return "(BitVec.sle " + b + " " + a + ")"
+                # Int is signed: BitVec's own < and ≤ would compare unsigned.
+                if operand_type == "Int":
+                    mutable truth = ""
+                    if as_prop: truth = " = true"
+                    if operator == "<": return "(BitVec.slt " + a + " " + b + truth + ")"
+                    if operator == "<=": return "(BitVec.sle " + a + " " + b + truth + ")"
+                    if operator == ">": return "(BitVec.slt " + b + " " + a + truth + ")"
+                    if operator == ">=": return "(BitVec.sle " + b + " " + a + truth + ")"
                 if operator == "=":
                     if self.is_expectation(left): return "(" + a + " = ENNReal.ofReal " + b + ")"
                     return "(" + a + " = " + b + ")"
