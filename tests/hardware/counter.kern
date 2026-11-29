@@ -1,0 +1,16 @@
+# A counter with a memory: checks the hardware library and the Verilator flow.
+
+from library.hardware import Circuit, Signal, circuit
+
+function main(arguments: List[String]) -> Int:
+    mutable c = circuit("counter")
+    enable = c.input("enable", 1)
+    count = c.register(8, 0)
+    one = c.constant(1, 8)
+    c.set_next(count, c.mux(enable, c.add(count, one), count))
+    table = c.memory("table", 16, 8)
+    c.write(table, enable, c.bits(count, 3, 0), c.multiply(count, count))
+    c.output("count", count)
+    c.output("square", c.read(table, c.subtract(c.bits(count, 3, 0), c.constant(1, 4))))
+    write_file("counter.v", c.verilog())
+    return 0

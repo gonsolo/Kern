@@ -1,0 +1,222 @@
+# Hardware construction as a library, as Chisel is for Scala: a generator program builds a
+# circuit by calling these methods (elaboration is ordinary execution), then writes Verilog.
+# A Signal is a wire in the circuit, not a number, so `if` on a signal is a type error; choosing
+# between signals is `mux`. Every value is unsigned unless an operation says signed.
+
+struct Signal:
+    node: Int
+    width: Int
+
+struct Node:
+    kind: String
+    width: Int
+    operands: List[Int]
+    value: Int = 0
+    name: String = ""
+
+struct Memory:
+    name: String
+    words: Int
+    width: Int
+    write_enable: List[Int]
+    write_address: List[Int]
+    write_data: List[Int]
+
+struct Circuit:
+    name: String
+    nodes: List[Node]
+    inputs: List[Int]
+    outputs: List[String]
+    output_nodes: List[Int]
+    register_next: Map[Int]
+    memories: List[Memory]
+
+    function fail(self, message: String):
+        print_error("circuit " + self.name + ": " + message)
+        exit(1)
+
+    function add_node(mutable self, kind: String, width: Int, operands: List[Int], value: Int) -> Signal:
+        if width < 1 or width > 64: self.fail(kind + " has width " + string(width))
+        self.nodes.append(Node(kind: kind, width: width, operands: operands, value: value))
+        return Signal(node: self.nodes.length - 1, width: width)
+
+    function same_width(self, what: String, a: Signal, b: Signal):
+        if a.width != b.width: self.fail(what + " of widths " + string(a.width) + " and " + string(b.width))
+
+    function input(mutable self, name: String, width: Int) -> Signal:
+        signal = self.add_node("input", width, List[Int](), 0)
+        self.nodes[signal.node].name = name
+        self.inputs.append(signal.node)
+        return signal
+
+    function output(mutable self, name: String, signal: Signal):
+        self.outputs.append(name)
+        self.output_nodes.append(signal.node)
+
+    function constant(mutable self, value: Int, width: Int) -> Signal:
+        return self.add_node("constant", width, List[Int](), value)
+
+    function binary(mutable self, kind: String, a: Signal, b: Signal) -> Signal:
+        self.same_width(kind, a, b)
+        return self.add_node(kind, a.width, List(a.node, b.node), 0)
+
+    function add(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.binary("+", a, b)
+
+    function subtract(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.binary("-", a, b)
+
+    function multiply(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.binary("*", a, b)
+
+    function bit_and(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.binary("&", a, b)
+
+    function bit_or(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.binary("|", a, b)
+
+    function bit_xor(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.binary("^", a, b)
+
+    function bit_not(mutable self, a: Signal) -> Signal:
+        return self.add_node("~", a.width, List(a.node), 0)
+
+    function shift_left(mutable self, a: Signal, amount: Signal) -> Signal:
+        return self.add_node("<<", a.width, List(a.node, amount.node), 0)
+
+    function shift_right(mutable self, a: Signal, amount: Signal) -> Signal:
+        return self.add_node(">>", a.width, List(a.node, amount.node), 0)
+
+    function shift_right_signed(mutable self, a: Signal, amount: Signal) -> Signal:
+        return self.add_node(">>>", a.width, List(a.node, amount.node), 0)
+
+    function compare(mutable self, kind: String, a: Signal, b: Signal) -> Signal:
+        self.same_width(kind, a, b)
+        return self.add_node(kind, 1, List(a.node, b.node), 0)
+
+    function equal(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.compare("==", a, b)
+
+    function less(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.compare("<", a, b)
+
+    function less_signed(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.compare("<s", a, b)
+
+    function mux(mutable self, select: Signal, yes: Signal, no: Signal) -> Signal:
+        if select.width != 1: self.fail("mux select has width " + string(select.width))
+        self.same_width("mux", yes, no)
+        return self.add_node("?", yes.width, List(select.node, yes.node, no.node), 0)
+
+    function bits(mutable self, a: Signal, high: Int, low: Int) -> Signal:
+        if high >= a.width or low < 0 or high < low: self.fail("bits " + string(high) + ":" + string(low) + " of width " + string(a.width))
+        return self.add_node("bits", high - low + 1, List(a.node), low)
+
+    function concat(mutable self, parts: List[Signal]) -> Signal:
+        mutable width = 0
+        mutable nodes = List[Int]()
+        for part in parts:
+            width += part.width
+            nodes.append(part.node)
+        return self.add_node("concat", width, nodes, 0)
+
+    function zero_extend(mutable self, a: Signal, width: Int) -> Signal:
+        if width == a.width: return a
+        return self.add_node("zext", width, List(a.node), 0)
+
+    function sign_extend(mutable self, a: Signal, width: Int) -> Signal:
+        if width == a.width: return a
+        return self.add_node("sext", width, List(a.node), 0)
+
+    # A register holds its value until the next rising clock edge; its next value is set later,
+    # so that registers can feed back into the logic that computes them.
+    function register(mutable self, width: Int, initial: Int) -> Signal:
+        return self.add_node("register", width, List[Int](), initial)
+
+    function set_next(mutable self, register: Signal, next: Signal):
+        if self.nodes[register.node].kind != "register": self.fail("set_next on something that is not a register")
+        if self.register_next.contains(string(register.node)): self.fail("register driven twice")
+        self.same_width("register", register, next)
+        self.register_next[string(register.node)] = next.node
+
+    function memory(mutable self, name: String, words: Int, width: Int) -> Int:
+        self.memories.append(Memory(name: name, words: words, width: width, write_enable: List[Int](),
+                                    write_address: List[Int](), write_data: List[Int]()))
+        return self.memories.length - 1
+
+    # Reading is combinational; writing happens at the clock edge.
+    function read(mutable self, memory: Int, address: Signal) -> Signal:
+        return self.add_node("read", self.memories[memory].width, List(address.node), memory)
+
+    function write(mutable self, memory: Int, enable: Signal, address: Signal, data: Signal):
+        m = self.memories[memory]
+        m.write_enable.append(enable.node)
+        m.write_address.append(address.node)
+        m.write_data.append(data.node)
+
+    function wire(self, node: Int) -> String:
+        n = self.nodes[node]
+        if n.kind == "input": return n.name
+        return "n" + string(node)
+
+    function expression(self, node: Int) -> String:
+        n = self.nodes[node]
+        k = n.kind
+        if k == "constant": return string(n.width) + "'d" + string(n.value)
+        o = n.operands
+        if k == "~": return "~" + self.wire(o[0])
+        if k == ">>>": return "$signed(" + self.wire(o[0]) + ") >>> " + self.wire(o[1])
+        if k == "<s": return "$signed(" + self.wire(o[0]) + ") < $signed(" + self.wire(o[1]) + ")"
+        if k == "?": return self.wire(o[0]) + " ? " + self.wire(o[1]) + " : " + self.wire(o[2])
+        if k == "bits": return self.wire(o[0]) + "[" + string(n.value + n.width - 1) + ":" + string(n.value) + "]"
+        if k == "zext":
+            inner = self.nodes[o[0]].width
+            return "{" + string(n.width - inner) + "'d0, " + self.wire(o[0]) + "}"
+        if k == "sext":
+            inner = self.nodes[o[0]].width
+            return "{{" + string(n.width - inner) + "{" + self.wire(o[0]) + "[" + string(inner - 1) + "]}}, " + self.wire(o[0]) + "}"
+        if k == "concat":
+            mutable parts = List[String]()
+            for operand in o:
+                parts.append(self.wire(operand))
+            return "{" + join(parts, ", ") + "}"
+        if k == "read": return "memory_" + self.memories[n.value].name + "[" + self.wire(o[0]) + "]"
+        return self.wire(o[0]) + " " + k + " " + self.wire(o[1])
+
+    function verilog(self) -> String:
+        mutable lines = List[String]()
+        mutable ports = List("input clock", "input reset")
+        for node in self.inputs:
+            ports.append("input " + range_text(self.nodes[node].width) + self.nodes[node].name)
+        for i in 0 until self.outputs.length:
+            ports.append("output " + range_text(self.nodes[self.output_nodes[i]].width) + self.outputs[i])
+        lines.append("module " + self.name + "(" + join(ports, ", ") + ");")
+        for m in self.memories:
+            lines.append("  reg " + range_text(m.width) + "memory_" + m.name + " [0:" + string(m.words - 1) + "];")
+        for i in 0 until self.nodes.length:
+            n = self.nodes[i]
+            if n.kind == "register": lines.append("  reg " + range_text(n.width) + "n" + string(i) + ";")
+            else if n.kind != "input": lines.append("  wire " + range_text(n.width) + "n" + string(i) + " = " + self.expression(i) + ";")
+        lines.append("  always_ff @(posedge clock) begin")
+        for i in 0 until self.nodes.length:
+            n = self.nodes[i]
+            if n.kind == "register":
+                if not self.register_next.contains(string(i)): self.fail("register n" + string(i) + " has no next value")
+                next = self.wire(self.register_next[string(i)])
+                lines.append("    n" + string(i) + " <= reset ? " + string(n.width) + "'d" + string(n.value) + " : " + next + ";")
+        for m in self.memories:
+            for j in 0 until m.write_enable.length:
+                lines.append("    if (" + self.wire(m.write_enable[j]) + ") memory_" + m.name + "[" + self.wire(m.write_address[j]) + "] <= " + self.wire(m.write_data[j]) + ";")
+        lines.append("  end")
+        for i in 0 until self.outputs.length:
+            lines.append("  assign " + self.outputs[i] + " = " + self.wire(self.output_nodes[i]) + ";")
+        lines.append("endmodule")
+        return join(lines, "\n") + "\n"
+
+function range_text(width: Int) -> String:
+    if width == 1: return ""
+    return "[" + string(width - 1) + ":0] "
+
+function circuit(name: String) -> Circuit:
+    return Circuit(name: name, nodes: List[Node](), inputs: List[Int](), outputs: List[String](),
+                   output_nodes: List[Int](), register_next: Map[Int](), memories: List[Memory]())
