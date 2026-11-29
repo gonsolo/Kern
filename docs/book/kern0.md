@@ -78,25 +78,33 @@ Precedence from low to high: `or`, `and`, `not`, comparisons, `until` and `throu
 
 ## Proofs
 
-`kern prove FILE` translates every `theorem` in FILE, and the pure functions it uses, to Lean 4,
-and Lean's kernel checks them. `proof by automation` becomes a fixed tactic: unfold the
-definitions, normalise, split every `if`, then `omega`.
+`kern prove FILE` translates every `theorem` in FILE, and the functions it uses, to Lean 4 and has
+Lean's kernel check them, through the Lake project in `proofs/` (which shares the compiled Mathlib
+of the mis-lean project).
 
-- Supported: functions over `Int`, `Bool` and `Float` built from bindings, `if` and `return`;
-  theorems with `for all`, an optional `with` assumption, and `=` or a Boolean claim.
-- `Int` is read as the mathematical integers. That machine integers do not overflow is an
-  assumption, listed in the trusted base like the float model.
-- `Float` is read as the real numbers, Mathlib's ℝ: that floats approximate the reals is an
-  assumption. Theorems with floats are checked through the Lake project in `proofs/`, which
-  shares the compiled Mathlib of the mis-lean project; decimal literals become exact fractions.
+### One meaning
+
+The meaning of a Kern program is defined once, by the evaluator in
+`proofs/KernProofs/Semantics.lean`: programs as data, evaluated with fuel. For every translated
+function, `kern prove` also emits it as data and a theorem that the evaluator computes exactly the
+convenient form that the proofs use. So a theorem about the convenient form is a theorem about the
+program's defined meaning.
+
+- `Int` is 64-bit two's complement (`BitVec 64`), exactly as compiled: `absolute(x) >= 0` is false
+  for x = -2^63, and Lean refutes it. Integer theorems are decided by bit-blasting (`bv_decide`).
+- `Float` is a parameter of the evaluator (`FloatOps`); proofs use ℝ. That machine floats
+  approximate the reals is an assumption, and the next step is to state it as an explicit relation.
+- The evaluator is in Lean because theorems need Lean's kernel and Mathlib. It can later be mirrored
+  as a Kern reference interpreter, and a proof kernel written in Kern could check Lean's exported
+  terms, so that the trust moves to Kern.
+
+### Equation chains and randomness
+
 - `proof:` takes an equation chain, `first = second = third since fact`, continued on indented
-  lines. Each `since` fact is proved first and is available to the following steps; each step is
-  proved by automation (`ring1`, `simp`, `field_simp`, `nlinarith` and others).
-- Division and remainder map to `Int.tdiv` and `Int.tmod`, which round toward zero like the
-  generated code.
-- A function with a `Random` parameter becomes a program in the free monad of the mis-lean
-  project (`proofs/KernProofs/Prog.lean`): each `random.uniform()` binds a uniform number in
-  [0, 1]. `expected(f(…)) = y` states that the expectation, a Lebesgue integral, equals y.
-  `library/sampling.kern` proves Russian roulette unbiased this way. The automation for
-  expectations handles uniform thresholds (`lintegral_below` in `proofs/KernProofs`).
-- Not yet: recursion (needs `decreasing`), loops in random functions, other types.
+  lines. Each `since` fact is proved first; each step is proved by automation.
+- A function with a `Random` parameter becomes a program in the free monad of the mis-lean project
+  (`proofs/KernProofs/Prog.lean`): each `random.uniform()` binds a uniform number in [0, 1].
+  `expected(f(…)) = y` states that its expectation, a Lebesgue integral, equals y.
+  `library/sampling.kern` proves Russian roulette unbiased this way. Random functions are not yet in
+  the evaluator.
+- Not yet: structs, lists, loops, recursion (needs `decreasing`), effects as types.

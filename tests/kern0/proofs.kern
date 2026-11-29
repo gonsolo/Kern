@@ -10,8 +10,9 @@ function maximum(a: Int, b: Int) -> Int:
         return a
     return b
 
+# With 64-bit integers, absolute(-2^63) overflows to -2^63, so the most negative value is excluded.
 theorem absolute_is_not_negative:
-    for all x: Int:
+    for all x: Int with x > -9223372036854775807 - 1:
         absolute(x) >= 0
 proof by automation
 
