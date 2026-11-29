@@ -1,0 +1,13 @@
+# The measure does not decrease, so the loop aborts at run time and the safety claim is rejected.
+
+function count_to(n: Int) -> Int:
+    mutable i = 0
+    while i < n:
+        decreasing n
+        i += 1
+    return i
+
+theorem count_to_never_fails:
+    for all n: Int with n >= 0:
+        never_fails(count_to(n))
+proof by automation

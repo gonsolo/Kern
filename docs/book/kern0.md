@@ -57,10 +57,10 @@ external function write(descriptor: Int, text: String) -> Int
 `match` with `case`, `break`, `continue`, `pass`, and a binding or expression followed by
 `otherwise` and a statement, for `Optional` values.
 
-`decreasing measure` as the first line of a `while` body names an `Int` that each step lowers
-and that stays at least 0. It is checked as the loop runs: a measure below 0 on entry, or one
-that does not decrease, aborts (`tests/kern0/measure.kern`, `measure_abort.kern`). So a loop that
-proofs show never aborts also ends.
+`decreasing measure` at the top of a `while` body, next to its invariants, names an `Int` that
+each step lowers and that stays at least 0. It is checked as the loop runs: a measure below 0 on
+entry, or one that does not decrease, aborts (`tests/kern0/measure.kern`, `measure_abort.kern`).
+So a loop that proofs show never aborts also ends.
 
 ## Expressions
 
@@ -197,4 +197,12 @@ program's defined meaning.
   with 0 (rounding keeps 0): `absolute` and `clamp` are exact, and each path of a branching
   function gets its own bound. A branch on a computed value can go the other way on the machine,
   and such a claim is rejected (`false_rounding_branch.kern`); bounding it needs a margin.
-- Not yet: `while`, recursion (needs `decreasing`), effects as types.
+- A `while` loop needs a `decreasing` measure. The evaluator runs it for at most the measure on
+  entry plus one steps and fails, as the compiled code aborts, when a step does not lower the
+  measure or takes it below 0; so failure never means an exhausted budget. In proofs it is
+  `whileLoop`, which steps while the test holds, bounded the same way, and `whileRun_agrees`
+  relates the two. `never_fails` also proves, with `bv_decide`, that every step lowers the
+  measure; steps may assume the loop's invariants, which are proved to survive each step
+  (`tests/kern0/while_proofs.kern`, `false_while.kern`). Not yet: `return` or `break` in a
+  `while`, and invariants about its result.
+- Not yet: recursion (needs `decreasing`), effects as types.

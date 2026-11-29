@@ -714,7 +714,7 @@ struct Generator:
                 self.branch(self.loops[self.loops.length - 1].continue_label)
             case nothing: pass
             case loop_invariant(condition): pass
-            case loop_measure(value): self.fail("decreasing must be the first line of a while loop")
+            case loop_measure(value): self.fail("decreasing must open a while loop, next to its invariants")
 
     # A `decreasing` measure is checked: at least 0 on entry, and lower but at least 0 after every
     # step, so a loop the proofs show to end cannot run forever, and one they cannot aborts.
@@ -723,15 +723,17 @@ struct Generator:
         inside = self.label("body")
         end = self.label("done")
         mutable measure: Optional[Expr] = Optional.missing
-        mutable statements = body
-        if body.length > 0:
-            match body[0].kind:
+        mutable statements = List[Stmt]()
+        mutable leading = true
+        for statement_ast in body:
+            match statement_ast.kind:
                 case loop_measure(value):
-                    measure = Optional.present(value)
-                    statements = List[Stmt]()
-                    for i in 1 until body.length:
-                        statements.append(body[i])
-                case _: pass
+                    if leading: measure = Optional.present(value)
+                    else: statements.append(statement_ast)
+                case loop_invariant(condition): pass
+                case _:
+                    leading = false
+                    statements.append(statement_ast)
         mutable slot = ""
         mutable next = head
         match measure:

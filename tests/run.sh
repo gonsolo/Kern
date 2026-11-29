@@ -25,10 +25,10 @@ for name in divide_by_zero measure_abort; do
     if [ $? -eq 101 ]; then pass "abort $name"; else fail "abort $name"; fi
 done
 
-for file in tests/kern0/basics.kern tests/kern0/proofs.kern tests/kern0/vector_proofs.kern tests/kern0/loop_proofs.kern tests/kern0/partial_proofs.kern tests/kern0/call_proofs.kern tests/kern0/return_proofs.kern tests/kern0/break_proofs.kern tests/kern0/rounding_proofs.kern; do
+for file in tests/kern0/basics.kern tests/kern0/proofs.kern tests/kern0/vector_proofs.kern tests/kern0/loop_proofs.kern tests/kern0/partial_proofs.kern tests/kern0/call_proofs.kern tests/kern0/return_proofs.kern tests/kern0/break_proofs.kern tests/kern0/while_proofs.kern tests/kern0/rounding_proofs.kern; do
     if $kern prove "$file" --root . > /dev/null 2>&1; then pass "prove $file"; else fail "prove $file"; fi
 done
-for file in tests/kern0/false_theorem.kern tests/kern0/false_real_theorem.kern tests/kern0/false_roulette.kern tests/kern0/false_loop.kern tests/kern0/false_invariant.kern tests/kern0/false_unsigned.kern tests/kern0/false_safety_index.kern tests/kern0/false_safety_division.kern tests/kern0/false_safety_call.kern tests/kern0/false_safety_return.kern tests/kern0/false_safety_break.kern tests/kern0/false_safety_continue.kern tests/kern0/false_rounding.kern tests/kern0/false_rounding_branch.kern; do
+for file in tests/kern0/false_theorem.kern tests/kern0/false_real_theorem.kern tests/kern0/false_roulette.kern tests/kern0/false_loop.kern tests/kern0/false_invariant.kern tests/kern0/false_unsigned.kern tests/kern0/false_safety_index.kern tests/kern0/false_safety_division.kern tests/kern0/false_safety_call.kern tests/kern0/false_safety_return.kern tests/kern0/false_safety_break.kern tests/kern0/false_safety_continue.kern tests/kern0/false_while.kern tests/kern0/false_rounding.kern tests/kern0/false_rounding_branch.kern; do
     if $kern prove "$file" --root . > /dev/null 2>&1; then fail "reject $file"; else pass "reject $file"; fi
 done
 # Real-number proofs with Mathlib, through the project in proofs/.

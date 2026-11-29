@@ -1,0 +1,48 @@
+# A while loop names a decreasing measure; in proofs it becomes whileLoop, bounded by the measure.
+
+function digits(n: Int) -> Int:
+    mutable rest = n
+    mutable count = 1
+    while rest >= 10:
+        decreasing rest
+        rest = rest / 10
+        count += 1
+    return count
+
+function sum_by_index(values: List[Int]) -> Int:
+    mutable i = 0
+    mutable total = 0
+    while i < values.length:
+        invariant i >= 0
+        decreasing values.length - i
+        total += values[i]
+        i += 1
+    return total
+
+function staircase(n: Int) -> Int:
+    mutable total = 0
+    mutable row = 0
+    while row < n:
+        decreasing n - row
+        for k in 0 until row:
+            total += 1
+        row += 1
+    return total
+
+theorem digits_of_12345:
+    digits(12345) == 5
+proof by automation
+
+theorem digits_never_fails:
+    for all n: Int with n >= 0:
+        never_fails(digits(n))
+proof by automation
+
+theorem sum_by_index_never_fails:
+    for all values: List[Int]:
+        never_fails(sum_by_index(values))
+proof by automation
+
+theorem staircase_of_four:
+    staircase(4) == 6
+proof by automation

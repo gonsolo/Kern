@@ -91,6 +91,7 @@ inductive Stmt where
   | branch : Expr → List Stmt → List Stmt → Stmt
   | loop : List Nat → Nat → Expr → List Stmt → Stmt
   | loopRange : List Nat → Nat → Expr → Expr → List Stmt → Stmt
+  | loopWhile : List Nat → Expr → Expr → List Stmt → Stmt
   | stop : Stmt
   | skip : Stmt
 
@@ -137,6 +138,34 @@ def loopMeaning {F : Type} (step : List (Value F) → Value F → Meaning (Excep
   | state, x :: xs => andThen (step state x) fun r => match r with
       | .error ended => give ended
       | .ok next => loopMeaning step next xs
+
+/-- A while loop, at most `fuel` steps: each runs while `test` holds and must lower the `measure`
+while keeping it at least 0, or the loop fails, as the compiled code aborts. -/
+def whileMeaning {F : Type} (test : List (Value F) → Meaning Bool) (measure : List (Value F) → Meaning (BitVec 64))
+    (step : List (Value F) → Meaning (Except (Ended F) (List (Value F)))) :
+    Nat → List (Value F) → BitVec 64 → Meaning (Ended F)
+  | 0, _, _ => .pure none
+  | fuel + 1, state, m => andThen (test state) fun b =>
+      if b then andThen (step state) fun r => match r with
+        | .error ended => give ended
+        | .ok next => andThen (measure next) fun m' =>
+            if (BitVec.sle 0 m' && BitVec.slt m' m) = true then whileMeaning test measure step fuel next m'
+            else .pure none
+      else give (.ok state)
+
+/-- A while loop: the measure on entry bounds its steps. -/
+def whileRun {F : Type} (test : List (Value F) → Meaning Bool) (measure : List (Value F) → Meaning (BitVec 64))
+    (step : List (Value F) → Meaning (Except (Ended F) (List (Value F)))) (state : List (Value F)) : Meaning (Ended F) :=
+  andThen (measure state) fun m =>
+    if BitVec.sle 0 m = true then whileMeaning test measure step (m.toInt.toNat + 1) state m else .pure none
+
+def whileFold {σ : Type} (t : σ → Bool) (g : σ → σ) : Nat → σ → σ
+  | 0, s => s
+  | n + 1, s => if t s then whileFold t g n (g s) else s
+
+/-- A while loop in proofs: steps while `t` holds, at most as many as the measure on entry. -/
+def whileLoop {σ : Type} (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → σ) (s : σ) : σ :=
+  whileFold t g ((μ s).toInt.toNat + 1) s
 
 /-- A fold that a step can end early with a result: a loop with `return` in its body. -/
 def foldReturn {σ α β : Type} (g : σ → α → Except β σ) : σ → List α → Except β σ
@@ -233,6 +262,39 @@ theorem loopMeaning_break_computes {F σ α : Type}
     cases hg : g s x with
     | error final => rfl
     | ok next => exact ih (fun s y hy => h s y (List.mem_cons_of_mem x hy)) next
+
+/-- A machine list's length is a nonnegative Int. -/
+theorem sle_ofNat_of_lt {n : Nat} (h : n < 2^63) : BitVec.sle 0 (BitVec.ofNat 64 n) = true := by
+  have hm : (BitVec.ofNat 64 n).msb = false := by
+    rw [BitVec.msb_eq_toNat]; simp [BitVec.toNat_ofNat]; omega
+  generalize BitVec.ofNat 64 n = x at hm ⊢
+  bv_decide
+
+/-- An index below a machine list's length and at least 0 is in range. -/
+theorem index_in_range {n : Nat} {i : BitVec 64} (hi : BitVec.slt i (BitVec.ofNat 64 n) = true)
+    (h0 : BitVec.sle 0 i = true) (hn : n < 2^63) : i.msb = false ∧ i.toNat < n := by
+  have hl := sle_ofNat_of_lt hn
+  have hm : i.msb = false := by revert h0; bv_decide
+  refine ⟨hm, ?_⟩
+  have hlt : i.toNat < (BitVec.ofNat 64 n).toNat := by
+    have : (BitVec.ofNat 64 n).msb = false := by revert hl; bv_decide
+    have hu : i < BitVec.ofNat 64 n := by revert hi hm this; bv_decide
+    exact hu
+  simp [BitVec.toNat_ofNat] at hlt
+  omega
+
+open Lean Elab Tactic Meta in
+/-- States every `n < 2^63` in context as a fact `bv_decide` can use. -/
+elab "kern_lengths" : tactic => withMainContext do
+  for decl in ← getLCtx do
+    unless decl.isImplementationDetail do
+      try
+        let pf ← mkAppM ``sle_ofNat_of_lt #[decl.toExpr]
+        let ty ← inferType pf
+        liftMetaTactic fun g => do
+          let (_, g') ← (← g.assert `kern_length ty pf).intro1P
+          return [g']
+      catch _ => pure ()
 
 /-- An index from `0 until values.length` is in range, for lists of machine size. -/
 theorem mem_intRange_length {n : Nat} (hn : n < 2^63) {i : BitVec 64}
@@ -351,6 +413,85 @@ theorem loopMeaning_break_agrees {F σ α : Type}
       cases g s x with
       | error final => simp [give]
       | ok next => exact loopMeaning_break_agrees step encode element g h xs next
+
+theorem whileMeaning_agrees {F σ : Type} (test : List (Value F) → Meaning Bool)
+    (measure : List (Value F) → Meaning (BitVec 64)) (step : List (Value F) → Meaning (Except (Ended F) (List (Value F))))
+    (encode : σ → List (Value F)) (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → σ)
+    (ht : ∀ s, Agrees (test (encode s)) (t s)) (hm : ∀ s, Agrees (measure (encode s)) (μ s))
+    (h : ∀ s, t s = true → Agrees (step (encode s)) (.ok (encode (g s)))) :
+    ∀ (n : Nat) (s : σ) (m : BitVec 64), Agrees (whileMeaning test measure step n (encode s) m)
+      (.ok (encode (whileFold t g n s)))
+  | 0, _, _ => by simp [whileMeaning]
+  | n + 1, s, m => by
+      simp only [whileMeaning, whileFold]
+      refine andThen_agrees (ht s) ?_
+      cases hts : t s
+      · simp [give]
+      · simp only [if_true]
+        refine andThen_agrees (h s hts) ?_
+        refine andThen_agrees (hm (g s)) ?_
+        split
+        · exact whileMeaning_agrees test measure step encode t μ g ht hm h n (g s) _
+        · simp
+
+/-- A while loop whose test, measure and steps fail or compute `t`, `μ` and `g` fails or
+computes `whileLoop`. -/
+theorem whileRun_agrees {F σ : Type} (test : List (Value F) → Meaning Bool)
+    (measure : List (Value F) → Meaning (BitVec 64)) (step : List (Value F) → Meaning (Except (Ended F) (List (Value F))))
+    (encode : σ → List (Value F)) (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → σ)
+    (ht : ∀ s, Agrees (test (encode s)) (t s)) (hm : ∀ s, Agrees (measure (encode s)) (μ s))
+    (h : ∀ s, t s = true → Agrees (step (encode s)) (.ok (encode (g s)))) (s : σ) :
+    Agrees (whileRun test measure step (encode s)) (.ok (encode (whileLoop t μ g s))) := by
+  unfold whileRun whileLoop
+  refine andThen_agrees (hm s) ?_
+  split
+  · exact whileMeaning_agrees test measure step encode t μ g ht hm h _ s _
+  · simp
+
+theorem whileMeaning_computes {F σ : Type} (test : List (Value F) → Meaning Bool)
+    (measure : List (Value F) → Meaning (BitVec 64)) (step : List (Value F) → Meaning (Except (Ended F) (List (Value F))))
+    (encode : σ → List (Value F)) (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → σ)
+    (P : σ → Prop) (ht : ∀ s, test (encode s) = give (t s)) (hm : ∀ s, measure (encode s) = give (μ s))
+    (hP : ∀ s, P s → t s = true → P (g s))
+    (h : ∀ s, P s → t s = true → step (encode s) = give (.ok (encode (g s))))
+    (hdec : ∀ s, P s → t s = true → BitVec.sle 0 (μ s) = true →
+      (BitVec.sle 0 (μ (g s)) && BitVec.slt (μ (g s)) (μ s)) = true) :
+    ∀ (n : Nat) (s : σ), P s → BitVec.sle 0 (μ s) = true → (μ s).toInt.toNat < n →
+      whileMeaning test measure step n (encode s) (μ s) = give (.ok (encode (whileFold t g n s)))
+  | 0, _, _, _, hn => absurd hn (Nat.not_lt_zero _)
+  | n + 1, s, hPs, h0, hn => by
+      simp only [whileMeaning, whileFold, ht s, give, andThen_pure_some]
+      cases hts : t s
+      · simp
+      · have hd := hdec s hPs hts h0
+        simp only [if_true]
+        rw [h s hPs hts]
+        simp only [give, andThen_pure_some]
+        rw [hm (g s)]
+        simp only [give, andThen_pure_some, hd, if_true]
+        simp only [Bool.and_eq_true] at hd
+        refine whileMeaning_computes test measure step encode t μ g P ht hm hP h hdec n (g s) (hP s hPs hts) hd.1 ?_
+        have h1 := hd.1
+        have h2 := hd.2
+        simp [BitVec.slt_iff_toInt_lt, BitVec.sle_iff_toInt_le] at h1 h2 h0
+        omega
+
+/-- A while loop whose test, measure and steps compute `t`, `μ` and `g`, where every step lowers
+the measure and keeps it at least 0, computes `whileLoop`. Steps may assume an invariant `P`. -/
+theorem whileRun_computes {F σ : Type} (test : List (Value F) → Meaning Bool)
+    (measure : List (Value F) → Meaning (BitVec 64)) (step : List (Value F) → Meaning (Except (Ended F) (List (Value F))))
+    (encode : σ → List (Value F)) (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → σ)
+    (P : σ → Prop) (ht : ∀ s, test (encode s) = give (t s)) (hm : ∀ s, measure (encode s) = give (μ s))
+    (hP : ∀ s, P s → t s = true → P (g s))
+    (h : ∀ s, P s → t s = true → step (encode s) = give (.ok (encode (g s))))
+    (hdec : ∀ s, P s → t s = true → BitVec.sle 0 (μ s) = true →
+      (BitVec.sle 0 (μ (g s)) && BitVec.slt (μ (g s)) (μ s)) = true)
+    (s : σ) (hP0 : P s) (h0 : BitVec.sle 0 (μ s) = true) :
+    whileRun test measure step (encode s) = give (.ok (encode (whileLoop t μ g s))) := by
+  unfold whileRun whileLoop
+  rw [hm s]
+  simp only [give, andThen_pure_some, h0, if_true]
+  exact whileMeaning_computes test measure step encode t μ g P ht hm hP h hdec _ s hP0 h0 (by omega)
 
 section
 variable {F : Type} [FloatOps F]
@@ -488,6 +629,13 @@ mutual
 /-- One statement: it returns, or continues with the environment it leaves. -/
 def execOne (call : Caller F) (env : Env F) : Stmt → Meaning (Outcome F)
   | .ret e => andThen (evalExpr call env e) fun v => give (.returned v)
+  | .loopWhile state test measure body =>
+      andThen (fromOption (lookupAll env state)) fun initial =>
+      andThen (whileRun
+          (fun current => andThen (evalExpr call (extendAll env state current) test) fun v => fromOption (asBool v))
+          (fun current => andThen (evalExpr call (extendAll env state current) measure) fun v => fromOption (asInt v))
+          (fun current => andThen (exec call (extendAll env state current) body) (stateAfter state))
+        initial) (loopOutcome env state)
   | .stop => give (.stopped env)
   | .skip => give (.skipped env)
   | .bind name e => andThen (evalExpr call env e) fun v => give (.continued (Env.extend env name v))

@@ -390,6 +390,8 @@ struct Prover:
                     case _: return self.unsupported(first.line)
             case repeat_for(name, iterable, loop_body):
                 return self.loop(name, iterable, loop_body, followed_by(List[Stmt](), statements, 1), types, used, List[String]())
+            case repeat_while(condition, loop_body):
+                return self.while_loop(condition, loop_body, followed_by(List[Stmt](), statements, 1), types, used, List[String]())
             case branch(condition, then, else_body):
                 test = self.expression(condition, types, used, false)
                 yes = self.body(followed_by(then, statements, 1), types, used)
@@ -427,13 +429,7 @@ struct Prover:
                 source = self.expression(iterable, types, used, false)
         tuple_name = "loop_state" + string(self.loop_count)
         self.loop_count += 1
-        mutable lean_types = List[String]()
-        mutable encoded = List[String]()
-        for i in 0 until state.length:
-            lean_types.append(self.lean_type(types[state[i]]))
-            encoded.append(value_constructor(types[state[i]]) + " " + tuple_name + projection(i, state.length))
-        mutable tuple_type = join(lean_types, " × ")
-        if state.length == 0: tuple_type = "Unit"
+        tuple_type = self.tuple_type(state, types)
         inner = copy_types(types)
         inner[name] = element
         # Inner loops record their proof blocks while the step is built; they go inside this one's.
@@ -455,14 +451,8 @@ struct Prover:
         inner_safety = self.current_safety
         self.current_safety = outer_safety
         self.context = saved_context
-        encode = "(fun (" + tuple_name + " : " + tuple_type + ") => [" + join(encoded, ", ") + "])"
-        mutable start = "_"
-        if state.length == 0: start = "()"
-        if state.length > 1:
-            mutable starts = List[String]()
-            for n in state:
-                starts.append("_")
-            start = "(" + join(starts, ", ") + ")"
+        encode = self.tuple_encode(tuple_name, tuple_type, state, types)
+        start = tuple_holes(state)
         mutable lemma = "Kern.loopMeaning_agrees (step := _) (encode := " + encode + ")"
         mutable computes = "Kern.loopMeaning_computes (step := _) (encode := " + encode + ")"
         if returns:
@@ -507,6 +497,95 @@ struct Prover:
         self.context = saved_context
         if returns:
             return "(match " + fold + " with | Except.error loop_result => loop_result | Except.ok " + tuple_name + " => " + unpack(tuple_name, state) + after + ")"
+        return "(let " + tuple_name + " := " + fold + "; " + unpack(tuple_name, state) + after + ")"
+
+    function tuple_type(mutable self, state: List[String], types: Map[String]) -> String:
+        if state.length == 0: return "Unit"
+        mutable lean_types = List[String]()
+        for n in state:
+            lean_types.append(self.lean_type(types[n]))
+        return join(lean_types, " × ")
+
+    function tuple_encode(mutable self, tuple_name: String, tuple_type: String, state: List[String], types: Map[String]) -> String:
+        mutable encoded = List[String]()
+        for i in 0 until state.length:
+            encoded.append(value_constructor(types[state[i]]) + " " + tuple_name + projection(i, state.length))
+        return "(fun (" + tuple_name + " : " + tuple_type + ") => [" + join(encoded, ", ") + "])"
+
+    # A while loop becomes whileLoop: its test, measure and step are functions of the tuple of the
+    # variables it updates. Safety also needs every step to lower the measure and keep it at least 0.
+    function while_loop(mutable self, condition: Expr, loop_body: List[Stmt], rest: List[Stmt], types: Map[String], used: List[String],
+                        outer_state: List[String]) -> String:
+        mutable measure: Optional[Expr] = Optional.missing
+        mutable invariant_conditions = List[Expr]()
+        for statement_ast in loop_body:
+            match statement_ast.kind:
+                case loop_measure(value): measure = Optional.present(value)
+                case loop_invariant(value): invariant_conditions.append(value)
+                case _: pass
+        if not measure.is_present: self.fail("a while loop in a proof needs a decreasing measure")
+        measure_value = measure
+            otherwise return ""
+        if contains_return(loop_body) or contains_break(loop_body): self.fail("a while loop that returns or breaks is not supported in proofs yet")
+        mutable assigned = List[String]()
+        collect_assigned(loop_body, assigned)
+        mutable state = List[String]()
+        for n in assigned:
+            if types.contains(n): state.append(n)
+        if state.length == 0: self.fail("a while loop in a proof must update a variable declared before it")
+        tuple_name = "loop_state" + string(self.loop_count)
+        self.loop_count += 1
+        tuple_type = self.tuple_type(state, types)
+        outer_rewrites = self.current_rewrites
+        self.current_rewrites = List[String]()
+        outer_safety = self.current_safety
+        self.current_safety = List[String]()
+        saved_context = self.context
+        self.context = saved_context + unpack(tuple_name, state)
+        outer_returns = self.loop_returns
+        self.loop_returns = false
+        outer_breaks = self.loop_breaks
+        self.loop_breaks = false
+        binder = "(fun (" + tuple_name + " : " + tuple_type + ") => " + unpack(tuple_name, state)
+        test = binder + self.expression(condition, types, used, false) + ")"
+        measure_text = binder + self.expression(measure_value, types, used, false) + ")"
+        step = binder + self.loop_step(loop_body, state, types, used) + ")"
+        mutable invariants = List[String]()
+        for condition_ast in invariant_conditions:
+            invariants.append(self.expression(condition_ast, types, used, true))
+        mutable holds = binder + "True)"
+        if invariants.length > 0: holds = binder + join(invariants, " ∧ ") + ")"
+        self.loop_returns = outer_returns
+        self.loop_breaks = outer_breaks
+        inner_blocks = self.current_rewrites
+        self.current_rewrites = outer_rewrites
+        inner_safety = self.current_safety
+        self.current_safety = outer_safety
+        self.context = saved_context
+        encode = self.tuple_encode(tuple_name, tuple_type, state, types)
+        start = tuple_text(state)
+        functions = "(test := _) (measure := _) (step := _) (encode := " + encode + ") (t := " + test + ") (μ := " + measure_text + ") (g := " + step + ")"
+        evaluate = "\n  try simp +zetaDelta [%U%]\n  " + settle("%C%", "%U%")
+        mutable block = "try simp +zetaDelta [%U%]\ntry intros\nrefine Kern.andThen_agrees (" + saved_context + "Kern.whileRun_agrees " + functions + " (ht := ?_) (hm := ?_) (h := ?_) " + start + ") ?_\n· intro " + tuple_name + evaluate + "\n· intro " + tuple_name + evaluate + "\n· intro " + tuple_name + " h_" + tuple_name + "\n  try simp +zetaDelta [%U%]\n  try intros\n  %C%"
+        for inner_block in inner_blocks:
+            block = block + "\n" + indent(inner_block)
+        block = block + evaluate + "\n  all_goals (try norm_num)"
+        self.current_rewrites.append(block)
+        decide = "\n  all_goals (try norm_num)\n  all_goals (try (kern_lengths; bv_decide))"
+        facts = "\n  try simp +zetaDelta [%U%] at *\n  all_goals (kern_lengths; bv_decide)"
+        held = " hP_" + tuple_name + " h_" + tuple_name
+        bound = "hb_" + tuple_name
+        mutable safe = "try simp +zetaDelta [%U%]\ntry intros\nrefine Kern.andThen_computes (" + saved_context + "Kern.whileRun_computes " + functions + " (P := " + holds + ") (ht := ?_) (hm := ?_) (hP := ?_) (h := ?_) (hdec := ?_) " + start + " (hP0 := ?_) (h0 := ?_)) ?_\n· intro " + tuple_name + evaluate + decide + "\n· intro " + tuple_name + evaluate + decide + "\n· intro " + tuple_name + held + facts + "\n· intro " + tuple_name + held + "\n  try simp +zetaDelta [%U%] at *\n  try intros\n  (try have " + bound + " := Kern.index_in_range (by assumption) (by assumption) (by assumption))\n  (try simp +zetaDelta [%U%, " + bound + ".1, " + bound + ".2])\n  %C%"
+        for inner_block in inner_safety:
+            safe = safe + "\n" + indent(inner_block)
+        safe = safe + evaluate + decide + "\n· intro " + tuple_name + held + " h0_" + tuple_name + facts + "\n·" + facts.slice(2, facts.length) + "\n·" + facts.slice(2, facts.length)
+        self.current_safety.append(safe)
+        fold = "Kern.whileLoop " + test + " " + measure_text + " " + step + " " + tuple_text(state)
+        self.context = saved_context + "let " + tuple_name + " := " + fold + "; " + unpack(tuple_name, state)
+        mutable after = ""
+        if outer_state.length > 0: after = self.loop_step(rest, outer_state, types, used)
+        else: after = self.body(rest, types, used)
+        self.context = saved_context
         return "(let " + tuple_name + " := " + fold + "; " + unpack(tuple_name, state) + after + ")"
 
     # A loop with an invariant becomes a function of the variables it reads, with a lemma that the
@@ -586,6 +665,7 @@ struct Prover:
                         return "(let " + target_name + " := " + bound + "; " + rest_text + ")"
                     case _: return self.unsupported(first.line)
             case repeat_for(name, iterable, loop_body): return self.loop(name, iterable, loop_body, rest, types, used, state)
+            case repeat_while(condition, loop_body): return self.while_loop(condition, loop_body, rest, types, used, state)
             case branch(condition, then, else_body):
                 test = self.expression(condition, types, used, false)
                 yes = self.loop_step(followed_by(then, statements, 1), state, types, used)
@@ -593,6 +673,7 @@ struct Prover:
                 return "(if " + test + " then " + yes + " else " + no + ")"
             case nothing: return self.loop_step(rest, state, types, used)
             case loop_invariant(condition): return self.loop_step(rest, state, types, used)
+            case loop_measure(value): return self.loop_step(rest, state, types, used)
             case return_value(value):
                 returned = value
                     otherwise return self.unsupported(first.line)
@@ -855,6 +936,8 @@ function contains_return(statements: List[Stmt]) -> Bool:
                 if contains_return(then) or contains_return(else_body): return true
             case repeat_for(name, iterable, loop_body):
                 if contains_return(loop_body): return true
+            case repeat_while(condition, loop_body):
+                if contains_return(loop_body): return true
             case _: pass
     return false
 
@@ -868,10 +951,19 @@ function contains_break(statements: List[Stmt]) -> Bool:
             case _: pass
     return false
 
+function tuple_holes(state: List[String]) -> String:
+    if state.length == 0: return "()"
+    if state.length == 1: return "_"
+    mutable holes = List[String]()
+    for n in state:
+        holes.append("_")
+    return "(" + join(holes, ", ") + ")"
+
 function contains_loop(statements: List[Stmt]) -> Bool:
     for statement_ast in statements:
         match statement_ast.kind:
             case repeat_for(name, iterable, loop_body): return true
+            case repeat_while(condition, loop_body): return true
             case branch(condition, then, else_body):
                 if contains_loop(then) or contains_loop(else_body): return true
             case _: pass
@@ -889,6 +981,7 @@ function collect_assigned(statements: List[Stmt], names: List[String]):
                 collect_assigned(then, names)
                 collect_assigned(else_body, names)
             case repeat_for(name, iterable, loop_body): collect_assigned(loop_body, names)
+            case repeat_while(condition, loop_body): collect_assigned(loop_body, names)
             case _: pass
 
 function collect_statement_names(statements: List[Stmt], names: List[String]):
@@ -910,6 +1003,10 @@ function collect_statement_names(statements: List[Stmt], names: List[String]):
             case repeat_for(name, iterable, loop_body):
                 collect_names(iterable, names)
                 collect_statement_names(loop_body, names)
+            case repeat_while(condition, loop_body):
+                collect_names(condition, names)
+                collect_statement_names(loop_body, names)
+            case loop_measure(value): collect_names(value, names)
             case _: pass
 
 function collect_names(expr: Expr, names: List[String]):
@@ -1494,6 +1591,19 @@ function deep_statements(prover: Prover, statements: List[Stmt]) -> String:
                 parts.append(head + " " + deep_statements(prover, loop_body))
             case nothing: pass
             case loop_invariant(condition): pass
+            case repeat_while(condition, loop_body):
+                mutable assigned = List[String]()
+                collect_assigned(loop_body, assigned)
+                mutable state = List[String]()
+                for n in assigned:
+                    if prover.variable_types.contains(n): state.append(variable_number(prover, n))
+                mutable measure = "(Kern.Expr.int 0)"
+                for inner in loop_body:
+                    match inner.kind:
+                        case loop_measure(value): measure = deep_expression(prover, value)
+                        case _: pass
+                parts.append("Kern.Stmt.loopWhile [" + join(state, ", ") + "] " + deep_expression(prover, condition) + " " + measure + " " + deep_statements(prover, loop_body))
+            case loop_measure(value): pass
             case leave_loop: parts.append("Kern.Stmt.stop")
             case next_iteration: parts.append("Kern.Stmt.skip")
             case _: prover.unsupported(statement_ast.line)
