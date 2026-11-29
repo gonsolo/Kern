@@ -224,4 +224,8 @@ program's defined meaning.
   measure starts below 0 and the claim is rejected (`false_safety_recursion.kern`). SAT solvers
   struggle with 64-bit remainders, so `kern_facts` states `0 ≤ a % b < b` for nonnegative
   operands from a lemma proved once. Not yet: struct parameters, mutual recursion.
+- A `String` is its bytes: in proofs a list of Int, so `s.length` is a list's length and
+  `s.byte(i)` is indexing, which aborts out of range as the runtime does. Theorems about all
+  such lists hold for all strings (`tests/kern0/string_proofs.kern`, `false_safety_string.kern`).
+  Not yet: string literals, `slice`, comparison.
 - Not yet: effects as types.

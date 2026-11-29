@@ -265,6 +265,15 @@ theorem loopMeaning_break_computes {F σ α : Type}
     | error final => rfl
     | ok next => exact ih (fun s y hy => h s y (List.mem_cons_of_mem x hy)) next
 
+/-- A machine list's length is 0 as an Int only when it is 0. -/
+@[simp] theorem ofNat_eq_zero_of_lt {n : Nat} (h : n < 9223372036854775808) : BitVec.ofNat 64 n = 0#64 ↔ n = 0 := by
+  constructor
+  · intro e
+    have := congrArg BitVec.toNat e
+    simp [BitVec.toNat_ofNat] at this
+    omega
+  · rintro rfl; rfl
+
 /-- A machine list's length is a nonnegative Int. -/
 theorem sle_ofNat_of_lt {n : Nat} (h : n < 2^63) : BitVec.sle 0 (BitVec.ofNat 64 n) = true := by
   have hm : (BitVec.ofNat 64 n).msb = false := by

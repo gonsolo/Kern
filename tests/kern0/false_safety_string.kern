@@ -1,0 +1,9 @@
+# The empty string has no first byte, so the safety claim must be rejected.
+
+function first_byte(text: String) -> Int:
+    return text.byte(0)
+
+theorem first_byte_never_fails:
+    for all text: String:
+        never_fails(first_byte(text))
+proof by automation

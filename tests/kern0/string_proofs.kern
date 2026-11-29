@@ -1,0 +1,21 @@
+# A String is its bytes: in proofs a list of Int, so `s.byte(i)` is indexing and aborts out of range.
+
+function count_spaces(text: String) -> Int:
+    mutable count = 0
+    for i in 0 until text.length:
+        if text.byte(i) == 32: count += 1
+    return count
+
+function first_byte_or_zero(text: String) -> Int:
+    if text.length == 0: return 0
+    return text.byte(0)
+
+theorem count_spaces_never_fails:
+    for all text: String:
+        never_fails(count_spaces(text))
+proof by automation
+
+theorem first_byte_or_zero_never_fails:
+    for all text: String:
+        never_fails(first_byte_or_zero(text))
+proof by automation

@@ -121,6 +121,7 @@ struct Prover:
             case present(type_name):
                 n = type_name.name
                 if n == "Int" or n == "Bool" or n == "Float" or n == "Random": return n
+                if n == "String": return "List[Int]"
                 if self.structs.contains(n): return n
                 if n == "List" and type_name.arguments.length == 1:
                     return "List[" + self.kern_type(Optional.present(type_name.arguments[0])) + "]"
@@ -159,6 +160,9 @@ struct Prover:
                 if is_list_type(object_type) and field_name == "length": return "Int"
                 return self.field_type(object_type, field_name)
             case call(callee, arguments):
+                match byte_index(callee, arguments):
+                    case present(indexed): return self.type_of(indexed, types)
+                    case missing: pass
                 match callee.kind:
                     case name(value):
                         if value == "expected" or value == "rounding_error": return "Float"
@@ -266,7 +270,11 @@ struct Prover:
                 if field_name == "length" and is_list_type(self.type_of(object, types)):
                     return "(BitVec.ofNat 64 (" + self.expression(object, types, used, false) + ").length)"
                 return "(" + self.expression(object, types, used, false) + ")." + field_name
-            case call(callee, arguments): return self.call(callee, arguments, types, used)
+            case call(callee, arguments):
+                match byte_index(callee, arguments):
+                    case present(indexed): return self.expression(indexed, types, used, as_prop)
+                    case missing: pass
+                return self.call(callee, arguments, types, used)
             case _: self.fail("this expression is not supported in proofs")
         return ""
 
@@ -1570,7 +1578,7 @@ function entry(index: Int) -> String:
 function settle(calls: String, unfold: String) -> String:
     mutable step = "skip"
     if calls != "": step = calls
-    return "iterate 6 (all_goals (try (" + step + ")); all_goals (try intros); all_goals (try subst_vars); all_goals (try simp_all +zetaDelta [" + unfold + "]); all_goals (try split))\n  all_goals (try (simp +zetaDelta [" + unfold + ", %ALL%]; done))\n  all_goals (try (first | linarith | ((casesm* _ ∧ _) <;> (casesm* _ ∨ _) <;> linarith)))"
+    return "iterate 6 (all_goals (try (" + step + ")); all_goals (try intros); all_goals (try subst_vars); all_goals (try simp_all +zetaDelta [" + unfold + "]); all_goals (try (simp (disch := (first | omega | simp_all [List.length_pos_iff])) only [List.getElem?_eq_getElem])); all_goals (try split))\n  all_goals (try (simp +zetaDelta [" + unfold + ", %ALL%]; done))\n  all_goals (try (first | linarith | ((casesm* _ ∧ _) <;> (casesm* _ ∨ _) <;> linarith)))"
 
 # A proof about one function unfolds its own definitions and the evaluator, never its callees'.
 function own_unfold(prover: Prover, name: String) -> String:
@@ -1623,6 +1631,15 @@ function deep_name(name: String) -> String:
         if name.byte(i) == 46: parts.append("_")
         else: parts.append(character(name.byte(i)))
     return join(parts, "")
+
+# In proofs a String is its bytes, a list of Int: `s.byte(i)` is `s[i]`, out of range it aborts.
+function byte_index(callee: Expr, arguments: List[Argument]) -> Optional[Expr]:
+    if arguments.length != 1: return Optional.missing
+    match callee.kind:
+        case field(object, field_name):
+            if field_name == "byte": return Optional.present(Expr(kind: ExprKind.index(object, arguments[0].value), line: callee.line))
+        case _: pass
+    return Optional.missing
 
 function value_constructor(kern: String) -> String:
     if kern == "Int": return "Kern.Value.int"
@@ -1782,6 +1799,9 @@ function deep_expression(prover: Prover, expr: Expr) -> String:
         case unary(operator, operand): return "(Kern.Expr.unary " + unary_operator(operator) + " " + deep_expression(prover, operand) + ")"
         case binary(operator, left, right): return "(Kern.Expr.binary " + binary_operator(operator) + " " + deep_expression(prover, left) + " " + deep_expression(prover, right) + ")"
         case call(callee, arguments):
+            match byte_index(callee, arguments):
+                case present(indexed): return deep_expression(prover, indexed)
+                case missing: pass
             mutable name = ""
             mutable receiver = ""
             match callee.kind:
@@ -1848,6 +1868,9 @@ function deep_type(prover: Prover, expr: Expr) -> String:
         case field(object, field_name): return prover.field_type(deep_type(prover, object), field_name)
         case index(container, position): return element_type(deep_type(prover, container))
         case call(callee, arguments):
+            match byte_index(callee, arguments):
+                case present(indexed): return deep_type(prover, indexed)
+                case missing: pass
             match callee.kind:
                 case name(value):
                     if prover.structs.contains(value): return value
