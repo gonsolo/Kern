@@ -152,6 +152,7 @@ struct Prover:
                 match callee.kind:
                     case name(value):
                         if value == "expected": return "Float"
+                        if value == "square_root" and not self.functions.contains(value): return "Float"
                         if self.structs.contains(value): return value
                         if self.functions.contains(value): return self.kern_type(self.functions[value].result)
                     case field(object, field_name):
@@ -304,6 +305,8 @@ struct Prover:
         if name == "expected":
             if arguments.length != 1: self.fail("expected takes one call of a random function")
             return "(Prog.E " + self.expression(arguments[0].value, types, used, false) + " ENNReal.ofReal)"
+        if name == "square_root" and not self.functions.contains(name) and arguments.length == 1:
+            return "(Real.sqrt " + self.expression(arguments[0].value, types, used, false) + ")"
         if not self.functions.contains(name): self.fail("unknown function " + name)
         function_ast = self.functions[name]
         add_unique(used, name)
@@ -1178,7 +1181,7 @@ function semantic_unfold(prover: Prover, names: List[String]) -> String:
     for name in names:
         for loop_name in prover.loop_names[name]:
             conversions = conversions + loop_name + ", "
-    return "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", " + conversions + "Kern.fieldOf, Kern.callAt, Kern.bindParameters, Kern.exec, Kern.execOne, Kern.resultOf, Kern.extendAll, Kern.lookupAll, Kern.stateAfter, Kern.loopOutcome, Kern.asList, Kern.asInt, Kern.lengthOf, Kern.indexOf, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
+    return "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", " + conversions + "Kern.fieldOf, Kern.callAt, Kern.bindParameters, Kern.exec, Kern.execOne, Kern.resultOf, Kern.extendAll, Kern.lookupAll, Kern.stateAfter, Kern.loopOutcome, Kern.asList, Kern.asInt, Kern.lengthOf, Kern.indexOf, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.sqrt, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
 
 # Dots in method names cannot appear in the names of definitions about them.
 function deep_name(name: String) -> String:
@@ -1323,7 +1326,10 @@ function deep_expression(prover: Prover, expr: Expr) -> String:
             mutable name = ""
             mutable receiver = ""
             match callee.kind:
-                case name(value): name = value
+                case name(value):
+                    name = value
+                    if name == "square_root" and not prover.functions.contains(name) and arguments.length == 1:
+                        return "(Kern.Expr.unary Kern.UnaryOp.sqrt " + deep_expression(prover, arguments[0].value) + ")"
                 case field(object, field_name):
                     if field_name == "uniform": return "Kern.Expr.uniform"
                     name = deep_type(prover, object) + "." + field_name

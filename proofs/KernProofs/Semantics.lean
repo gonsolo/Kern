@@ -20,6 +20,7 @@ class FloatOps (F : Type) where
   mul : F → F → F
   div : F → F → F
   neg : F → F
+  sqrt : F → F
   lt : F → F → Bool
   le : F → F → Bool
   eq : F → F → Bool
@@ -32,6 +33,7 @@ noncomputable instance : FloatOps ℝ where
   mul := (· * ·)
   div := (· / ·)
   neg := (- ·)
+  sqrt := Real.sqrt
   lt a b := decide (a < b)
   le a b := decide (a ≤ b)
   eq a b := decide (a = b)
@@ -44,7 +46,7 @@ inductive Value (F : Type) where
   | list : List (Value F) → Value F
 
 inductive UnaryOp where
-  | neg | not
+  | neg | not | sqrt
 
 inductive BinaryOp where
   | add | sub | mul | div | rem | eq | ne | lt | le | gt | ge | and | or
@@ -321,6 +323,7 @@ def applyBinary (op : BinaryOp) : Value F → Value F → Option (Value F)
 def applyUnary : UnaryOp → Value F → Option (Value F)
   | .neg, .int a => some (.int (-a))
   | .neg, .float a => some (.float (FloatOps.neg a))
+  | .sqrt, .float a => some (.float (FloatOps.sqrt a))
   | .not, .bool a => some (.bool (!a))
   | _, _ => none
 
