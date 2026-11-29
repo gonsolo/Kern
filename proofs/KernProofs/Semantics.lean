@@ -39,6 +39,7 @@ inductive Value (F : Type) where
   | int : BitVec 64 → Value F
   | float : F → Value F
   | bool : Bool → Value F
+  | struct : List (Value F) → Value F
 
 inductive Expr where
   | int : Int → Expr
@@ -49,6 +50,8 @@ inductive Expr where
   | binary : String → Expr → Expr → Expr
   | call : String → List Expr → Expr
   | uniform : Expr
+  | construct : List Expr → Expr
+  | field : Expr → Nat → Expr
 
 inductive Stmt where
   | bind : String → Expr → Stmt
@@ -145,9 +148,14 @@ def applyUnary (op : String) : Value F → Option (Value F)
   | .int a => if op = "-" then some (.int (-a)) else none
   | .float a => if op = "-" then some (.float (FloatOps.neg a)) else none
   | .bool a => if op = "not" then some (.bool (!a)) else none
+  | .struct _ => none
 
 def asBool : Value F → Option Bool
   | .bool b => some b
+  | _ => none
+
+def fieldOf (i : Nat) : Value F → Option (Value F)
+  | .struct fields => fields[i]?
   | _ => none
 
 mutual
@@ -160,6 +168,10 @@ def evalExpr (program : List Function) : Nat → Env F → Expr → Meaning (Val
   | _ + 1, _, .bool b => give (.bool b)
   | _ + 1, env, .var name => fromOption (env name)
   | _ + 1, _, .uniform => .uniform fun u => give (.float (FloatOps.ofReal u))
+  | fuel + 1, env, .construct fields =>
+      andThen (evalArgs program fuel env fields) fun values => give (.struct values)
+  | fuel + 1, env, .field e i =>
+      andThen (evalExpr program fuel env e) fun v => fromOption (fieldOf i v)
   | fuel + 1, env, .unary op e =>
       andThen (evalExpr program fuel env e) fun v => fromOption (applyUnary op v)
   | fuel + 1, env, .binary op l r =>

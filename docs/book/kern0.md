@@ -108,4 +108,8 @@ program's defined meaning.
   `library/sampling.kern` proves Russian roulette unbiased this way. In the evaluator, a program's
   meaning is itself such a random program (pure code gives `Prog.pure`), and a draw reaches the
   program as `FloatOps.ofReal u`: the identity for ℝ, rounding for machine floats.
-- Not yet: structs, lists, loops, recursion (needs `decreasing`), effects as types.
+- Structs become Lean structures and methods functions named `Type.method` whose first parameter
+  is `self`; in the evaluator a struct is a list of field values (`toValue`).
+  `tests/kern0/vector_proofs.kern` proves facts about the renderer's own `Vector`, such as that a
+  cross product is perpendicular to its inputs.
+- Not yet: lists, loops, recursion (needs `decreasing`), mutation, effects as types.
