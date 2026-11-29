@@ -43,14 +43,22 @@ inductive Value (F : Type) where
   | struct : List (Value F) → Value F
   | list : List (Value F) → Value F
 
+inductive UnaryOp where
+  | neg | not
+
+inductive BinaryOp where
+  | add | sub | mul | div | rem | eq | ne | lt | le | gt | ge | and | or
+
+/-- Variables are numbered within a function and functions by their position in the program: the
+kernel compares numbers far faster than names. -/
 inductive Expr where
   | int : Int → Expr
   | float : ℚ → Expr
   | bool : Bool → Expr
-  | var : String → Expr
-  | unary : String → Expr → Expr
-  | binary : String → Expr → Expr → Expr
-  | call : String → List Expr → Expr
+  | var : Nat → Expr
+  | unary : UnaryOp → Expr → Expr
+  | binary : BinaryOp → Expr → Expr → Expr
+  | call : Nat → List Expr → Expr
   | uniform : Expr
   | construct : List Expr → Expr
   | field : Expr → Nat → Expr
@@ -61,20 +69,20 @@ inductive Expr where
 /-- A loop names the variables it updates (`state`): each iteration starts from their values and
 the element, and ends by reading them back. Its meaning is then a fold, like List.foldl. -/
 inductive Stmt where
-  | bind : String → Expr → Stmt
+  | bind : Nat → Expr → Stmt
   | ret : Expr → Stmt
   | branch : Expr → List Stmt → List Stmt → Stmt
-  | loop : List String → String → Expr → List Stmt → Stmt
-  | loopRange : List String → String → Expr → Expr → List Stmt → Stmt
+  | loop : List Nat → Nat → Expr → List Stmt → Stmt
+  | loopRange : List Nat → Nat → Expr → Expr → List Stmt → Stmt
 
 structure Function where
   name : String
-  parameters : List String
+  parameters : List Nat
   body : List Stmt
 
-abbrev Env (F : Type) := String → Option (Value F)
+abbrev Env (F : Type) := Nat → Option (Value F)
 
-def Env.extend {F : Type} (env : Env F) (name : String) (v : Value F) : Env F :=
+def Env.extend {F : Type} (env : Env F) (name : Nat) (v : Value F) : Env F :=
   fun n => if n = name then some v else env n
 
 /-- The meaning of a computation: a random program whose result is `none` when it went wrong. -/
@@ -153,10 +161,10 @@ inductive Outcome (F : Type) where
   | returned : Value F → Outcome F
   | continued : Env F → Outcome F
 
-def lookupAll {F : Type} (env : Env F) (names : List String) : Option (List (Value F)) :=
+def lookupAll {F : Type} (env : Env F) (names : List Nat) : Option (List (Value F)) :=
   names.mapM env
 
-def extendAll {F : Type} (env : Env F) (names : List String) (values : List (Value F)) : Env F :=
+def extendAll {F : Type} (env : Env F) (names : List Nat) (values : List (Value F)) : Env F :=
   (names.zip values).foldl (fun e (n, v) => Env.extend e n v) env
 
 def fromOption {β : Type} : Option β → Meaning β := .pure
@@ -206,6 +214,10 @@ theorem andThen_agrees {β γ : Type} {m : Meaning β} {a : β} {k : β → Mean
   · simp
   · simpa [give] using hk
 
+theorem andThen_computes {β γ : Type} {m : Meaning β} {a : β} {k : β → Meaning γ} {c : Meaning γ}
+    (hm : m = give a) (hk : k a = c) : andThen m k = c := by
+  subst hm; simpa [give] using hk
+
 /-- A loop whose steps fail or compute `g` fails or computes `List.foldl g`. -/
 theorem loopMeaning_agrees {F σ α : Type} (step : List (Value F) → Value F → Meaning (List (Value F)))
     (encode : σ → List (Value F)) (element : α → Value F) (g : σ → α → σ)
@@ -220,55 +232,54 @@ section
 variable {F : Type} [FloatOps F]
 
 /-- Integer division and remainder truncate toward zero, as in the compiled code. -/
-def intBinary (op : String) (a b : BitVec 64) : Option (Value F) :=
+def intBinary (op : BinaryOp) (a b : BitVec 64) : Option (Value F) :=
   match op with
-  | "+" => some (.int (a + b))
-  | "-" => some (.int (a - b))
-  | "*" => some (.int (a * b))
-  | "/" => if b = 0 ∨ (a = BitVec.intMin 64 ∧ b = -1) then none else some (.int (a.sdiv b))
-  | "%" => if b = 0 ∨ (a = BitVec.intMin 64 ∧ b = -1) then none else some (.int (a.srem b))
-  | "==" => some (.bool (a == b))
-  | "!=" => some (.bool (a != b))
-  | "<" => some (.bool (a.slt b))
-  | "<=" => some (.bool (a.sle b))
-  | ">" => some (.bool (b.slt a))
-  | ">=" => some (.bool (b.sle a))
+  | .add => some (.int (a + b))
+  | .sub => some (.int (a - b))
+  | .mul => some (.int (a * b))
+  | .div => if b = 0 ∨ (a = BitVec.intMin 64 ∧ b = -1) then none else some (.int (a.sdiv b))
+  | .rem => if b = 0 ∨ (a = BitVec.intMin 64 ∧ b = -1) then none else some (.int (a.srem b))
+  | .eq => some (.bool (a == b))
+  | .ne => some (.bool (a != b))
+  | .lt => some (.bool (a.slt b))
+  | .le => some (.bool (a.sle b))
+  | .gt => some (.bool (b.slt a))
+  | .ge => some (.bool (b.sle a))
   | _ => none
 
-def floatBinary (op : String) (a b : F) : Option (Value F) :=
+def floatBinary (op : BinaryOp) (a b : F) : Option (Value F) :=
   match op with
-  | "+" => some (.float (FloatOps.add a b))
-  | "-" => some (.float (FloatOps.sub a b))
-  | "*" => some (.float (FloatOps.mul a b))
-  | "/" => some (.float (FloatOps.div a b))
-  | "==" => some (.bool (FloatOps.eq a b))
-  | "!=" => some (.bool (!FloatOps.eq a b))
-  | "<" => some (.bool (FloatOps.lt a b))
-  | "<=" => some (.bool (FloatOps.le a b))
-  | ">" => some (.bool (FloatOps.lt b a))
-  | ">=" => some (.bool (FloatOps.le b a))
+  | .add => some (.float (FloatOps.add a b))
+  | .sub => some (.float (FloatOps.sub a b))
+  | .mul => some (.float (FloatOps.mul a b))
+  | .div => some (.float (FloatOps.div a b))
+  | .eq => some (.bool (FloatOps.eq a b))
+  | .ne => some (.bool (!FloatOps.eq a b))
+  | .lt => some (.bool (FloatOps.lt a b))
+  | .le => some (.bool (FloatOps.le a b))
+  | .gt => some (.bool (FloatOps.lt b a))
+  | .ge => some (.bool (FloatOps.le b a))
   | _ => none
 
-def boolBinary (op : String) (a b : Bool) : Option (Value F) :=
+def boolBinary (op : BinaryOp) (a b : Bool) : Option (Value F) :=
   match op with
-  | "and" => some (.bool (a && b))
-  | "or" => some (.bool (a || b))
-  | "==" => some (.bool (a == b))
-  | "!=" => some (.bool (a != b))
+  | .and => some (.bool (a && b))
+  | .or => some (.bool (a || b))
+  | .eq => some (.bool (a == b))
+  | .ne => some (.bool (a != b))
   | _ => none
 
-def applyBinary (op : String) : Value F → Value F → Option (Value F)
+def applyBinary (op : BinaryOp) : Value F → Value F → Option (Value F)
   | .int a, .int b => intBinary op a b
   | .float a, .float b => floatBinary op a b
   | .bool a, .bool b => boolBinary op a b
   | _, _ => none
 
-def applyUnary (op : String) : Value F → Option (Value F)
-  | .int a => if op = "-" then some (.int (-a)) else none
-  | .float a => if op = "-" then some (.float (FloatOps.neg a)) else none
-  | .bool a => if op = "not" then some (.bool (!a)) else none
-  | .struct _ => none
-  | .list _ => none
+def applyUnary : UnaryOp → Value F → Option (Value F)
+  | .neg, .int a => some (.int (-a))
+  | .neg, .float a => some (.float (FloatOps.neg a))
+  | .not, .bool a => some (.bool (!a))
+  | _, _ => none
 
 def asBool : Value F → Option Bool
   | .bool b => some b
@@ -296,7 +307,7 @@ def lengthOf : Value F → Option (Value F)
   | _ => none
 
 /-- What a loop step leaves: the updated state, or a failure when the body returned early. -/
-def stateAfter (state : List String) : Outcome F → Meaning (List (Value F))
+def stateAfter (state : List Nat) : Outcome F → Meaning (List (Value F))
   | .continued env => fromOption (lookupAll env state)
   | .returned _ => .pure none
 
@@ -304,102 +315,94 @@ def resultOf : Outcome F → Meaning (Value F)
   | .returned v => give v
   | .continued _ => .pure none
 
-/-- The first function named `name` before position `bound`: a function can only call functions
-defined before it, so evaluation terminates without a step budget. -/
-def lookupFrom : List Function → String → Nat → Option (Nat × Function)
-  | [], _, _ => none
-  | f :: rest, name, i => if f.name = name then some (i, f) else lookupFrom rest name (i + 1)
-
-def lookupBelow (program : List Function) (bound : Nat) (name : String) : Option (Fin bound × Function) :=
-  match lookupFrom program name 0 with
-  | some (i, f) => if h : i < bound then some (⟨i, h⟩, f) else none
-  | none => none
-
-def bindParameters (parameters : List String) (arguments : List (Value F)) : Env F :=
+def bindParameters (parameters : List Nat) (arguments : List (Value F)) : Env F :=
   (parameters.zip arguments).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)
+
+/-- How a body calls functions: by position, with argument values. -/
+abbrev Caller (F : Type) := Nat → List (Value F) → Meaning (Value F)
 
 mutual
 /-- `none` means the program went wrong: what the compiled code aborts on, or a type error. -/
-def evalExpr (program : List Function) (bound : Nat) (env : Env F) : Expr → Meaning (Value F)
+def evalExpr (call : Caller F) (env : Env F) : Expr → Meaning (Value F)
   | .int n => give (.int (BitVec.ofInt 64 n))
   | .float q => give (.float (FloatOps.ofLiteral q))
   | .bool b => give (.bool b)
   | .var name => fromOption (env name)
   | .uniform => .uniform fun u => give (.float (FloatOps.ofReal u))
-  | .construct fields => andThen (evalArgs program bound env fields) fun values => give (.struct values)
-  | .field e i => andThen (evalExpr program bound env e) fun v => fromOption (fieldOf i v)
-  | .listOf elements => andThen (evalArgs program bound env elements) fun values => give (.list values)
-  | .length e => andThen (evalExpr program bound env e) fun v => fromOption (lengthOf v)
+  | .construct fields => andThen (evalArgs call env fields) fun values => give (.struct values)
+  | .field e i => andThen (evalExpr call env e) fun v => fromOption (fieldOf i v)
+  | .listOf elements => andThen (evalArgs call env elements) fun values => give (.list values)
+  | .length e => andThen (evalExpr call env e) fun v => fromOption (lengthOf v)
   | .index l i =>
-      andThen (evalExpr program bound env l) fun lv =>
-      andThen (evalExpr program bound env i) fun iv => fromOption (indexOf lv iv)
-  | .unary op e => andThen (evalExpr program bound env e) fun v => fromOption (applyUnary op v)
+      andThen (evalExpr call env l) fun lv =>
+      andThen (evalExpr call env i) fun iv => fromOption (indexOf lv iv)
+  | .unary op e => andThen (evalExpr call env e) fun v => fromOption (applyUnary op v)
   | .binary op l r =>
-      andThen (evalExpr program bound env l) fun a =>
-      andThen (evalExpr program bound env r) fun b => fromOption (applyBinary op a b)
-  | .call name arguments =>
-      andThen (evalArgs program bound env arguments) fun values => callAt program bound name values
-termination_by e => (bound, sizeOf e)
+      andThen (evalExpr call env l) fun a =>
+      andThen (evalExpr call env r) fun b => fromOption (applyBinary op a b)
+  | .call index arguments => andThen (evalArgs call env arguments) fun values => call index values
 
-def evalArgs (program : List Function) (bound : Nat) (env : Env F) : List Expr → Meaning (List (Value F))
+def evalArgs (call : Caller F) (env : Env F) : List Expr → Meaning (List (Value F))
   | [] => give []
   | e :: rest =>
-      andThen (evalExpr program bound env e) fun v =>
-      andThen (evalArgs program bound env rest) fun vs => give (v :: vs)
-termination_by es => (bound, sizeOf es)
+      andThen (evalExpr call env e) fun v =>
+      andThen (evalArgs call env rest) fun vs => give (v :: vs)
+end
 
-/-- Statements run until a `return`, or to their end with the environment they leave. -/
-def exec (program : List Function) (bound : Nat) (env : Env F) : List Stmt → Meaning (Outcome F)
-  | [] => give (.continued env)
-  | .ret e :: _ => andThen (evalExpr program bound env e) fun v => give (.returned v)
-  | .bind name e :: rest =>
-      andThen (evalExpr program bound env e) fun v => exec program bound (Env.extend env name v) rest
-  | .branch c yes no :: rest =>
-      andThen (evalExpr program bound env c) fun v =>
+mutual
+/-- One statement: it returns, or continues with the environment it leaves. -/
+def execOne (call : Caller F) (env : Env F) : Stmt → Meaning (Outcome F)
+  | .ret e => andThen (evalExpr call env e) fun v => give (.returned v)
+  | .bind name e => andThen (evalExpr call env e) fun v => give (.continued (Env.extend env name v))
+  | .branch c yes no =>
+      andThen (evalExpr call env c) fun v =>
       andThen (fromOption (asBool v)) fun b =>
-        if b = true then
-          andThen (exec program bound env yes) fun o => match o with
-            | .returned v => give (.returned v)
-            | .continued after => exec program bound after rest
-        else
-          andThen (exec program bound env no) fun o => match o with
-            | .returned v => give (.returned v)
-            | .continued after => exec program bound after rest
-  | .loop state element source body :: rest =>
-      andThen (evalExpr program bound env source) fun v =>
+        if b = true then exec call env yes else exec call env no
+  | .loop state element source body =>
+      andThen (evalExpr call env source) fun v =>
       andThen (fromOption (asList v)) fun elements =>
       andThen (fromOption (lookupAll env state)) fun initial =>
       andThen (loopMeaning (fun current x =>
-          andThen (exec program bound (Env.extend (extendAll env state current) element x) body) (stateAfter state))
+          andThen (exec call (Env.extend (extendAll env state current) element x) body) (stateAfter state))
         initial elements) fun final =>
-      exec program bound (extendAll env state final) rest
-  | .loopRange state element low high body :: rest =>
-      andThen (evalExpr program bound env low) fun lv =>
-      andThen (evalExpr program bound env high) fun hv =>
+      give (.continued (extendAll env state final))
+  | .loopRange state element low high body =>
+      andThen (evalExpr call env low) fun lv =>
+      andThen (evalExpr call env high) fun hv =>
       andThen (fromOption (asInt lv)) fun a =>
       andThen (fromOption (asInt hv)) fun b =>
       andThen (fromOption (lookupAll env state)) fun initial =>
       andThen (loopMeaning (fun current x =>
-          andThen (exec program bound (Env.extend (extendAll env state current) element x) body) (stateAfter state))
+          andThen (exec call (Env.extend (extendAll env state current) element x) body) (stateAfter state))
         initial ((intRange a b).map Value.int)) fun final =>
-      exec program bound (extendAll env state final) rest
-termination_by ss => (bound, sizeOf ss)
+      give (.continued (extendAll env state final))
 
-/-- Calling a function: its body runs with only the functions before it callable. -/
-def callAt (program : List Function) (bound : Nat) (name : String) (arguments : List (Value F)) :
-    Meaning (Value F) :=
-  match lookupBelow program bound name with
-  | none => .pure none
-  | some (i, f) =>
-    if arguments.length ≠ f.parameters.length then .pure none else
-    andThen (exec program i.val (bindParameters f.parameters arguments) f.body) resultOf
-termination_by (bound, 0)
-decreasing_by all_goals (apply Prod.Lex.left; exact i.isLt)
+/-- Statements run until a `return`, or to their end with the environment they leave. -/
+def exec (call : Caller F) (env : Env F) : List Stmt → Meaning (Outcome F)
+  | [] => give (.continued env)
+  | s :: rest => andThen (execOne call env s) fun o => match o with
+      | .returned v => give (.returned v)
+      | .continued after => exec call after rest
 end
 
-/-- Calling a function by name with argument values. -/
-def call (program : List Function) (name : String) (arguments : List (Value F)) : Meaning (Value F) :=
-  callAt program program.length name arguments
+/-- Calling the function at position `index`: its body can call only the functions before it, so
+in a program of `n` functions a depth of `n` never runs out. Structural recursion on the depth
+keeps evaluation cheap for Lean's kernel. -/
+def callAt (program : List Function) : Nat → Nat → List (Value F) → Meaning (Value F)
+  | 0, _, _ => .pure none
+  | depth + 1, index, arguments =>
+    if index ≤ depth then
+      match program[index]? with
+      | none => .pure none
+      | some f =>
+        if arguments.length ≠ f.parameters.length then .pure none else
+        andThen (exec (fun j values => if j < index then callAt program depth j values else .pure none)
+          (bindParameters f.parameters arguments) f.body) resultOf
+    else .pure none
+
+/-- Calling the function at position `index` with argument values. -/
+def call (program : List Function) (index : Nat) (arguments : List (Value F)) : Meaning (Value F) :=
+  callAt program program.length index arguments
 
 
 end

@@ -134,11 +134,23 @@ program's defined meaning.
   list, so `values[i]` for `i in 0 until values.length` is in range. Machine lists are shorter
   than 2^63, which every list variable assumes; preconditions go in `with`
   (`tests/kern0/partial_proofs.kern`). Unsafe calls are rejected (`false_safety_*.kern`).
-- No step budget: a function can only call functions defined before it, so the evaluator
-  terminates by program position and syntax size, and failure means a real abort, never an
-  exhausted budget (which would make `Agrees` hold for nothing).
+- No step budget: a function can only call functions defined before it, so failure means a real
+  abort, never an exhausted budget (which would make `Agrees` hold for nothing). The evaluator
+  takes calls as a parameter and recurses structurally on syntax, and calls recurse on a depth
+  that never runs out in an ordered program. Structural recursion matters: with well-founded
+  recursion, Lean's kernel needed minutes to check one renderer function, now it takes seconds.
+  Variables are numbered and functions are called by position, and operators are a small type,
+  so the kernel compares numbers rather than names.
+- Theorems quantify over the components of struct parameters (`self_origin_x : ℝ`, …), so a
+  caller's call matches the callee's theorem first-order; loops get the struct back as a `let`.
+  Each proof unfolds only its own function, callees stay folded behind their theorems.
 - Proofs compose over calls. A function's theorems hold at every position after it in the
   program; a caller's proof keeps the call folded and applies the callee's theorem: its agreement
   for `Agrees`, its `never_fails` theorem for safety, with the callee's conditions discharged from
   the caller's (`tests/kern0/call_proofs.kern`, `false_safety_call.kern`).
-- Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types.
+- The renderer's own intersection code is proved never to abort (`renderer/scene_proofs.kern`):
+  `intersect_quad` through the vector methods, and `Scene.intersect`, the closest-hit loop that
+  indexes `self.surfaces[i]`, for every scene. Floats are reals in these proofs; machine rounding
+  is not covered yet.
+- Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types, the gap between
+  Float and ℝ.
