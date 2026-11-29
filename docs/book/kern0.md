@@ -144,6 +144,9 @@ program's defined meaning.
   therefore `Agrees`: the program fails, or it computes exactly the function the proofs use, which
   reads `getD … default` for an index. Theorems hold for every run that does not abort. That a
   program never aborts is a separate safety property, to be proved where it matters.
+- `and` and `or` evaluate their right side only when needed, as the compiled code does, so
+  `j < text.length and text.byte(j) == 32` never aborts. A `while` test and measure may assume
+  the loop's invariants.
 - `never_fails(f(x))` claims that a call never aborts: the evaluator computes exactly `f`'s value.
   Loops are proved with the stronger fold lemma, whose steps know the element comes from the
   list, so `values[i]` for `i in 0 until values.length` is in range. Machine lists are shorter

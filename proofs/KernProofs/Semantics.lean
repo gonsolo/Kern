@@ -309,7 +309,7 @@ theorem sle_ofNat_of_lt {n : Nat} (h : n < 2^63) : BitVec.sle 0 (BitVec.ofNat 64
 
 /-- An index below a machine list's length and at least 0 is in range. -/
 theorem index_in_range {n : Nat} {i : BitVec 64} (hi : BitVec.slt i (BitVec.ofNat 64 n) = true)
-    (h0 : BitVec.sle 0 i = true) (hn : n < 2^63) : i.msb = false ∧ i.toNat < n := by
+    (h0 : (0#64).sle i = true) (hn : n < 9223372036854775808) : i.msb = false ∧ i.toNat < n := by
   have hl := sle_ofNat_of_lt hn
   have hm : i.msb = false := by revert h0; bv_decide
   refine ⟨hm, ?_⟩
@@ -535,7 +535,7 @@ theorem whileRun_agrees {F σ : Type} (test : List (Value F) → Meaning Bool)
 theorem whileMeaning_computes {F σ : Type} (test : List (Value F) → Meaning Bool)
     (measure : List (Value F) → Meaning (BitVec 64)) (step : List (Value F) → Meaning (Except (Ended F) (List (Value F))))
     (encode : σ → List (Value F)) (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → σ)
-    (P : σ → Prop) (ht : ∀ s, test (encode s) = give (t s)) (hm : ∀ s, measure (encode s) = give (μ s))
+    (P : σ → Prop) (ht : ∀ s, P s → test (encode s) = give (t s)) (hm : ∀ s, P s → measure (encode s) = give (μ s))
     (hP : ∀ s, P s → t s = true → P (g s))
     (h : ∀ s, P s → t s = true → step (encode s) = give (.ok (encode (g s))))
     (hdec : ∀ s, P s → t s = true → (BitVec.sle 0 (μ s) && BitVec.slt (μ (g s)) (μ s)) = true) :
@@ -543,7 +543,7 @@ theorem whileMeaning_computes {F σ : Type} (test : List (Value F) → Meaning B
       whileMeaning test measure step n (encode s) (μ s) = give (.ok (encode (whileFold t g n s)))
   | 0, _, _, hn, _ => absurd hn (Nat.lt_irrefl 0)
   | n + 1, s, hPs, _, hn => by
-      simp only [whileMeaning, whileFold, ht s, give, andThen_pure_some]
+      simp only [whileMeaning, whileFold, ht s hPs, give, andThen_pure_some]
       cases hts : t s
       · simp
       · have hd := hdec s hPs hts
@@ -551,7 +551,7 @@ theorem whileMeaning_computes {F σ : Type} (test : List (Value F) → Meaning B
         simp only [if_true, hd.1]
         rw [h s hPs hts]
         simp only [give, andThen_pure_some]
-        rw [hm (g s)]
+        rw [hm (g s) (hP s hPs hts)]
         simp only [give, andThen_pure_some, hd.2, if_true]
         have h1 := hd.1
         have h2 := hd.2
@@ -565,14 +565,14 @@ an invariant `P`. -/
 theorem whileRun_computes {F σ : Type} (test : List (Value F) → Meaning Bool)
     (measure : List (Value F) → Meaning (BitVec 64)) (step : List (Value F) → Meaning (Except (Ended F) (List (Value F))))
     (encode : σ → List (Value F)) (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → σ)
-    (P : σ → Prop) (ht : ∀ s, test (encode s) = give (t s)) (hm : ∀ s, measure (encode s) = give (μ s))
+    (P : σ → Prop) (ht : ∀ s, P s → test (encode s) = give (t s)) (hm : ∀ s, P s → measure (encode s) = give (μ s))
     (hP : ∀ s, P s → t s = true → P (g s))
     (h : ∀ s, P s → t s = true → step (encode s) = give (.ok (encode (g s))))
     (hdec : ∀ s, P s → t s = true → (BitVec.sle 0 (μ s) && BitVec.slt (μ (g s)) (μ s)) = true)
     (s : σ) (hP0 : P s) :
     whileRun test measure step (encode s) = give (.ok (encode (whileLoop t μ g s))) := by
   unfold whileRun whileLoop
-  rw [hm s]
+  rw [hm s hP0]
   simp only [give, andThen_pure_some]
   exact whileMeaning_computes test measure step encode t μ g P ht hm hP h hdec _ s hP0 (by omega) (by omega)
 
@@ -616,7 +616,7 @@ theorem whileRun_break_agrees {F σ : Type} (test : List (Value F) → Meaning B
 theorem whileMeaning_break_computes {F σ : Type} (test : List (Value F) → Meaning Bool)
     (measure : List (Value F) → Meaning (BitVec 64)) (step : List (Value F) → Meaning (Except (Ended F) (List (Value F))))
     (encode : σ → List (Value F)) (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → Except σ σ)
-    (P : σ → Prop) (ht : ∀ s, test (encode s) = give (t s)) (hm : ∀ s, measure (encode s) = give (μ s))
+    (P : σ → Prop) (ht : ∀ s, P s → test (encode s) = give (t s)) (hm : ∀ s, P s → measure (encode s) = give (μ s))
     (hP : ∀ s, P s → t s = true → keeps P (g s))
     (h : ∀ s, P s → t s = true → step (encode s) = give (encodeBreak encode (g s)))
     (hdec : ∀ s, P s → t s = true → BitVec.sle 0 (μ s) = true ∧ lowers μ s (g s)) :
@@ -624,7 +624,7 @@ theorem whileMeaning_break_computes {F σ : Type} (test : List (Value F) → Mea
       whileMeaning test measure step n (encode s) (μ s) = give (.ok (encode (whileBreakFold t g n s)))
   | 0, _, _, hn, _ => absurd hn (Nat.lt_irrefl 0)
   | n + 1, s, hPs, _, hn => by
-      simp only [whileMeaning, whileBreakFold, ht s, give, andThen_pure_some]
+      simp only [whileMeaning, whileBreakFold, ht s hPs, give, andThen_pure_some]
       cases hts : t s
       · simp
       · obtain ⟨h0, hd⟩ := hdec s hPs hts
@@ -637,7 +637,7 @@ theorem whileMeaning_break_computes {F σ : Type} (test : List (Value F) → Mea
           rw [hg] at hd hk
           simp only [lowers_ok, keeps_ok] at hd hk
           simp only [encodeBreak, give, andThen_pure_some]
-          rw [hm next]
+          rw [hm next hk]
           simp only [give, andThen_pure_some, hd, if_true]
           have h1 := h0
           have h2 := hd
@@ -650,14 +650,14 @@ test holds and every step that goes on lowers it. Steps may assume an invariant 
 theorem whileRun_break_computes {F σ : Type} (test : List (Value F) → Meaning Bool)
     (measure : List (Value F) → Meaning (BitVec 64)) (step : List (Value F) → Meaning (Except (Ended F) (List (Value F))))
     (encode : σ → List (Value F)) (t : σ → Bool) (μ : σ → BitVec 64) (g : σ → Except σ σ)
-    (P : σ → Prop) (ht : ∀ s, test (encode s) = give (t s)) (hm : ∀ s, measure (encode s) = give (μ s))
+    (P : σ → Prop) (ht : ∀ s, P s → test (encode s) = give (t s)) (hm : ∀ s, P s → measure (encode s) = give (μ s))
     (hP : ∀ s, P s → t s = true → keeps P (g s))
     (h : ∀ s, P s → t s = true → step (encode s) = give (encodeBreak encode (g s)))
     (hdec : ∀ s, P s → t s = true → BitVec.sle 0 (μ s) = true ∧ lowers μ s (g s))
     (s : σ) (hP0 : P s) :
     whileRun test measure step (encode s) = give (.ok (encode (whileBreak t μ g s))) := by
   unfold whileRun whileBreak
-  rw [hm s]
+  rw [hm s hP0]
   simp only [give, andThen_pure_some]
   exact whileMeaning_break_computes test measure step encode t μ g P ht hm hP h hdec _ s hP0 (by omega) (by omega)
 
@@ -781,6 +781,12 @@ def evalExpr (call : Caller F) (env : Env F) : Expr → Meaning (Value F)
       andThen (evalExpr call env l) fun lv =>
       andThen (evalExpr call env i) fun iv => fromOption (indexOf lv iv)
   | .unary op e => andThen (evalExpr call env e) fun v => fromOption (applyUnary op v)
+  | .binary .and l r =>
+      andThen (evalExpr call env l) fun a => andThen (fromOption (asBool a)) fun x =>
+        if x then evalExpr call env r else give (.bool false)
+  | .binary .or l r =>
+      andThen (evalExpr call env l) fun a => andThen (fromOption (asBool a)) fun x =>
+        if x then give (.bool true) else evalExpr call env r
   | .binary op l r =>
       andThen (evalExpr call env l) fun a =>
       andThen (evalExpr call env r) fun b => fromOption (applyBinary op a b)

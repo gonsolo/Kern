@@ -73,3 +73,16 @@ theorem word_end_never_fails:
     for all text: String, start: Int with start >= 0:
         never_fails(word_end(text, start))
 proof by automation
+
+function skip_spaces(text: String, start: Int) -> Int:
+    mutable j = start
+    while j < text.length and text.byte(j) == 32:
+        invariant j >= 0
+        decreasing text.length - j
+        j += 1
+    return j
+
+theorem skip_spaces_never_fails:
+    for all text: String, start: Int with start >= 0:
+        never_fails(skip_spaces(text, start))
+proof by automation

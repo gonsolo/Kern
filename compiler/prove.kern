@@ -600,7 +600,7 @@ struct Prover:
         if breaks: facts = "\n  try simp +zetaDelta [%U%] at *\n  all_goals (repeat' split)\n  all_goals (try simp +zetaDelta [%U%] at *)\n  all_goals (kern_facts; bv_decide)"
         held = " hP_" + tuple_name + " h_" + tuple_name
         bound = "hb_" + tuple_name
-        mutable safe = "try simp +zetaDelta [%U%]\ntry intros\nrefine Kern.andThen_computes (" + saved_context + "Kern.whileRun_" + variant + "computes " + functions + " (P := " + holds + ") (ht := ?_) (hm := ?_) (hP := ?_) (h := ?_) (hdec := ?_) " + start + " (hP0 := ?_)) ?_\n· intro " + tuple_name + evaluate + decide + "\n· intro " + tuple_name + evaluate + decide + "\n· intro " + tuple_name + held + facts + "\n· intro " + tuple_name + held + "\n  try simp +zetaDelta [%U%] at *\n  try intros\n  (try have " + bound + " := Kern.index_in_range (by assumption) (by assumption) (by assumption))\n  (try simp +zetaDelta [%U%, " + bound + ".1, " + bound + ".2])\n  %C%"
+        mutable safe = "try simp +zetaDelta [%U%]\ntry intros\nrefine Kern.andThen_computes (" + saved_context + "Kern.whileRun_" + variant + "computes " + functions + " (P := " + holds + ") (ht := ?_) (hm := ?_) (hP := ?_) (h := ?_) (hdec := ?_) " + start + " (hP0 := ?_)) ?_\n· intro " + tuple_name + " hP_" + tuple_name + evaluate + decide + "\n· intro " + tuple_name + " hP_" + tuple_name + evaluate + decide + "\n· intro " + tuple_name + held + facts + "\n· intro " + tuple_name + held + "\n  try simp +zetaDelta [%U%] at *\n  try intros\n  (try have " + bound + " := Kern.index_in_range (by assumption) (by assumption) (by assumption))\n  (try simp +zetaDelta [%U%, " + bound + ".1, " + bound + ".2])\n  %C%"
         for inner_block in inner_safety:
             safe = safe + "\n" + indent(inner_block)
         safe = safe + evaluate + decide + "\n· intro " + tuple_name + held + facts + "\n·" + facts.slice(2, facts.length)
@@ -1582,7 +1582,7 @@ function entry(index: Int) -> String:
 function settle(calls: String, unfold: String) -> String:
     mutable step = "skip"
     if calls != "": step = calls
-    return "iterate 6 (all_goals (try (" + step + ")); all_goals (try intros); all_goals (try subst_vars); all_goals (try simp_all +zetaDelta [" + unfold + "]); all_goals (try (simp (disch := (first | omega | simp_all [List.length_pos_iff])) only [List.getElem?_eq_getElem])); all_goals (try split))\n  all_goals (try (simp +zetaDelta [" + unfold + ", %ALL%]; done))\n  all_goals (try (first | linarith | ((casesm* _ ∧ _) <;> (casesm* _ ∨ _) <;> linarith)))"
+    return "iterate 10 (all_goals (try (" + step + ")); all_goals (try intros); all_goals (try subst_vars); all_goals (try simp_all +zetaDelta [" + unfold + "]); all_goals (try (simp (disch := (first | omega | simp_all [List.length_pos_iff] | (try (refine (Kern.index_in_range ?_ ?_ ?_).2 <;> assumption)))) only [List.getElem?_eq_getElem])); all_goals (try split))\n  all_goals (try (simp +zetaDelta [" + unfold + ", %ALL%]; done))\n  all_goals (try (first | linarith | ((casesm* _ ∧ _) <;> (casesm* _ ∨ _) <;> linarith)))"
 
 # A proof about one function unfolds its own definitions and the evaluator, never its callees'.
 function own_unfold(prover: Prover, name: String) -> String:
