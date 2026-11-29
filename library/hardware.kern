@@ -18,6 +18,7 @@ struct Memory:
     name: String
     words: Int
     width: Int
+    initial_file: String
     write_enable: List[Int]
     write_address: List[Int]
     write_data: List[Int]
@@ -92,6 +93,12 @@ struct Circuit:
     function multiply(mutable self, a: Signal, b: Signal) -> Signal:
         return self.binary("*", a, b)
 
+    function divide(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.binary("/", a, b)
+
+    function remainder(mutable self, a: Signal, b: Signal) -> Signal:
+        return self.binary("%", a, b)
+
     function bit_and(mutable self, a: Signal, b: Signal) -> Signal:
         return self.binary("&", a, b)
 
@@ -162,8 +169,9 @@ struct Circuit:
         self.same_width("register", register, next)
         self.register_next[string(register.node)] = next.node
 
-    function memory(mutable self, name: String, words: Int, width: Int) -> Int:
-        self.memories.append(Memory(name: name, words: words, width: width, write_enable: List[Int](),
+    # For simulation, a memory can start with the hexadecimal words of `initial_file`.
+    function memory(mutable self, name: String, words: Int, width: Int, initial_file: String = "") -> Int:
+        self.memories.append(Memory(name: name, words: words, width: width, initial_file: initial_file, write_enable: List[Int](),
                                     write_address: List[Int](), write_data: List[Int]()))
         return self.memories.length - 1
 
@@ -217,6 +225,7 @@ struct Circuit:
         lines.append("module " + self.name + "(" + join(ports, ", ") + ");")
         for m in self.memories:
             lines.append("  reg " + range_text(m.width) + "memory_" + m.name + " [0:" + string(m.words - 1) + "];")
+            if m.initial_file != "": lines.append("  initial $readmemh(\"" + m.initial_file + "\", memory_" + m.name + ");")
         for i in 0 until self.nodes.length:
             n = self.nodes[i]
             if n.kind == "register": lines.append("  reg " + range_text(n.width) + "n" + string(i) + ";")

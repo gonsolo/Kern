@@ -1,0 +1,201 @@
+# A single-hart RV32IM + Zfinx core: one instruction per cycle, except division and square root,
+# which stall until the iterative unit is done. Memory is inside the design. A console register
+# and an exit register are memory-mapped as in the freestanding runtime, and every retired
+# instruction appears on a trace port, for comparison with the instruction-set model.
+
+from library.hardware import Circuit, Signal, circuit
+from hardware.fpu import fused_multiply_add, from_integer, to_integer, divide_or_square_root, compare_floats, classify
+
+memory_words = 4 * 1024 * 1024
+
+struct Decoded:
+    instruction: Signal
+    opcode: Signal
+    funct3: Signal
+    funct7: Signal
+
+    function is(self, mutable c: Circuit, opcode: Int) -> Signal:
+        return c.equal(self.opcode, c.constant(opcode, 7))
+
+    function f3(self, mutable c: Circuit, value: Int) -> Signal:
+        return c.equal(self.funct3, c.constant(value, 3))
+
+    function f7(self, mutable c: Circuit, value: Int) -> Signal:
+        return c.equal(self.funct7, c.constant(value, 7))
+
+# A chain of muxes: the first true condition wins, otherwise the fallback.
+function select(mutable c: Circuit, conditions: List[Signal], values: List[Signal], fallback: Signal) -> Signal:
+    mutable result = fallback
+    mutable i = conditions.length - 1
+    while i >= 0:
+        result = c.mux(conditions[i], values[i], result)
+        i -= 1
+    return result
+
+function bool32(mutable c: Circuit, x: Signal) -> Signal:
+    return c.zero_extend(x, 32)
+
+function build_core(program_hex: String) -> Circuit:
+    mutable c = circuit("core")
+    zero32 = c.constant(0, 32)
+    sign_bit = c.constant(0x80000000, 32)
+    pc = c.register(32, 0)
+    waiting = c.register(1, 0)
+    ram = c.memory("ram", memory_words, 32, program_hex)
+    registers = c.memory("registers", 32, 32)
+
+    instruction = c.read(ram, c.bits(pc, 23, 2))
+    d = Decoded(instruction: instruction, opcode: c.bits(instruction, 6, 0), funct3: c.bits(instruction, 14, 12),
+                funct7: c.bits(instruction, 31, 25))
+    rd = c.bits(instruction, 11, 7)
+    rs1 = c.bits(instruction, 19, 15)
+    rs2 = c.bits(instruction, 24, 20)
+    rs3 = c.bits(instruction, 31, 27)
+    a = c.mux(c.is_zero(rs1), zero32, c.read(registers, rs1))
+    b = c.mux(c.is_zero(rs2), zero32, c.read(registers, rs2))
+    r3 = c.mux(c.is_zero(rs3), zero32, c.read(registers, rs3))
+    exit_argument = c.read(registers, c.constant(10, 5))
+
+    immediate_i = c.sign_extend(c.bits(instruction, 31, 20), 32)
+    immediate_s = c.sign_extend(c.concat(List(c.bits(instruction, 31, 25), c.bits(instruction, 11, 7))), 32)
+    immediate_b = c.sign_extend(c.concat(List(c.bits(instruction, 31, 31), c.bits(instruction, 7, 7), c.bits(instruction, 30, 25),
+                                              c.bits(instruction, 11, 8), c.constant(0, 1))), 32)
+    immediate_u = c.concat(List(c.bits(instruction, 31, 12), c.constant(0, 12)))
+    immediate_j = c.sign_extend(c.concat(List(c.bits(instruction, 31, 31), c.bits(instruction, 19, 12), c.bits(instruction, 20, 20),
+                                              c.bits(instruction, 30, 21), c.constant(0, 1))), 32)
+
+    is_op = d.is(c, 0x33)
+    is_op_immediate = d.is(c, 0x13)
+    is_load = d.is(c, 0x03)
+    is_store = d.is(c, 0x23)
+    is_branch = d.is(c, 0x63)
+    is_lui = d.is(c, 0x37)
+    is_auipc = d.is(c, 0x17)
+    is_jal = d.is(c, 0x6F)
+    is_jalr = d.is(c, 0x67)
+    is_float = d.is(c, 0x53)
+    is_fmadd = d.is(c, 0x43)
+    is_fmsub = d.is(c, 0x47)
+    is_fnmsub = d.is(c, 0x4B)
+    is_fnmadd = d.is(c, 0x4F)
+    is_fused = c.bit_or(c.bit_or(is_fmadd, is_fmsub), c.bit_or(is_fnmsub, is_fnmadd))
+    is_system = d.is(c, 0x73)
+
+    # Integer arithmetic.
+    operand = c.mux(is_op, b, immediate_i)
+    amount = c.bits(operand, 4, 0)
+    subtract = c.bit_and(is_op, c.bits(instruction, 30, 30))
+    arithmetic_shift = c.bits(instruction, 30, 30)
+    alu = select(c, List(d.f3(c, 0), d.f3(c, 1), d.f3(c, 2), d.f3(c, 3), d.f3(c, 4), d.f3(c, 5), d.f3(c, 6)),
+                 List(c.mux(subtract, c.subtract(a, operand), c.add(a, operand)), c.shift_left(a, amount),
+                      bool32(c, c.less_signed(a, operand)), bool32(c, c.less(a, operand)), c.bit_xor(a, operand),
+                      c.mux(arithmetic_shift, c.shift_right_signed(a, amount), c.shift_right(a, amount)), c.bit_or(a, operand)),
+                 c.bit_and(a, operand))
+
+    # Multiplication and division (funct7 = 1).
+    signed_a = c.sign_extend(a, 64)
+    signed_b = c.sign_extend(b, 64)
+    unsigned_a = c.zero_extend(a, 64)
+    unsigned_b = c.zero_extend(b, 64)
+    b_zero = c.is_zero(b)
+    all_ones = c.constant(0xFFFFFFFF, 32)
+    overflow = c.bit_and(c.equal(a, sign_bit), c.equal(b, all_ones))
+    negative_a = c.bits(a, 31, 31)
+    negative_b = c.bits(b, 31, 31)
+    magnitude_a = c.mux(negative_a, c.negate(a), a)
+    magnitude_b = c.mux(negative_b, c.negate(b), b)
+    quotient = c.divide(magnitude_a, c.mux(b_zero, c.constant(1, 32), magnitude_b))
+    remainder = c.remainder(magnitude_a, c.mux(b_zero, c.constant(1, 32), magnitude_b))
+    signed_quotient = c.mux(c.bit_xor(negative_a, negative_b), c.negate(quotient), quotient)
+    signed_remainder = c.mux(negative_a, c.negate(remainder), remainder)
+    safe_b = c.mux(b_zero, c.constant(1, 32), b)
+    multiply_divide = select(c, List(d.f3(c, 0), d.f3(c, 1), d.f3(c, 2), d.f3(c, 3), d.f3(c, 4), d.f3(c, 5), d.f3(c, 6)),
+                             List(c.multiply(a, b), c.bits(c.multiply(signed_a, signed_b), 63, 32),
+                                  c.bits(c.multiply(signed_a, unsigned_b), 63, 32), c.bits(c.multiply(unsigned_a, unsigned_b), 63, 32),
+                                  c.mux(b_zero, all_ones, c.mux(overflow, a, signed_quotient)),
+                                  c.mux(b_zero, all_ones, c.divide(a, safe_b)),
+                                  c.mux(b_zero, a, c.mux(overflow, zero32, signed_remainder))),
+                             c.mux(b_zero, a, c.remainder(a, safe_b)))
+    integer_result = c.mux(c.bit_and(is_op, d.f7(c, 1)), multiply_divide, alu)
+
+    # Loads and stores: byte lanes within a word.
+    load_address = c.add(a, immediate_i)
+    load_word = c.read(ram, c.bits(load_address, 23, 2))
+    load_shifted = c.shift_right(load_word, c.concat(List(c.bits(load_address, 1, 0), c.constant(0, 3))))
+    loaded = select(c, List(d.f3(c, 0), d.f3(c, 1), d.f3(c, 2), d.f3(c, 4)),
+                    List(c.sign_extend(c.bits(load_shifted, 7, 0), 32), c.sign_extend(c.bits(load_shifted, 15, 0), 32),
+                         load_word, c.zero_extend(c.bits(load_shifted, 7, 0), 32)),
+                    c.zero_extend(c.bits(load_shifted, 15, 0), 32))
+    store_address = c.add(a, immediate_s)
+    store_shift = c.concat(List(c.bits(store_address, 1, 0), c.constant(0, 3)))
+    lane = select(c, List(d.f3(c, 0), d.f3(c, 1)), List(c.constant(0xFF, 32), c.constant(0xFFFF, 32)), all_ones)
+    lane_mask = c.shift_left(lane, store_shift)
+    old_word = c.read(ram, c.bits(store_address, 23, 2))
+    new_word = c.bit_or(c.bit_and(old_word, c.bit_not(lane_mask)), c.bit_and(c.shift_left(b, store_shift), lane_mask))
+    mapped = c.bit_not(c.is_zero(c.bits(store_address, 31, 28)))
+
+    # Branches.
+    taken = select(c, List(d.f3(c, 0), d.f3(c, 1), d.f3(c, 4), d.f3(c, 5), d.f3(c, 6)),
+                   List(c.equal(a, b), c.bit_not(c.equal(a, b)), c.less_signed(a, b), c.bit_not(c.less_signed(a, b)), c.less(a, b)),
+                   c.bit_not(c.less(a, b)))
+
+    # Floating point: one fused multiply-add for fadd, fsub, fmul and the fused forms.
+    one = c.constant(0x3F800000, 32)
+    add_like = c.bit_and(is_float, c.bit_or(d.f7(c, 0x00), d.f7(c, 0x04)))
+    negate_product = c.bit_or(is_fnmsub, is_fnmadd)
+    multiplier = c.mux(add_like, one, b)
+    addend = select(c, List(c.bit_and(is_float, d.f7(c, 0x00)), c.bit_and(is_float, d.f7(c, 0x04)), is_float, c.bit_or(is_fmadd, is_fnmsub)),
+                    List(b, c.bit_xor(b, sign_bit), sign_bit, r3), c.bit_xor(r3, sign_bit))
+    fma = fused_multiply_add(c, c.mux(negate_product, c.bit_xor(a, sign_bit), a), multiplier, addend, c.constant(0, 1))
+    is_divide_root = c.bit_and(is_float, c.bit_or(d.f7(c, 0x0C), d.f7(c, 0x2C)))
+    unit = divide_or_square_root(c, c.bit_and(is_divide_root, c.bit_not(waiting)), d.f7(c, 0x2C), a, b)
+    comparison = compare_floats(c, a, b)
+    rs2_zero = c.is_zero(rs2)
+    sign_injection = select(c, List(d.f3(c, 0), d.f3(c, 1)),
+                            List(c.bits(b, 31, 31), c.bit_not(c.bits(b, 31, 31))), c.bit_xor(c.bits(a, 31, 31), c.bits(b, 31, 31)))
+    float_result = select(c, List(c.bit_or(d.f7(c, 0x0C), d.f7(c, 0x2C)), d.f7(c, 0x10), d.f7(c, 0x14), d.f7(c, 0x60), d.f7(c, 0x68), d.f7(c, 0x50), d.f7(c, 0x70)),
+                          List(unit.result, c.concat(List(sign_injection, c.bits(a, 30, 0))),
+                               c.mux(d.f3(c, 0), comparison.minimum, comparison.maximum),
+                               to_integer(c, a, rs2_zero), from_integer(c, a, rs2_zero),
+                               bool32(c, select(c, List(d.f3(c, 2), d.f3(c, 1)), List(comparison.equal, comparison.less), comparison.less_or_equal)),
+                               c.zero_extend(classify(c, a), 32)),
+                          fma)
+
+    # Division and square root stall until the unit is done.
+    stall = c.bit_and(is_divide_root, c.bit_not(c.bit_and(waiting, unit.done)))
+    advance = c.bit_not(stall)
+    c.set_next(waiting, c.mux(is_divide_root, c.bit_not(c.bit_and(waiting, unit.done)), c.constant(0, 1)))
+
+    pc_plus_four = c.add(pc, c.constant(4, 32))
+    next_pc = select(c, List(c.bit_and(is_branch, taken), is_jal, is_jalr, stall),
+                     List(c.add(pc, immediate_b), c.add(pc, immediate_j), c.bit_and(c.add(a, immediate_i), c.constant(0xFFFFFFFE, 32)), pc),
+                     pc_plus_four)
+    c.set_next(pc, next_pc)
+
+    value = select(c, List(c.bit_or(is_op, is_op_immediate), is_load, is_lui, is_auipc, c.bit_or(is_jal, is_jalr)),
+                   List(integer_result, loaded, immediate_u, c.add(pc, immediate_u), pc_plus_four), float_result)
+    writes = c.bit_or(c.bit_or(c.bit_or(is_op, is_op_immediate), c.bit_or(is_load, is_lui)),
+                      c.bit_or(c.bit_or(is_auipc, is_jal), c.bit_or(is_jalr, c.bit_or(is_float, is_fused))))
+    write = c.bit_and(c.bit_and(writes, advance), c.bit_not(c.is_zero(rd)))
+    c.write(registers, write, rd, value)
+    c.write(ram, c.bit_and(is_store, c.bit_not(mapped)), c.bits(store_address, 23, 2), new_word)
+
+    console = c.bit_and(is_store, c.equal(store_address, c.constant(0x10000000, 32)))
+    exit_store = c.bit_and(is_store, c.equal(store_address, c.constant(0x10000004, 32)))
+    environment_call = c.bit_and(is_system, d.f3(c, 0))
+    c.output("console_valid", console)
+    c.output("console_data", c.bits(b, 7, 0))
+    c.output("exit_valid", c.bit_or(exit_store, environment_call))
+    c.output("exit_code", c.mux(exit_store, b, exit_argument))
+    c.output("retire_valid", advance)
+    c.output("retire_pc", pc)
+    c.output("retire_write", write)
+    c.output("retire_rd", rd)
+    c.output("retire_value", value)
+    return c
+
+function main(arguments: List[String]) -> Int:
+    mutable program = "program.hex"
+    if arguments.length >= 1: program = arguments[0]
+    write_file("core.v", build_core(program).verilog())
+    return 0

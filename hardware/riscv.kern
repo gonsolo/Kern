@@ -35,6 +35,25 @@ function multiply_high_unsigned(a: Int, b: Int) -> Int:
     carry = shift_right(bit_and(middle1, 0xFFFF) + bit_and(middle2, 0xFFFF) + shift_right(low, 16), 16)
     return mask32(a_high * b_high + shift_right(middle1, 16) + shift_right(middle2, 16) + carry)
 
+function is_nan_float(x: Int) -> Bool:
+    return bit_and(x, 0x7F800000) == 0x7F800000 and bit_and(x, 0x7FFFFF) != 0
+
+# RISC-V returns one canonical NaN; the host CPU returns its own.
+function canonical(x: Int) -> Int:
+    if is_nan_float(x): return 0x7FC00000
+    return x
+
+# fmin and fmax as RISC-V defines them: -0 < +0, and a single NaN gives the other operand.
+function minimum_maximum(a: Int, b: Int, maximum: Bool) -> Int:
+    if is_nan_float(a) and is_nan_float(b): return 0x7FC00000
+    if is_nan_float(a): return b
+    if is_nan_float(b): return a
+    mutable a_first = f32_less(a, b)
+    if f32_equal(a, b): a_first = bit_and(a, 0x80000000) != 0
+    if maximum: a_first = not a_first and not (f32_equal(a, b) and a == b)
+    if a_first: return a
+    return b
+
 function negate_float(x: Int) -> Int:
     return bit_xor(x, 0x80000000)
 
@@ -190,7 +209,7 @@ struct Machine:
             mutable z = c
             if opcode == 0x47 or opcode == 0x4F: z = negate_float(c)
             if opcode == 0x4B or opcode == 0x4F: x = negate_float(a)
-            self.write(rd, f32_multiply_add(x, b, z))
+            self.write(rd, canonical(f32_multiply_add(x, b, z)))
         else if opcode == 0x73:
             if funct3 == 0:
                 self.exit_code = self.read(10)
@@ -223,22 +242,23 @@ struct Machine:
         return a % b
 
     function float_operation(self, funct7: Int, funct3: Int, rs2: Int, a: Int, b: Int) -> Int:
-        if funct7 == 0x00: return f32_add(a, b)
-        if funct7 == 0x04: return f32_subtract(a, b)
-        if funct7 == 0x08: return f32_multiply(a, b)
-        if funct7 == 0x0C: return f32_divide(a, b)
-        if funct7 == 0x2C: return f32_sqrt(a)
+        if funct7 == 0x00: return canonical(f32_add(a, b))
+        if funct7 == 0x04: return canonical(f32_subtract(a, b))
+        if funct7 == 0x08: return canonical(f32_multiply(a, b))
+        if funct7 == 0x0C: return canonical(f32_divide(a, b))
+        if funct7 == 0x2C: return canonical(f32_sqrt(a))
         if funct7 == 0x10:
             magnitude = bit_and(a, 0x7FFFFFFF)
             mutable sign = bit_and(b, 0x80000000)
             if funct3 == 1: sign = bit_xor(sign, 0x80000000)
             if funct3 == 2: sign = bit_xor(bit_and(a, 0x80000000), sign)
             return bit_or(magnitude, sign)
-        if funct7 == 0x14:
-            if funct3 == 0: return f32_minimum(a, b)
-            return f32_maximum(a, b)
+        if funct7 == 0x14: return minimum_maximum(a, b, funct3 == 1)
         if funct7 == 0x60:
-            if rs2 == 0: return f32_to_int32(a)
+            if rs2 == 0:
+                if is_nan_float(a): return 0x7FFFFFFF
+                return f32_to_int32(a)
+            if is_nan_float(a): return 0xFFFFFFFF
             return f32_to_uint32(a)
         if funct7 == 0x68:
             if rs2 == 0: return f32_from_int32(a)

@@ -67,6 +67,31 @@ for unit in fpu divide; do
     fi
 done
 
+# The generated core: a program on the simulated hardware; with --long also the renderer,
+# which must match the instruction-set model byte for byte (about four minutes).
+core_run() {
+    $kern build "$1" --root . --target riscv32 --float32 -o "$work/core_program" \
+        && $kern build hardware/to_hex.kern --root . -o "$work/to_hex" \
+        && "$work/to_hex" "$work/core_program.bin" "$work/program.hex" \
+        && $kern build hardware/core.kern --root . -o "$work/core_generator" \
+        && (cd "$work" && ./core_generator program.hex) \
+        && (cd "$work" && verilator --binary -O3 -Wall -Wno-UNUSEDSIGNAL -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC --timing \
+               --x-initial 0 --Mdir obj_core -o core_sim core.v "$OLDPWD/tests/hardware/core_test_bench.sv" > core.log 2>&1) \
+        && (cd "$work" && ./obj_core/core_sim 2>/dev/null | grep -v '^- ' > "$2")
+}
+if core_run tests/kern0/riscv_hello.kern "$work/core_hello.out" && [ "$(cat "$work/core_hello.out")" = "hello from RV32: 385 55 192" ]; then
+    pass "run on the generated core"
+else
+    fail "run on the generated core"
+fi
+if [ "${1:-}" = "--long" ]; then
+    if core_run renderer/cornell_small.kern "$work/core_render.ppm" && cmp -s "$work/core_render.ppm" "$work/small-rv32.ppm"; then
+        pass "render on the generated core, bit-identical to the model"
+    else
+        fail "render on the generated core, bit-identical to the model"
+    fi
+fi
+
 # Inverse rendering takes about two minutes; run it with --long.
 if [ "${1:-}" = "--long" ]; then
     if $kern build renderer/optimize_wall.kern --root . -o "$work/optimize_wall" && (cd "$work" && ./optimize_wall 16 0.99 200 | tail -1 | grep -q PASS); then

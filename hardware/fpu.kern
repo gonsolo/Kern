@@ -248,3 +248,47 @@ function divide_or_square_root(mutable c: Circuit, start: Signal, square_root: S
     zero_value = c.concat(List(result_sign, c.constant(0, 31)))
     use_zero = c.bit_and(result_zero, c.bit_not(special.use))
     return DivideResult(done: done, result: c.mux(use_zero, zero_value, packed))
+
+struct Comparison:
+    equal: Signal
+    less: Signal
+    less_or_equal: Signal
+    minimum: Signal
+    maximum: Signal
+
+# feq, flt, fle (false when a NaN is involved), and fmin/fmax with -0 < +0 and a single NaN
+# giving the other operand.
+function compare_floats(mutable c: Circuit, a: Signal, b: Signal) -> Comparison:
+    ua = unpack(c, a)
+    ub = unpack(c, b)
+    ordered = c.bit_not(c.bit_or(ua.nan, ub.nan))
+    magnitude_a = c.bits(a, 30, 0)
+    magnitude_b = c.bits(b, 30, 0)
+    both_zero = c.bit_and(c.is_zero(magnitude_a), c.is_zero(magnitude_b))
+    same = c.bit_or(c.equal(a, b), both_zero)
+    signs_differ = c.bit_xor(ua.sign, ub.sign)
+    positive_less = c.less(magnitude_a, magnitude_b)
+    negative_less = c.less(magnitude_b, magnitude_a)
+    raw_less = c.mux(signs_differ, c.bit_and(ua.sign, c.bit_not(both_zero)), c.mux(ua.sign, negative_less, positive_less))
+    equal = c.bit_and(ordered, same)
+    less = c.bit_and(ordered, raw_less)
+    less_with_zero = c.bit_or(raw_less, c.bit_and(both_zero, c.bit_and(ua.sign, c.bit_not(ub.sign))))
+    canonical_nan = c.constant(0x7FC00000, 32)
+    both_nan = c.bit_and(ua.nan, ub.nan)
+    choose_min = c.mux(less_with_zero, a, b)
+    choose_max = c.mux(less_with_zero, b, a)
+    minimum = c.mux(both_nan, canonical_nan, c.mux(ua.nan, b, c.mux(ub.nan, a, choose_min)))
+    maximum = c.mux(both_nan, canonical_nan, c.mux(ua.nan, b, c.mux(ub.nan, a, choose_max)))
+    return Comparison(equal: equal, less: less, less_or_equal: c.bit_or(less, equal), minimum: minimum, maximum: maximum)
+
+# The ten-bit fclass mask.
+function classify(mutable c: Circuit, a: Signal) -> Signal:
+    u = unpack(c, a)
+    exponent_zero = c.is_zero(c.bits(a, 30, 23))
+    subnormal = c.bit_and(exponent_zero, c.bit_not(u.zero))
+    normal = c.bit_not(c.bit_or(c.bit_or(exponent_zero, u.infinite), u.nan))
+    positive = c.bit_not(u.sign)
+    quiet = c.bits(a, 22, 22)
+    return c.concat(List(c.bit_and(u.nan, quiet), c.bit_and(u.nan, c.bit_not(quiet)),
+                         c.bit_and(positive, u.infinite), c.bit_and(positive, normal), c.bit_and(positive, subnormal), c.bit_and(positive, u.zero),
+                         c.bit_and(u.sign, u.zero), c.bit_and(u.sign, subnormal), c.bit_and(u.sign, normal), c.bit_and(u.sign, u.infinite)))
