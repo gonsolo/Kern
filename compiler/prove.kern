@@ -91,6 +91,7 @@ struct Prover:
     mutable loop_definitions: List[String]
     mutable loop_functions: List[String]
     mutable function_name: String = ""
+    mutable context: String = ""
     mutable loop_count: Int = 0
     mutable random_name: String = ""
     mutable draw_count: Int = 0
@@ -333,15 +334,23 @@ struct Prover:
                 bound = self.expression(value, types, used, false)
                 inner = copy_types(types)
                 inner[name] = self.type_of(value, types)
-                return "(let " + name + " := " + bound + "; " + self.body(followed_by(List[Stmt](), statements, 1), inner, used) + ")"
+                saved = self.context
+                self.context = saved + "let " + name + " := " + bound + "; "
+                rest_text = self.body(followed_by(List[Stmt](), statements, 1), inner, used)
+                self.context = saved
+                return "(let " + name + " := " + bound + "; " + rest_text + ")"
             case assign(target, operator, value):
                 match target.kind:
                     case name(target_name):
                         bound = self.expression(assigned_value(target, operator, value, first.line), types, used, false)
-                        return "(let " + target_name + " := " + bound + "; " + self.body(followed_by(List[Stmt](), statements, 1), types, used) + ")"
+                        saved = self.context
+                        self.context = saved + "let " + target_name + " := " + bound + "; "
+                        rest_text = self.body(followed_by(List[Stmt](), statements, 1), types, used)
+                        self.context = saved
+                        return "(let " + target_name + " := " + bound + "; " + rest_text + ")"
                     case _: return self.unsupported(first.line)
             case repeat_for(name, iterable, loop_body):
-                return self.loop(name, iterable, loop_body, followed_by(List[Stmt](), statements, 1), types, used)
+                return self.loop(name, iterable, loop_body, followed_by(List[Stmt](), statements, 1), types, used, List[String]())
             case branch(condition, then, else_body):
                 test = self.expression(condition, types, used, false)
                 yes = self.body(followed_by(then, statements, 1), types, used)
@@ -352,7 +361,8 @@ struct Prover:
 
     # A loop becomes a fold over the variables it updates, held in a tuple. The rewrite that relates
     # it to the evaluator's loop is recorded for the agreement proof.
-    function loop(mutable self, name: String, iterable: Expr, loop_body: List[Stmt], rest: List[Stmt], types: Map[String], used: List[String]) -> String:
+    function loop(mutable self, name: String, iterable: Expr, loop_body: List[Stmt], rest: List[Stmt], types: Map[String], used: List[String],
+                  outer_state: List[String]) -> String:
         mutable assigned = List[String]()
         collect_assigned(loop_body, assigned)
         mutable state = List[String]()
@@ -380,7 +390,15 @@ struct Prover:
         tuple_type = join(lean_types, " × ")
         inner = copy_types(types)
         inner[name] = element
+        # Inner loops record their proof blocks while the step is built; they go inside this one's.
+        outer_rewrites = self.current_rewrites
+        self.current_rewrites = List[String]()
+        saved_context = self.context
+        self.context = saved_context + unpack(tuple_name, state)
         step = "(fun (" + tuple_name + " : " + tuple_type + ") (" + name + " : " + self.lean_type(element) + ") => " + unpack(tuple_name, state) + self.loop_step(loop_body, state, inner, used) + ")"
+        inner_blocks = self.current_rewrites
+        self.current_rewrites = outer_rewrites
+        self.context = saved_context
         encode = "(fun (" + tuple_name + " : " + tuple_type + ") => [" + join(encoded, ", ") + "])"
         mutable placeholders = ""
         if state.length > 1:
@@ -388,7 +406,11 @@ struct Prover:
             for n in state:
                 holes.append("_")
             placeholders = " (s := (" + join(holes, ", ") + "))"
-        self.current_rewrites.append("rw [Kern.loopMeaning_foldl (encode := " + encode + ") (element := " + value_constructor(element) + ") (g := " + step + ")" + placeholders + "]")
+        mutable block = "try simp [%U%]\nrw [" + saved_context + "Kern.loopMeaning_foldl (encode := " + encode + ") (element := " + value_constructor(element) + ") (g := " + step + ")" + placeholders + "]\nrotate_left\n· intro " + tuple_name + " " + name + "\n  try simp [%U%]"
+        for inner_block in inner_blocks:
+            block = block + "\n" + indent(inner_block)
+        block = block + "\n  try simp [%U%]\n  all_goals (try (split <;> simp_all [%U%]))\n  all_goals (try norm_num)"
+        self.current_rewrites.append(block)
         mutable fold = "List.foldl " + step + " " + tuple_text(state) + " " + source
         mutable invariants = List[String]()
         for statement_ast in loop_body:
@@ -397,7 +419,11 @@ struct Prover:
                 case _: pass
         if invariants.length > 0:
             fold = self.invariant_loop(tuple_name, tuple_type, name, element, state, loop_body, step, invariants, types, used) + " " + tuple_text(state) + " " + source
-        after = self.body(rest, types, used)
+        self.context = saved_context + "let " + tuple_name + " := " + fold + "; " + unpack(tuple_name, state)
+        mutable after = ""
+        if outer_state.length > 0: after = self.loop_step(rest, outer_state, types, used)
+        else: after = self.body(rest, types, used)
+        self.context = saved_context
         return "(let " + tuple_name + " := " + fold + "; " + unpack(tuple_name, state) + after + ")"
 
     # A loop with an invariant becomes a function of the variables it reads, with a lemma that the
@@ -440,13 +466,22 @@ struct Prover:
                 bound = self.expression(value, types, used, false)
                 inner = copy_types(types)
                 inner[name] = self.type_of(value, types)
-                return "(let " + name + " := " + bound + "; " + self.loop_step(rest, state, inner, used) + ")"
+                saved = self.context
+                self.context = saved + "let " + name + " := " + bound + "; "
+                rest_text = self.loop_step(rest, state, inner, used)
+                self.context = saved
+                return "(let " + name + " := " + bound + "; " + rest_text + ")"
             case assign(target, operator, value):
                 match target.kind:
                     case name(target_name):
                         bound = self.expression(assigned_value(target, operator, value, first.line), types, used, false)
-                        return "(let " + target_name + " := " + bound + "; " + self.loop_step(rest, state, types, used) + ")"
+                        saved = self.context
+                        self.context = saved + "let " + target_name + " := " + bound + "; "
+                        rest_text = self.loop_step(rest, state, types, used)
+                        self.context = saved
+                        return "(let " + target_name + " := " + bound + "; " + rest_text + ")"
                     case _: return self.unsupported(first.line)
+            case repeat_for(name, iterable, loop_body): return self.loop(name, iterable, loop_body, rest, types, used, state)
             case branch(condition, then, else_body):
                 test = self.expression(condition, types, used, false)
                 yes = self.loop_step(followed_by(then, statements, 1), state, types, used)
@@ -454,7 +489,7 @@ struct Prover:
                 return "(if " + test + " then " + yes + " else " + no + ")"
             case nothing: return self.loop_step(rest, state, types, used)
             case loop_invariant(condition): return self.loop_step(rest, state, types, used)
-            case _: self.fail("line " + string(first.line) + ": loops in proofs may bind, assign and branch, but not return, nest or break")
+            case _: self.fail("line " + string(first.line) + ": loops in proofs may bind, assign, branch and loop, but not return or break")
         return ""
 
     # A random function's body as a program: each uniform draw in a statement binds a variable
@@ -522,6 +557,7 @@ struct Prover:
         self.loop_definitions = List[String]()
         self.loop_functions = List[String]()
         self.function_name = function_ast.name
+        self.context = ""
         for parameter in function_ast.parameters:
             kern = self.kern_type(parameter.ty)
             types[parameter.name] = kern
@@ -629,6 +665,25 @@ function collect_names(expr: Expr, names: List[String]):
             collect_names(start, names)
             collect_names(end, names)
         case _: pass
+
+function replace_all(text: String, marker: String, value: String) -> String:
+    mutable parts = List[String]()
+    mutable start = 0
+    mutable i = 0
+    first = marker.byte(0)
+    while i + marker.length <= text.length:
+        if text.byte(i) == first and text.slice(i, i + marker.length) == marker:
+            parts.append(text.slice(start, i))
+            parts.append(value)
+            i += marker.length
+            start = i
+        else:
+            i += 1
+    parts.append(text.slice(start, text.length))
+    return join(parts, "")
+
+function indent(text: String) -> String:
+    return "  " + replace_all(text, "\n", "\n  ")
 
 # The i-th of `count` components of a right-nested tuple.
 function projection(i: Int, count: Int) -> String:
@@ -794,9 +849,8 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
         if rewrites.length > 0:
             mutable steps = List("  simp [" + unfold + "]")
             for rewrite in rewrites:
-                steps.append("  " + rewrite)
-                steps.append("  try simp [" + unfold + "]")
-            steps.append("  all_goals (try intro s x)\n  all_goals (try simp [" + unfold + "])\n  all_goals (try (split <;> simp_all [" + unfold + "]))\n  all_goals (try norm_num)")
+                steps.append(indent(replace_all(rewrite, "%U%", unfold)))
+            steps.append("  try simp [" + unfold + "]\n  all_goals (try (split <;> simp_all [" + unfold + "]))\n  all_goals (try norm_num)")
             tactic = join(steps, "\n")
         lines.append("theorem " + deep_name(name) + "_agrees" + binders + " :\n    " + call + " = " + meaning + " := by\n" + tactic)
     return join(lines, "\n\n") + "\n"

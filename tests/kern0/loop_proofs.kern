@@ -48,6 +48,19 @@ theorem energy_and_count_is_not_negative:
         energy_and_count(values, scale) >= 0.0
 proof by automation
 
+# Nested loops: the inner one reads the outer element and a local of the outer body.
+function grid(n: Int, m: Int) -> Int:
+    mutable total = 0
+    for i in 0 until n:
+        row = i * 10
+        for j in 0 until m:
+            total += row + j
+    return total
+
+theorem grid_of_two_by_three:
+    grid(2, 3) == 36
+proof by automation
+
 theorem sum_of_squares_is_not_negative:
     for all values: List[Float]:
         sum_of_squares(values) >= 0.0

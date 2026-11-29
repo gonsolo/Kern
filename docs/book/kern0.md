@@ -121,5 +121,6 @@ program's defined meaning.
   and in proofs the loop becomes a function of its own with a lemma that the condition survives
   it, proved from one step. Theorems use the lemma wherever the loop appears; a condition the
   loop does not keep is rejected (`tests/kern0/false_invariant.kern`).
-- Not yet: indexing, nested loops, `while`, `break`, recursion (needs `decreasing`), effects as
-  types.
+- Loops nest. The agreement proof follows the loops' structure: rewrite a loop, then prove its
+  step with the inner loops rewritten inside it, with the outer names in scope as `let`s.
+- Not yet: indexing, `while`, `break`, recursion (needs `decreasing`), effects as types.
