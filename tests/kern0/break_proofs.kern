@@ -1,0 +1,38 @@
+# A break ends a loop early: the loop becomes a fold that can stop with its state.
+
+function share_until_zero(values: List[Int]) -> Int:
+    mutable total = 0
+    for v in values:
+        if v == 0: break
+        total += 100 / v
+    return total
+
+function first_power_above(limit: Int) -> Int:
+    mutable power = 1
+    for i in 0 until 10:
+        if power > limit: break
+        power *= 2
+    return power
+
+function rows_until_zero(rows: List[List[Int]]) -> Int:
+    mutable total = 0
+    for row in rows:
+        for v in row:
+            if v == 0: break
+            total += 100 / v
+        total += 1
+    return total
+
+theorem share_until_zero_never_fails:
+    for all values: List[Int]:
+        never_fails(share_until_zero(values))
+proof by automation
+
+theorem first_power_above_twenty:
+    first_power_above(20) == 32
+proof by automation
+
+theorem rows_until_zero_never_fails:
+    for all rows: List[List[Int]]:
+        never_fails(rows_until_zero(rows))
+proof by automation

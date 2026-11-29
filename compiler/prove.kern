@@ -103,6 +103,7 @@ struct Prover:
     mutable draw_count: Int = 0
     mutable result_kern: String = ""
     mutable loop_returns: Bool = false
+    mutable loop_breaks: Bool = false
     mutable float_lean: String = "ℝ"
     mutable rounding_tracked: String = ""
     mutable rounding_machine: String = ""
@@ -410,6 +411,8 @@ struct Prover:
         if returns and self.loop_returns: self.fail("a loop that returns cannot be nested in another loop in a proof")
         if returns and outer_state.length > 0: self.fail("a loop that returns cannot be nested in another loop in a proof")
         if returns and state.length > 0 and contains_loop(rest): self.fail("a loop that returns and updates variables must be the last loop in a proof")
+        breaks = contains_break(loop_body)
+        if breaks and returns: self.fail("a loop that both returns and breaks is not supported in proofs yet")
         if state.length == 0 and not returns: self.fail("a loop in a proof must update a variable declared before it")
         mutable element = "Int"
         mutable source = ""
@@ -442,8 +445,11 @@ struct Prover:
         self.context = saved_context + unpack(tuple_name, state)
         outer_returns = self.loop_returns
         self.loop_returns = returns
+        outer_breaks = self.loop_breaks
+        self.loop_breaks = breaks
         step = "(fun (" + tuple_name + " : " + tuple_type + ") (" + name + " : " + self.lean_type(element) + ") => " + unpack(tuple_name, state) + self.loop_step(loop_body, state, inner, used) + ")"
         self.loop_returns = outer_returns
+        self.loop_breaks = outer_breaks
         inner_blocks = self.current_rewrites
         self.current_rewrites = outer_rewrites
         inner_safety = self.current_safety
@@ -463,6 +469,9 @@ struct Prover:
             ret = value_constructor(self.result_kern)
             lemma = "Kern.loopMeaning_return_agrees (step := _) (encode := " + encode + ") (ret := " + ret + ")"
             computes = "Kern.loopMeaning_return_computes (step := _) (encode := " + encode + ") (ret := " + ret + ")"
+        if breaks:
+            lemma = "Kern.loopMeaning_break_agrees (step := _) (encode := " + encode + ")"
+            computes = "Kern.loopMeaning_break_computes (step := _) (encode := " + encode + ")"
         mutable block = "try simp +zetaDelta [%U%]\ntry intros\nrefine Kern.andThen_agrees (" + saved_context + lemma + " (element := " + value_constructor(element) + ") (g := " + step + ") (h := ?_) _ " + start + ") ?_\n· intro " + tuple_name + " " + name + "\n  try simp +zetaDelta [%U%]\n  try intros\n  %C%"
         for inner_block in inner_blocks:
             block = block + "\n" + indent(inner_block)
@@ -477,6 +486,7 @@ struct Prover:
         self.current_safety.append(safe)
         mutable fold = "List.foldl " + step + " " + tuple_text(state) + " " + source
         if returns: fold = "Kern.foldReturn " + step + " " + tuple_text(state) + " " + source
+        if breaks: fold = "Kern.foldBreak " + step + " " + tuple_text(state) + " " + source
         mutable invariants = List[String]()
         for statement_ast in loop_body:
             match statement_ast.kind:
@@ -487,7 +497,7 @@ struct Prover:
                     self.float_lean = saved_float
                 case _: pass
         if invariants.length > 0:
-            if returns: self.fail("a loop that returns cannot have an invariant in a proof yet")
+            if returns or breaks: self.fail("a loop that returns or breaks cannot have an invariant in a proof yet")
             fold = self.invariant_loop(tuple_name, tuple_type, name, element, state, loop_body, step, invariants, types, used) + " " + tuple_text(state) + " " + source
         self.context = saved_context + "let " + tuple_name + " := " + fold + "; " + unpack(tuple_name, state)
         if returns: self.context = saved_context
@@ -550,7 +560,7 @@ struct Prover:
     # A loop body ends with the updated state.
     function loop_step(mutable self, statements: List[Stmt], state: List[String], types: Map[String], used: List[String]) -> String:
         if statements.length == 0:
-            if self.loop_returns: return "(Except.ok " + tuple_text(state) + ")"
+            if self.loop_returns or self.loop_breaks: return "(Except.ok " + tuple_text(state) + ")"
             return tuple_text(state)
         first = statements[0]
         rest = followed_by(List[Stmt](), statements, 1)
@@ -588,7 +598,8 @@ struct Prover:
                     otherwise return self.unsupported(first.line)
                 if self.loop_returns: return "(Except.error " + self.expression(returned, types, used, false) + ")"
                 self.fail("line " + string(first.line) + ": a return inside a nested loop is not supported in proofs")
-            case _: self.fail("line " + string(first.line) + ": loops in proofs may bind, assign, branch and loop, but not return or break")
+            case leave_loop: return "(Except.error " + tuple_text(state) + ")"
+            case _: self.fail("line " + string(first.line) + ": loops in proofs may bind, assign, branch, loop, return and break, but not continue")
         return ""
 
     # A random function's body as a program: each uniform draw in a statement binds a variable
@@ -843,6 +854,16 @@ function contains_return(statements: List[Stmt]) -> Bool:
                 if contains_return(then) or contains_return(else_body): return true
             case repeat_for(name, iterable, loop_body):
                 if contains_return(loop_body): return true
+            case _: pass
+    return false
+
+# A break leaves the innermost loop around it, so inner loops' bodies are not searched.
+function contains_break(statements: List[Stmt]) -> Bool:
+    for statement_ast in statements:
+        match statement_ast.kind:
+            case leave_loop: return true
+            case branch(condition, then, else_body):
+                if contains_break(then) or contains_break(else_body): return true
             case _: pass
     return false
 
@@ -1472,6 +1493,7 @@ function deep_statements(prover: Prover, statements: List[Stmt]) -> String:
                 parts.append(head + " " + deep_statements(prover, loop_body))
             case nothing: pass
             case loop_invariant(condition): pass
+            case leave_loop: parts.append("Kern.Stmt.stop")
             case _: prover.unsupported(statement_ast.line)
     return "[" + join(parts, ", ") + "]"
 
