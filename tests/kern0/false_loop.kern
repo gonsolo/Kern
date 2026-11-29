@@ -1,0 +1,15 @@
+# A false claim about a loop; kern prove must reject it.
+
+function sum_of_cubes(values: List[Float]) -> Float:
+    mutable sum = 0.0
+    for v in values:
+        sum += v * v * v
+    return sum
+
+theorem sum_of_cubes_is_not_negative:
+    for all values: List[Float]:
+        sum_of_cubes(values) >= 0.0
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

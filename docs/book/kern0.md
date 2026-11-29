@@ -112,4 +112,10 @@ program's defined meaning.
   is `self`; in the evaluator a struct is a list of field values (`toValue`).
   `tests/kern0/vector_proofs.kern` proves facts about the renderer's own `Vector`, such as that a
   cross product is perpendicular to its inputs.
-- Not yet: lists, loops, recursion (needs `decreasing`), mutation, effects as types.
+- Mutable variables and `for` loops over lists and `until` ranges. In the evaluator a loop names
+  the variables it updates and runs its body once per element; in proofs it is a `List.foldl`
+  over a tuple of those variables. The general lemma `loopMeaning_foldl` relates the two, so each
+  agreement proof is one rewrite per loop. Automation proves facts about a fold with
+  `foldl_invariant`: true at the start and kept by every step (`tests/kern0/loop_proofs.kern`).
+- Not yet: indexing, nested loops, `while`, `break`, recursion (needs `decreasing`), loop
+  invariants written in the source, effects as types.

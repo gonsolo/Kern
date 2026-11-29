@@ -1,0 +1,55 @@
+# Theorems about functions with mutable variables and loops; a loop means a fold.
+
+function total(values: List[Float]) -> Float:
+    mutable sum = 0.0
+    for v in values:
+        sum += v
+    return sum
+
+function sum_of_squares(values: List[Float]) -> Float:
+    mutable sum = 0.0
+    for v in values:
+        sum += v * v
+    return sum
+
+function steps_and_sum(n: Int) -> Int:
+    mutable steps = 0
+    mutable sum = 0
+    for i in 0 until n:
+        steps += 1
+        sum += i
+    return steps * 100 + sum
+
+function triangle(n: Int) -> Int:
+    mutable sum = 0
+    for i in 0 until n:
+        sum += i
+    return sum
+
+function clamp_all(values: List[Float]) -> Float:
+    mutable largest = 0.0
+    for v in values:
+        if v > largest:
+            largest = v
+    return largest
+
+theorem sum_of_squares_is_not_negative:
+    for all values: List[Float]:
+        sum_of_squares(values) >= 0.0
+proof by automation
+
+theorem largest_is_not_negative:
+    for all values: List[Float]:
+        clamp_all(values) >= 0.0
+proof by automation
+
+theorem triangle_of_four:
+    triangle(4) == 6
+proof by automation
+
+theorem steps_and_sum_of_four:
+    steps_and_sum(4) == 406
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

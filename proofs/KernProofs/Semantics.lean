@@ -40,6 +40,7 @@ inductive Value (F : Type) where
   | float : F → Value F
   | bool : Bool → Value F
   | struct : List (Value F) → Value F
+  | list : List (Value F) → Value F
 
 inductive Expr where
   | int : Int → Expr
@@ -52,11 +53,17 @@ inductive Expr where
   | uniform : Expr
   | construct : List Expr → Expr
   | field : Expr → Nat → Expr
+  | listOf : List Expr → Expr
+  | length : Expr → Expr
 
+/-- A loop names the variables it updates (`state`): each iteration starts from their values and
+the element, and ends by reading them back. Its meaning is then a fold, like List.foldl. -/
 inductive Stmt where
   | bind : String → Expr → Stmt
   | ret : Expr → Stmt
   | branch : Expr → List Stmt → List Stmt → Stmt
+  | loop : List String → String → Expr → List Stmt → Stmt
+  | loopRange : List String → String → Expr → Expr → List Stmt → Stmt
 
 structure Function where
   name : String
@@ -85,6 +92,43 @@ def andThen {β γ : Type} : Meaning β → (β → Meaning γ) → Meaning γ
     andThen (.uniform f) k = .uniform fun u => andThen (f u) k := rfl
 
 def give {β : Type} (b : β) : Meaning β := .pure (some b)
+
+/-- The integers a, a + 1, …, b - 1, as a compiled `for i in a until b` visits them. -/
+def intRange (a b : BitVec 64) : List (BitVec 64) :=
+  (List.range (b.toInt - a.toInt).toNat).map fun k => a + BitVec.ofNat 64 k
+
+/-- A loop's state through all elements: a fold whose steps may draw numbers or fail. -/
+def loopMeaning {F : Type} (step : List (Value F) → Value F → Meaning (List (Value F))) :
+    List (Value F) → List (Value F) → Meaning (List (Value F))
+  | state, [] => give state
+  | state, x :: xs => andThen (step state x) fun next => loopMeaning step next xs
+
+/-- When every step is pure and computes `g`, the loop computes `List.foldl g`. -/
+theorem loopMeaning_foldl {F σ α : Type} (step : List (Value F) → Value F → Meaning (List (Value F)))
+    (encode : σ → List (Value F)) (element : α → Value F) (g : σ → α → σ)
+    (h : ∀ s x, step (encode s) (element x) = give (encode (g s x))) :
+    ∀ (xs : List α) (s : σ), loopMeaning step (encode s) (xs.map element) = give (encode (xs.foldl g s))
+  | [], _ => rfl
+  | x :: xs, s => by
+      simp only [List.map_cons, List.foldl_cons, loopMeaning, h, give, andThen]
+      exact loopMeaning_foldl step encode element g h xs (g s x)
+
+/-- An invariant that holds initially and is kept by every step holds after a fold. -/
+theorem foldl_invariant {σ α : Type} {P : σ → Prop} {g : σ → α → σ} {s : σ} {xs : List α}
+    (h0 : P s) (hstep : ∀ s x, P s → P (g s x)) : P (xs.foldl g s) := by
+  induction xs generalizing s with
+  | nil => exact h0
+  | cons x xs ih => exact ih (hstep s x h0)
+
+inductive Outcome (F : Type) where
+  | returned : Value F → Outcome F
+  | continued : Env F → Outcome F
+
+def lookupAll {F : Type} (env : Env F) (names : List String) : Option (List (Value F)) :=
+  names.mapM env
+
+def extendAll {F : Type} (env : Env F) (names : List String) (values : List (Value F)) : Env F :=
+  (names.zip values).foldl (fun e (n, v) => Env.extend e n v) env
 
 def fromOption {β : Type} : Option β → Meaning β := .pure
 
@@ -149,6 +193,7 @@ def applyUnary (op : String) : Value F → Option (Value F)
   | .float a => if op = "-" then some (.float (FloatOps.neg a)) else none
   | .bool a => if op = "not" then some (.bool (!a)) else none
   | .struct _ => none
+  | .list _ => none
 
 def asBool : Value F → Option Bool
   | .bool b => some b
@@ -157,6 +202,27 @@ def asBool : Value F → Option Bool
 def fieldOf (i : Nat) : Value F → Option (Value F)
   | .struct fields => fields[i]?
   | _ => none
+
+def asList : Value F → Option (List (Value F))
+  | .list values => some values
+  | _ => none
+
+def asInt : Value F → Option (BitVec 64)
+  | .int n => some n
+  | _ => none
+
+def lengthOf : Value F → Option (Value F)
+  | .list values => some (.int (BitVec.ofNat 64 values.length))
+  | _ => none
+
+/-- What a loop step leaves: the updated state, or a failure when the body returned early. -/
+def stateAfter (state : List String) : Outcome F → Meaning (List (Value F))
+  | .continued env => fromOption (lookupAll env state)
+  | .returned _ => .pure none
+
+def resultOf : Outcome F → Meaning (Value F)
+  | .returned v => give v
+  | .continued _ => .pure none
 
 mutual
 /-- Evaluation with fuel, so every program has a meaning; `none` means it ran out of fuel or went
@@ -172,6 +238,10 @@ def evalExpr (program : List Function) : Nat → Env F → Expr → Meaning (Val
       andThen (evalArgs program fuel env fields) fun values => give (.struct values)
   | fuel + 1, env, .field e i =>
       andThen (evalExpr program fuel env e) fun v => fromOption (fieldOf i v)
+  | fuel + 1, env, .listOf elements =>
+      andThen (evalArgs program fuel env elements) fun values => give (.list values)
+  | fuel + 1, env, .length e =>
+      andThen (evalExpr program fuel env e) fun v => fromOption (lengthOf v)
   | fuel + 1, env, .unary op e =>
       andThen (evalExpr program fuel env e) fun v => fromOption (applyUnary op v)
   | fuel + 1, env, .binary op l r =>
@@ -192,17 +262,40 @@ def evalArgs (program : List Function) : Nat → Env F → List Expr → Meaning
       andThen (evalExpr program fuel env e) fun v =>
       andThen (evalArgs program fuel env rest) fun vs => give (v :: vs)
 
-/-- A body runs statements until a `return`. -/
-def evalBody (program : List Function) : Nat → Env F → List Stmt → Meaning (Value F)
+/-- Statements run until a `return`, or to their end with the environment they leave. -/
+def exec (program : List Function) : Nat → Env F → List Stmt → Meaning (Outcome F)
   | 0, _, _ => .pure none
-  | _ + 1, _, [] => .pure none
-  | fuel + 1, env, .ret e :: _ => evalExpr program fuel env e
+  | _ + 1, env, [] => give (.continued env)
+  | fuel + 1, env, .ret e :: _ => andThen (evalExpr program fuel env e) fun v => give (.returned v)
   | fuel + 1, env, .bind name e :: rest =>
-      andThen (evalExpr program fuel env e) fun v => evalBody program fuel (Env.extend env name v) rest
+      andThen (evalExpr program fuel env e) fun v => exec program fuel (Env.extend env name v) rest
   | fuel + 1, env, .branch c yes no :: rest =>
       andThen (evalExpr program fuel env c) fun v =>
       andThen (fromOption (asBool v)) fun b =>
-        if b = true then evalBody program fuel env (yes ++ rest) else evalBody program fuel env (no ++ rest)
+        if b = true then exec program fuel env (yes ++ rest) else exec program fuel env (no ++ rest)
+  | fuel + 1, env, .loop state element source body :: rest =>
+      andThen (evalExpr program fuel env source) fun v =>
+      andThen (fromOption (asList v)) fun elements =>
+      andThen (fromOption (lookupAll env state)) fun initial =>
+      andThen (loopMeaning (fun current x =>
+          andThen (exec program fuel (Env.extend (extendAll env state current) element x) body) (stateAfter state))
+        initial elements) fun final =>
+      exec program fuel (extendAll env state final) rest
+  | fuel + 1, env, .loopRange state element low high body :: rest =>
+      andThen (evalExpr program fuel env low) fun lv =>
+      andThen (evalExpr program fuel env high) fun hv =>
+      andThen (fromOption (asInt lv)) fun a =>
+      andThen (fromOption (asInt hv)) fun b =>
+      andThen (fromOption (lookupAll env state)) fun initial =>
+      andThen (loopMeaning (fun current x =>
+          andThen (exec program fuel (Env.extend (extendAll env state current) element x) body) (stateAfter state))
+        initial ((intRange a b).map Value.int)) fun final =>
+      exec program fuel (extendAll env state final) rest
+
+/-- A body must end in a `return`. -/
+def evalBody (program : List Function) : Nat → Env F → List Stmt → Meaning (Value F)
+  | 0, _, _ => .pure none
+  | fuel + 1, env, body => andThen (exec program fuel env body) resultOf
 end
 
 /-- Calling a function by name with argument values. -/
