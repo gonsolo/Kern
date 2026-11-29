@@ -123,4 +123,10 @@ program's defined meaning.
   loop does not keep is rejected (`tests/kern0/false_invariant.kern`).
 - Loops nest. The agreement proof follows the loops' structure: rewrite a loop, then prove its
   step with the inner loops rewritten inside it, with the outer names in scope as `let`s.
-- Not yet: indexing, `while`, `break`, recursion (needs `decreasing`), effects as types.
+- Failure is part of the meaning. What the compiled code aborts on fails in the evaluator:
+  integer division by zero or the one overflowing quotient (the compiler emits the check;
+  before, it emitted a bare `sdiv`, undefined behaviour), and an index out of range. Agreement is
+  therefore `Agrees`: the program fails, or it computes exactly the function the proofs use, which
+  reads `getD … default` for an index. Theorems hold for every run that does not abort. That a
+  program never aborts is a separate safety property, to be proved where it matters.
+- Not yet: `while`, `break`, recursion (needs `decreasing`), safety theorems, effects as types.

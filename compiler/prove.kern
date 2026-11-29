@@ -132,6 +132,10 @@ struct Prover:
             case binary(operator, left, right):
                 if operator == "+" or operator == "-" or operator == "*" or operator == "/" or operator == "%": return self.type_of(left, types)
                 return "Bool"
+            case index(container, position):
+                container_type = self.type_of(container, types)
+                if not is_list_type(container_type): self.fail("proofs can only index lists")
+                return element_type(container_type)
             case field(object, field_name):
                 object_type = self.type_of(object, types)
                 if is_list_type(object_type) and field_name == "length": return "Int"
@@ -228,6 +232,8 @@ struct Prover:
                 if operator == "or": return "(" + a + " || " + b + ")"
                 if operator == "==" or operator == "!=": return "(" + a + " " + operator + " " + b + ")"
                 return "(decide (" + a + " " + operator + " " + b + "))"
+            case index(container, position):
+                return "((" + self.expression(container, types, used, false) + ").getD (" + self.expression(position, types, used, false) + ").toNat default)"
             case field(object, field_name):
                 if field_name == "length" and is_list_type(self.type_of(object, types)):
                     return "(BitVec.ofNat 64 (" + self.expression(object, types, used, false) + ").length)"
@@ -400,16 +406,16 @@ struct Prover:
         self.current_rewrites = outer_rewrites
         self.context = saved_context
         encode = "(fun (" + tuple_name + " : " + tuple_type + ") => [" + join(encoded, ", ") + "])"
-        mutable placeholders = ""
+        mutable start = "_"
         if state.length > 1:
-            mutable holes = List[String]()
+            mutable starts = List[String]()
             for n in state:
-                holes.append("_")
-            placeholders = " (s := (" + join(holes, ", ") + "))"
-        mutable block = "try simp [%U%]\nrw [" + saved_context + "Kern.loopMeaning_foldl (encode := " + encode + ") (element := " + value_constructor(element) + ") (g := " + step + ")" + placeholders + "]\nrotate_left\n· intro " + tuple_name + " " + name + "\n  try simp [%U%]"
+                starts.append("_")
+            start = "(" + join(starts, ", ") + ")"
+        mutable block = "try simp +zetaDelta [%U%]\ntry intros\nrefine Kern.andThen_agrees (" + saved_context + "Kern.loopMeaning_agrees (step := _) (encode := " + encode + ") (element := " + value_constructor(element) + ") (g := " + step + ") (h := ?_) _ " + start + ") ?_\n· intro " + tuple_name + " " + name + "\n  try simp +zetaDelta [%U%]\n  try intros"
         for inner_block in inner_blocks:
             block = block + "\n" + indent(inner_block)
-        block = block + "\n  try simp [%U%]\n  all_goals (try (split <;> simp_all [%U%]))\n  all_goals (try norm_num)"
+        block = block + "\n  try simp +zetaDelta [%U%]\n  all_goals (try intros)\n  all_goals (try subst_vars)\n  all_goals (try simp_all +zetaDelta [%U%])\n  all_goals (try (split <;> simp_all +zetaDelta [%U%]))\n  all_goals (try norm_num)"
         self.current_rewrites.append(block)
         mutable fold = "List.foldl " + step + " " + tuple_text(state) + " " + source
         mutable invariants = List[String]()
@@ -828,7 +834,7 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
     for name in names:
         for loop_name in prover.loop_names[name]:
             conversions = conversions + loop_name + ", "
-    unfold = "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", " + conversions + "Kern.fieldOf, Kern.evalBody, Kern.exec, Kern.resultOf, Kern.extendAll, Kern.lookupAll, Kern.stateAfter, Kern.asList, Kern.asInt, Kern.lengthOf, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
+    unfold = "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", " + conversions + "Kern.fieldOf, Kern.evalBody, Kern.exec, Kern.resultOf, Kern.extendAll, Kern.lookupAll, Kern.stateAfter, Kern.asList, Kern.asInt, Kern.lengthOf, Kern.indexOf, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
     for name in names:
         f = prover.functions[name]
         mutable binders = ""
@@ -842,17 +848,19 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
             arguments = arguments + " " + parameter.name
         result = value_constructor(prover.kern_type(f.result))
         call = "Kern.call (F := ℝ) kern_program 64 \"" + name + "\" [" + join(values, ", ") + "]"
-        mutable meaning = "Prog.pure (some (" + result + " (" + name + arguments + ")))"
-        if prover.is_random(f): meaning = "Kern.Prog.map (fun r => some (Kern.Value.float r)) (" + name + arguments + ")"
-        mutable tactic = "  simp [" + unfold + "]\n  try (funext u; split <;> simp_all [" + unfold + "])\n  try (split <;> simp_all [" + unfold + "])\n  try norm_num"
+        mutable statement_text = "Kern.Agrees (" + call + ") (" + result + " (" + name + arguments + "))"
+        if prover.is_random(f): statement_text = call + " = Kern.Prog.map (fun r => some (Kern.Value.float r)) (" + name + arguments + ")"
+        finish = "  all_goals (try intros)\n  all_goals (try subst_vars)\n  all_goals (try simp_all +zetaDelta [" + unfold + "])\n  all_goals (try (split <;> simp_all +zetaDelta [" + unfold + "]))\n  all_goals (try norm_num)"
+        mutable tactic = "  simp [" + unfold + "]\n" + finish
+        if prover.is_random(f): tactic = "  simp [" + unfold + "]\n  try (funext u; split <;> simp_all [" + unfold + "])\n  try (split <;> simp_all [" + unfold + "])\n  try norm_num"
         rewrites = prover.loop_rewrites[name]
         if rewrites.length > 0:
             mutable steps = List("  simp [" + unfold + "]")
             for rewrite in rewrites:
                 steps.append(indent(replace_all(rewrite, "%U%", unfold)))
-            steps.append("  try simp [" + unfold + "]\n  all_goals (try (split <;> simp_all [" + unfold + "]))\n  all_goals (try norm_num)")
+            steps.append("  try simp [" + unfold + "]\n" + finish)
             tactic = join(steps, "\n")
-        lines.append("theorem " + deep_name(name) + "_agrees" + binders + " :\n    " + call + " = " + meaning + " := by\n" + tactic)
+        lines.append("theorem " + deep_name(name) + "_agrees" + binders + " :\n    " + statement_text + " := by\n" + tactic)
     return join(lines, "\n\n") + "\n"
 
 # Dots in method names cannot appear in the names of definitions about them.
@@ -888,7 +896,7 @@ function structures(prover: Prover) -> String:
             kern = prover.kern_type(Optional.present(field.ty))
             fields.append("  " + field.name + " : " + prover.lean_type(kern))
             values.append(value_constructor(kern) + " s." + field.name)
-        lines.append("structure " + name + " where\n" + join(fields, "\n") + "\n")
+        lines.append("structure " + name + " where\n" + join(fields, "\n") + "\nderiving Inhabited\n")
         lines.append("def " + name + ".toValue (s : " + name + ") : Kern.Value ℝ := Kern.Value.struct [" + join(values, ", ") + "]\n")
     return join(lines, "\n") + "\n"
 
@@ -945,6 +953,7 @@ function deep_expression(prover: Prover, expr: Expr) -> String:
         case floating(value, text): return "(Kern.Expr.float " + rational_literal(text) + ")"
         case boolean(value): return "(Kern.Expr.bool " + string(value) + ")"
         case name(value): return "(Kern.Expr.var \"" + value + "\")"
+        case index(container, position): return "(Kern.Expr.index " + deep_expression(prover, container) + " " + deep_expression(prover, position) + ")"
         case field(object, field_name):
             if field_name == "length" and is_list_type(deep_type(prover, object)): return "(Kern.Expr.length " + deep_expression(prover, object) + ")"
             return "(Kern.Expr.field " + deep_expression(prover, object) + " " + string(prover.field_index(deep_type(prover, object), field_name)) + ")"
@@ -1012,6 +1021,7 @@ function deep_type(prover: Prover, expr: Expr) -> String:
     match expr.kind:
         case name(value): return prover.variable_types[value]
         case field(object, field_name): return prover.field_type(deep_type(prover, object), field_name)
+        case index(container, position): return element_type(deep_type(prover, container))
         case call(callee, arguments):
             match callee.kind:
                 case name(value):

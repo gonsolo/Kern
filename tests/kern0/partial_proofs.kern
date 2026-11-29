@@ -1,0 +1,31 @@
+# Indexing and integer division abort when out of range or by zero. Theorems hold for every run
+# that does not abort: the evaluator fails or agrees with the function proved about.
+
+function second(values: List[Float]) -> Float:
+    return values[1]
+
+function sum_by_index(values: List[Float]) -> Float:
+    mutable sum = 0.0
+    for i in 0 until values.length:
+        sum += values[i] * values[i]
+    return sum
+
+function share(total: Int, count: Int) -> Int:
+    return total / count
+
+theorem second_squared_is_not_negative:
+    for all values: List[Float]:
+        second(values) * second(values) >= 0.0
+proof by automation
+
+theorem sum_by_index_is_not_negative:
+    for all values: List[Float]:
+        sum_by_index(values) >= 0.0
+proof by automation
+
+theorem share_of_ten_by_five:
+    share(10, 5) == 2
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

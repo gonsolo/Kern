@@ -1,5 +1,6 @@
 -- The meaning of Kern's core: programs as data, and an evaluator that defines what they compute.
--- Int is 64-bit two's complement, as the compiled code behaves. Float is a parameter: any type with
+-- Int is 64-bit two's complement, as the compiled code behaves; what the compiled code aborts on
+-- (division by zero, an index out of range) fails. Float is a parameter: any type with
 -- the operations below, so that proofs can use ℝ while the machine uses IEEE floats. A program's
 -- meaning is a random program (Prog): pure code gives Prog.pure, and random.uniform() draws a real
 -- number in [0, 1], which reaches the program as FloatOps.ofReal.
@@ -55,6 +56,7 @@ inductive Expr where
   | field : Expr → Nat → Expr
   | listOf : List Expr → Expr
   | length : Expr → Expr
+  | index : Expr → Expr → Expr
 
 /-- A loop names the variables it updates (`state`): each iteration starts from their values and
 the element, and ends by reading them back. Its meaning is then a fold, like List.foldl. -/
@@ -141,6 +143,52 @@ def Prog.map {β γ : Type} (g : β → γ) : Prog ℝ β → Prog ℝ γ
 @[simp] theorem map_uniform {β γ : Type} (g : β → γ) (f : ℝ → Prog ℝ β) :
     Prog.map g (.uniform f) = .uniform fun u => Prog.map g (f u) := rfl
 
+/-- What the compiled code checks: the program fails, or it computes exactly `b`. Theorems about
+`b` then hold for every run that does not fail. -/
+def Agrees {β : Type} (m : Meaning β) (b : β) : Prop := m = .pure none ∨ m = give b
+
+@[simp] theorem agrees_none {β : Type} (b : β) : Agrees (.pure none) b := Or.inl rfl
+
+@[simp] theorem agrees_some {β : Type} (a b : β) : Agrees (.pure (some a)) b ↔ a = b := by
+  unfold Agrees give
+  constructor
+  · rintro (h | h) <;> simp_all
+  · intro h; exact Or.inr (by rw [h])
+
+@[simp] theorem agrees_andThen_pure {β γ : Type} (o : Option β) (k : β → Meaning γ) (c : γ) :
+    Agrees (andThen (.pure o) k) c ↔ ∀ a, o = some a → Agrees (k a) c := by
+  cases o <;> simp
+
+@[simp high] theorem agrees_andThen_map {α β γ : Type} (o : Option α) (f : α → β) (k : β → Meaning γ) (c : γ) :
+    Agrees (andThen (.pure (o.map f)) k) c ↔ ∀ a, o = some a → Agrees (k (f a)) c := by
+  cases o <;> simp
+
+@[simp high] theorem agrees_andThen_ite {β γ : Type} (p : Prop) [Decidable p] (o : Option β) (k : β → Meaning γ)
+    (c : γ) : Agrees (andThen (.pure (if p then none else o)) k) c ↔ (¬p → Agrees (andThen (.pure o) k) c) := by
+  by_cases h : p <;> simp [h]
+
+@[simp] theorem andThen_assoc {β γ δ : Type} (m : Meaning β) (k₁ : β → Meaning γ) (k₂ : γ → Meaning δ) :
+    andThen (andThen m k₁) k₂ = andThen m (fun b => andThen (k₁ b) k₂) := by
+  induction m with
+  | pure o => cases o <;> rfl
+  | uniform f ih => simp only [andThen_uniform]; congr 1; funext u; exact ih u
+
+theorem andThen_agrees {β γ : Type} {m : Meaning β} {a : β} {k : β → Meaning γ} {c : γ}
+    (hm : Agrees m a) (hk : Agrees (k a) c) : Agrees (andThen m k) c := by
+  rcases hm with h | h <;> subst h
+  · simp
+  · simpa [give] using hk
+
+/-- A loop whose steps fail or compute `g` fails or computes `List.foldl g`. -/
+theorem loopMeaning_agrees {F σ α : Type} (step : List (Value F) → Value F → Meaning (List (Value F)))
+    (encode : σ → List (Value F)) (element : α → Value F) (g : σ → α → σ)
+    (h : ∀ s x, Agrees (step (encode s) (element x)) (encode (g s x))) :
+    ∀ (xs : List α) (s : σ), Agrees (loopMeaning step (encode s) (xs.map element)) (encode (xs.foldl g s))
+  | [], _ => by simp [loopMeaning, give]
+  | x :: xs, s => by
+      simp only [List.map_cons, List.foldl_cons, loopMeaning]
+      exact andThen_agrees (h s x) (loopMeaning_agrees step encode element g h xs (g s x))
+
 section
 variable {F : Type} [FloatOps F]
 
@@ -150,8 +198,8 @@ def intBinary (op : String) (a b : BitVec 64) : Option (Value F) :=
   | "+" => some (.int (a + b))
   | "-" => some (.int (a - b))
   | "*" => some (.int (a * b))
-  | "/" => some (.int (a.sdiv b))
-  | "%" => some (.int (a.srem b))
+  | "/" => if b = 0 ∨ (a = BitVec.intMin 64 ∧ b = -1) then none else some (.int (a.sdiv b))
+  | "%" => if b = 0 ∨ (a = BitVec.intMin 64 ∧ b = -1) then none else some (.int (a.srem b))
   | "==" => some (.bool (a == b))
   | "!=" => some (.bool (a != b))
   | "<" => some (.bool (a.slt b))
@@ -211,6 +259,11 @@ def asInt : Value F → Option (BitVec 64)
   | .int n => some n
   | _ => none
 
+/-- Out of range fails, as the compiled code aborts. -/
+def indexOf : Value F → Value F → Option (Value F)
+  | .list values, .int i => if i.msb then none else values[i.toNat]?
+  | _, _ => none
+
 def lengthOf : Value F → Option (Value F)
   | .list values => some (.int (BitVec.ofNat 64 values.length))
   | _ => none
@@ -242,6 +295,9 @@ def evalExpr (program : List Function) : Nat → Env F → Expr → Meaning (Val
       andThen (evalArgs program fuel env elements) fun values => give (.list values)
   | fuel + 1, env, .length e =>
       andThen (evalExpr program fuel env e) fun v => fromOption (lengthOf v)
+  | fuel + 1, env, .index l i =>
+      andThen (evalExpr program fuel env l) fun lv =>
+      andThen (evalExpr program fuel env i) fun iv => fromOption (indexOf lv iv)
   | fuel + 1, env, .unary op e =>
       andThen (evalExpr program fuel env e) fun v => fromOption (applyUnary op v)
   | fuel + 1, env, .binary op l r =>

@@ -19,7 +19,11 @@ for expected in tests/kern0/*.expected; do
     fi
 done
 
-for file in tests/kern0/basics.kern tests/kern0/proofs.kern tests/kern0/vector_proofs.kern tests/kern0/loop_proofs.kern; do
+$kern build tests/kern0/divide_by_zero.kern --root . -o "$work/divide_by_zero" > /dev/null 2>&1
+"$work/divide_by_zero" > /dev/null 2>&1
+if [ $? -eq 101 ]; then pass "abort divide_by_zero"; else fail "abort divide_by_zero"; fi
+
+for file in tests/kern0/basics.kern tests/kern0/proofs.kern tests/kern0/vector_proofs.kern tests/kern0/loop_proofs.kern tests/kern0/partial_proofs.kern; do
     if $kern prove "$file" --root . > /dev/null 2>&1; then pass "prove $file"; else fail "prove $file"; fi
 done
 for file in tests/kern0/false_theorem.kern tests/kern0/false_real_theorem.kern tests/kern0/false_roulette.kern tests/kern0/false_loop.kern tests/kern0/false_invariant.kern; do
