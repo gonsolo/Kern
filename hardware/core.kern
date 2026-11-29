@@ -35,12 +35,22 @@ function select(mutable c: Circuit, conditions: List[Signal], values: List[Signa
 function bool32(mutable c: Circuit, x: Signal) -> Signal:
     return c.zero_extend(x, 32)
 
-function build_core(program_hex: String) -> Circuit:
+# In job mode the core starts idle; a `start` pulse begins a program at `start_pc`, and the
+# program's exit returns the core to idle. A driver hands out jobs this way.
+function build_core(program_hex: String, job_mode: Bool = false) -> Circuit:
     mutable c = circuit("core")
     zero32 = c.constant(0, 32)
     sign_bit = c.constant(0x80000000, 32)
     pc = c.register(32, 0)
     waiting = c.register(1, 0)
+    mutable initially_running = 1
+    if job_mode: initially_running = 0
+    running = c.register(1, initially_running)
+    mutable start = c.constant(0, 1)
+    mutable start_pc = c.constant(0, 32)
+    if job_mode:
+        start = c.input("start", 1)
+        start_pc = c.input("start_pc", 32)
     ram = c.memory("ram", memory_words, 32, program_hex)
     registers = c.memory("registers", 32, 32)
 
@@ -148,7 +158,7 @@ function build_core(program_hex: String) -> Circuit:
                     List(b, c.bit_xor(b, sign_bit), sign_bit, r3), c.bit_xor(r3, sign_bit))
     fma = fused_multiply_add(c, c.mux(negate_product, c.bit_xor(a, sign_bit), a), multiplier, addend, c.constant(0, 1))
     is_divide_root = c.bit_and(is_float, c.bit_or(d.f7(c, 0x0C), d.f7(c, 0x2C)))
-    unit = divide_or_square_root(c, c.bit_and(is_divide_root, c.bit_not(waiting)), d.f7(c, 0x2C), a, b)
+    unit = divide_or_square_root(c, c.bit_and(c.bit_and(is_divide_root, running), c.bit_not(waiting)), d.f7(c, 0x2C), a, b)
     comparison = compare_floats(c, a, b)
     rs2_zero = c.is_zero(rs2)
     sign_injection = select(c, List(d.f3(c, 0), d.f3(c, 1)),
@@ -163,14 +173,14 @@ function build_core(program_hex: String) -> Circuit:
 
     # Division and square root stall until the unit is done.
     stall = c.bit_and(is_divide_root, c.bit_not(c.bit_and(waiting, unit.done)))
-    advance = c.bit_not(stall)
-    c.set_next(waiting, c.mux(is_divide_root, c.bit_not(c.bit_and(waiting, unit.done)), c.constant(0, 1)))
+    advance = c.bit_and(running, c.bit_not(stall))
+    c.set_next(waiting, c.mux(c.bit_and(is_divide_root, running), c.bit_not(c.bit_and(waiting, unit.done)), c.constant(0, 1)))
 
     pc_plus_four = c.add(pc, c.constant(4, 32))
     next_pc = select(c, List(c.bit_and(is_branch, taken), is_jal, is_jalr, stall),
                      List(c.add(pc, immediate_b), c.add(pc, immediate_j), c.bit_and(c.add(a, immediate_i), c.constant(0xFFFFFFFE, 32)), pc),
                      pc_plus_four)
-    c.set_next(pc, next_pc)
+    c.set_next(pc, c.mux(start, start_pc, c.mux(running, next_pc, pc)))
 
     value = select(c, List(c.bit_or(is_op, is_op_immediate), is_load, is_lui, is_auipc, c.bit_or(is_jal, is_jalr)),
                    List(integer_result, loaded, immediate_u, c.add(pc, immediate_u), pc_plus_four), float_result)
@@ -178,11 +188,14 @@ function build_core(program_hex: String) -> Circuit:
                       c.bit_or(c.bit_or(is_auipc, is_jal), c.bit_or(is_jalr, c.bit_or(is_float, is_fused))))
     write = c.bit_and(c.bit_and(writes, advance), c.bit_not(c.is_zero(rd)))
     c.write(registers, write, rd, value)
-    c.write(ram, c.bit_and(is_store, c.bit_not(mapped)), c.bits(store_address, 23, 2), new_word)
+    c.write(ram, c.bit_and(c.bit_and(is_store, running), c.bit_not(mapped)), c.bits(store_address, 23, 2), new_word)
 
-    console = c.bit_and(is_store, c.equal(store_address, c.constant(0x10000000, 32)))
-    exit_store = c.bit_and(is_store, c.equal(store_address, c.constant(0x10000004, 32)))
-    environment_call = c.bit_and(is_system, d.f3(c, 0))
+    console = c.bit_and(c.bit_and(is_store, running), c.equal(store_address, c.constant(0x10000000, 32)))
+    exit_store = c.bit_and(c.bit_and(is_store, running), c.equal(store_address, c.constant(0x10000004, 32)))
+    environment_call = c.bit_and(c.bit_and(is_system, running), d.f3(c, 0))
+    exiting = c.bit_or(exit_store, environment_call)
+    c.set_next(running, c.mux(start, c.constant(1, 1), c.mux(exiting, c.constant(0, 1), running)))
+    c.output("busy", running)
     c.output("console_valid", console)
     c.output("console_data", c.bits(b, 7, 0))
     c.output("exit_valid", c.bit_or(exit_store, environment_call))

@@ -1,0 +1,94 @@
+# Writes the simulated GPU device as LLVM IR: the core in job mode, its RAM in a shared memory file
+# (16 MiB) followed by a register page that a driver uses:
+#   word 0  doorbell: the driver writes entry address + 1 to start a job, 0xFFFFFFFF to shut down
+#   word 1  status: 0 idle, 1 running, 2 done
+#   word 2  exit code of the last job
+#   word 3  number of completed jobs
+# While idle the device polls the doorbell and sleeps in between. Outputs are only fresh after a
+# cycle, so a start goes straight to running and an exit straight to polling.
+
+from library.hardware import Circuit, llvm_simulator
+from hardware.core import build_core
+
+device_lines = List(
+    "declare i32 @open(ptr, i32, ...)",
+    "declare i32 @ftruncate(i32, i64)",
+    "declare ptr @mmap(ptr, i64, i32, i32, i32, i64)",
+    "declare i32 @usleep(i32)",
+    "declare i32 @putchar(i32)",
+    "declare i32 @fflush(ptr)",
+    "@stdout = external global ptr",
+    "",
+    "define i32 @main(i32 %count, ptr %arguments) {",
+    "entry:",
+    "  %path_address = getelementptr ptr, ptr %arguments, i64 1",
+    "  %path = load ptr, ptr %path_address",
+    "  %descriptor = call i32 (ptr, i32, ...) @open(ptr %path, i32 66, i32 420)",
+    "  %sized = call i32 @ftruncate(i32 %descriptor, i64 16781312)",
+    "  %base = call ptr @mmap(ptr null, i64 16781312, i32 3, i32 1, i32 %descriptor, i64 0)",
+    "  store ptr %base, ptr @memory.ram",
+    "  %registers = getelementptr i8, ptr %base, i64 16777216",
+    "  %doorbell = getelementptr i32, ptr %registers, i64 0",
+    "  %status = getelementptr i32, ptr %registers, i64 1",
+    "  %exit_code = getelementptr i32, ptr %registers, i64 2",
+    "  %completed = getelementptr i32, ptr %registers, i64 3",
+    "  store volatile i32 0, ptr %status",
+    "  br label %idle",
+    "idle:",
+    "  %busy = load i1, ptr @output.busy",
+    "  br i1 %busy, label %cycle, label %poll",
+    "poll:",
+    "  %ring = load volatile i32, ptr %doorbell",
+    "  %quit = icmp eq i32 %ring, -1",
+    "  br i1 %quit, label %finish, label %check",
+    "check:",
+    "  %rung = icmp ne i32 %ring, 0",
+    "  br i1 %rung, label %start, label %wait",
+    "wait:",
+    "  %slept = call i32 @usleep(i32 200)",
+    "  br label %idle",
+    "start:",
+    "  %entry_pc = sub i32 %ring, 1",
+    "  store volatile i32 0, ptr %doorbell",
+    "  store volatile i32 1, ptr %status",
+    "  store i1 true, ptr @input.start",
+    "  store i32 %entry_pc, ptr @input.start_pc",
+    "  call void @circuit_cycle()",
+    "  store i1 false, ptr @input.start",
+    "  br label %cycle",
+    "cycle:",
+    "  %n = phi i32 [ 0, %idle ], [ 0, %start ], [ %next_n, %continue ]",
+    "  call void @circuit_cycle()",
+    "  %console = load i1, ptr @output.console_valid",
+    "  br i1 %console, label %print, label %printed",
+    "print:",
+    "  %byte = load i8, ptr @output.console_data",
+    "  %character = zext i8 %byte to i32",
+    "  %written = call i32 @putchar(i32 %character)",
+    "  br label %printed",
+    "printed:",
+    "  %exited = load i1, ptr @output.exit_valid",
+    "  br i1 %exited, label %done, label %continue",
+    "continue:",
+    "  %next_n = add i32 %n, 1",
+    "  %more = icmp ult i32 %next_n, 65536",
+    "  br i1 %more, label %cycle, label %idle",
+    "done:",
+    "  %code = load i32, ptr @output.exit_code",
+    "  store volatile i32 %code, ptr %exit_code",
+    "  %jobs = load volatile i32, ptr %completed",
+    "  %next_jobs = add i32 %jobs, 1",
+    "  store volatile i32 %next_jobs, ptr %completed",
+    "  %out = load ptr, ptr @stdout",
+    "  %flushed = call i32 @fflush(ptr %out)",
+    "  fence seq_cst",
+    "  store volatile i32 2, ptr %status",
+    "  br label %poll",
+    "finish:",
+    "  ret i32 0",
+    "}")
+
+function main(arguments: List[String]) -> Int:
+    ir = llvm_simulator(build_core("", true), List("ram")) + "\n" + join(device_lines, "\n") + "\n"
+    if not write_file("device_simulator.ll", ir): return 1
+    return 0

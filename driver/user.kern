@@ -1,0 +1,26 @@
+# The user-space driver: loads a program onto a device, passes its arguments, starts it, and reads
+# results back from device memory.
+
+from driver.kernel import Device
+
+argument_area = 0x00FF0000
+result_area = 0x00F00000
+
+function little_endian(word: Int) -> String:
+    mutable bytes = List[String]()
+    for i in 0 until 4:
+        bytes.append(character(bit_and(shift_right(word, 8 * i), 255)))
+    return join(bytes, "")
+
+# The program image goes to address 0 and the arguments to the argument area, as the freestanding
+# runtime expects; then the job starts at address 0.
+function start_job(device: Device, program: String, arguments: List[String]):
+    device.write_bytes(0, program)
+    mutable parts = List(little_endian(arguments.length))
+    for argument in arguments:
+        parts.append(argument + character(0))
+    device.write_bytes(argument_area, join(parts, ""))
+    device.submit(0)
+
+function read_results(device: Device, count: Int) -> List[Int]:
+    return device.read_words(result_area, count)

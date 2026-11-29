@@ -2,7 +2,7 @@
 // With +trace, every retired instruction that writes a register goes to retire.txt.
 module core_test_bench;
   logic clock, reset;
-  logic console_valid, exit_valid, retire_valid, retire_write;
+  logic console_valid, exit_valid, retire_valid, retire_write, busy;
   logic [7:0] console_data;
   logic [31:0] exit_code, retire_pc, retire_value;
   logic [4:0] retire_rd;
@@ -10,7 +10,7 @@ module core_test_bench;
   integer trace;
   core dut(.clock(clock), .reset(reset), .console_valid(console_valid), .console_data(console_data),
            .exit_valid(exit_valid), .exit_code(exit_code), .retire_valid(retire_valid), .retire_pc(retire_pc),
-           .retire_write(retire_write), .retire_rd(retire_rd), .retire_value(retire_value));
+           .retire_write(retire_write), .retire_rd(retire_rd), .retire_value(retire_value), .busy(busy));
   always #5 clock = ~clock;
   initial begin
     clock = 0; reset = 1; cycles = 0; instructions = 0; trace = 0;

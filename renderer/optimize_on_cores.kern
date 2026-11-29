@@ -60,7 +60,7 @@ function main(arguments: List[String]) -> Int:
         walls = wall_arguments(parameters)
         common = string(size) + " " + string(samples) + " "
         for k in 0 until cores:
-            write_file(directory + "/arguments-" + string(k), common + string(k) + " " + string(cores) + " " + string(2 * step + 100) + " " + walls)
+            write_file(directory + "/arguments-" + string(k), common + string(k) + " " + string(cores) + " " + string(2 * step + 100) + " 0 " + walls)
         if not run_cores("device_render"): return 1
         mutable image = List[Color]()
         for i in 0 until size * size:
@@ -81,7 +81,7 @@ function main(arguments: List[String]) -> Int:
             loss = loss + (d.red * d.red + d.green * d.green + d.blue * d.blue) / pixel_count
             residual.append(d.scaled(2.0 / pixel_count))
         for k in 0 until cores:
-            mutable parts = List(common + string(k) + " " + string(cores) + " " + string(2 * step + 101) + " " + walls)
+            mutable parts = List(common + string(k) + " " + string(cores) + " " + string(2 * step + 101) + " 0 " + walls)
             mutable y = k
             while y < size:
                 for x in 0 until size:

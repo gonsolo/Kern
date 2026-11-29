@@ -256,14 +256,16 @@ function circuit(name: String) -> Circuit:
 
 # A fast simulator: the circuit as LLVM IR, one integer of exact width per wire. `circuit_cycle`
 # evaluates every node from the current registers and memories, then commits registers and memory
-# writes. Outputs are globals named @output.NAME; memories are arrays named @memory.NAME.
-function llvm_simulator(c: Circuit) -> String:
+# writes. Outputs are globals named @output.NAME; memories are arrays named @memory.NAME, or, for
+# the names in `shared`, pointers set by the testbench (for example to a shared mapping).
+function llvm_simulator(c: Circuit, shared: List[String] = List[String]()) -> String:
     mutable lines = List[String]()
     for i in 0 until c.nodes.length:
         n = c.nodes[i]
         if n.kind == "register": lines.append("@register." + string(i) + " = internal global i" + string(n.width) + " " + string(n.value))
     for m in c.memories:
-        lines.append("@memory." + m.name + " = global [" + string(m.words) + " x i" + string(m.width) + "] zeroinitializer")
+        if is_shared(m.name, shared): lines.append("@memory." + m.name + " = global ptr null")
+        else: lines.append("@memory." + m.name + " = global [" + string(m.words) + " x i" + string(m.width) + "] zeroinitializer")
     for i in 0 until c.outputs.length:
         lines.append("@output." + c.outputs[i] + " = global i" + string(c.nodes[c.output_nodes[i]].width) + " 0")
     for node in c.inputs:
@@ -271,7 +273,10 @@ function llvm_simulator(c: Circuit) -> String:
     lines.append("")
     lines.append("define void @circuit_cycle() {")
     lines.append("entry:")
+    for m in c.memories:
+        if is_shared(m.name, shared): lines.append("  %base." + m.name + " = load ptr, ptr @memory." + m.name)
     lazy = lazy_contexts(c)
+    lazy.shared = shared
     emit_context(c, lazy, 0, lines)
     for i in 0 until c.outputs.length:
         node = c.output_nodes[i]
@@ -285,7 +290,7 @@ function llvm_simulator(c: Circuit) -> String:
             lines.append("  br i1 " + value_name(m.write_enable[j]) + ", label %" + label + ", label %" + label + ".done")
             lines.append(label + ":")
             lines.append("  %" + label + ".index = zext " + width_type(c, m.write_address[j]) + " " + value_name(m.write_address[j]) + " to i64")
-            lines.append("  %" + label + ".address = getelementptr [" + string(m.words) + " x i" + string(m.width) + "], ptr @memory." + m.name + ", i64 0, i64 %" + label + ".index")
+            lines.append("  %" + label + ".address = " + element_address(m, "%" + label + ".index", shared))
             lines.append("  store i" + string(m.width) + " " + value_name(m.write_data[j]) + ", ptr %" + label + ".address")
             lines.append("  br label %" + label + ".done")
             lines.append(label + ".done:")
@@ -305,6 +310,7 @@ struct Lazy:
     depth: List[Int]
     members: List[List[Int]]
     mutable label: String = "entry"
+    mutable shared: List[String] = List[String]()
 
 function common_context(lazy: Lazy, a: Int, b: Int) -> Int:
     if a < 0: return b
@@ -392,8 +398,17 @@ function emit_context(c: Circuit, lazy: Lazy, context: Int, lines: List[String])
             if n.kind == "?":
                 emit_context(c, lazy, yes, lines)
                 emit_context(c, lazy, no, lines)
-            for instruction in simulator_node(c, node):
+            for instruction in simulator_node(c, node, lazy.shared):
                 lines.append("  " + instruction)
+
+function is_shared(name: String, shared: List[String]) -> Bool:
+    for s in shared:
+        if s == name: return true
+    return false
+
+function element_address(m: Memory, index: String, shared: List[String]) -> String:
+    if is_shared(m.name, shared): return "getelementptr i" + string(m.width) + ", ptr %base." + m.name + ", i64 " + index
+    return "getelementptr [" + string(m.words) + " x i" + string(m.width) + "], ptr @memory." + m.name + ", i64 0, i64 " + index
 
 function value_name(node: Int) -> String:
     return "%v" + string(node)
@@ -428,7 +443,7 @@ function simulator_shift(c: Circuit, node: Int, operation: String) -> List[Strin
     result.append(v + " = select i1 " + v + ".big, " + overflow + ", " + t + " " + v + ".shifted")
     return result
 
-function simulator_node(c: Circuit, node: Int) -> List[String]:
+function simulator_node(c: Circuit, node: Int, shared: List[String]) -> List[String]:
     n = c.nodes[node]
     k = n.kind
     t = "i" + string(n.width)
@@ -496,7 +511,7 @@ function simulator_node(c: Circuit, node: Int) -> List[String]:
         address = o[0]
         return List(v + ".index = zext " + width_type(c, address) + " " + value_name(address) + " to i64",
                     v + ".masked = and i64 " + v + ".index, " + string(m.words - 1),
-                    v + ".address = getelementptr [" + string(m.words) + " x i" + string(m.width) + "], ptr @memory." + m.name + ", i64 0, i64 " + v + ".masked",
+                    v + ".address = " + element_address(m, v + ".masked", shared),
                     v + " = load " + t + ", ptr " + v + ".address")
     c.fail("the simulator cannot handle " + k)
     return List[String]()

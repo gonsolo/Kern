@@ -76,6 +76,27 @@ else
     fail "render on 24 simulated cores, bit-identical to the host"
 fi
 
+# The driver stack: one simulated GPU device, two jobs through the kernel and user-space drivers,
+# results read from device memory and compared with the host.
+if $kern build hardware/device_simulator.kern --root . -o "$work/device_generator" \
+    && (cd "$work" && ./device_generator && clang -O3 -march=native -w -o device device_simulator.ll) \
+    && $kern build renderer/device_render.kern --root . --target riscv32 --float32 -o "$work/device_render" \
+    && $kern build tests/driver/render_job.kern --root . --float32 -o "$work/render_job"; then
+    device_file=/dev/shm/kern-gpu-test-$$
+    rm -f "$device_file"
+    "$work/device" "$device_file" > "$work/device.log" 2>&1 &
+    sleep 0.5
+    if timeout 60 "$work/render_job" "$device_file" "$work/device_render.bin" > "$work/render_job.log" 2>&1; then
+        pass "two jobs on a simulated GPU through the drivers"
+    else
+        fail "two jobs on a simulated GPU through the drivers"
+    fi
+    wait
+    rm -f "$device_file"
+else
+    fail "two jobs on a simulated GPU through the drivers"
+fi
+
 # The generated core: a program on the simulated hardware; with --long also the renderer,
 # which must match the instruction-set model byte for byte (about four minutes).
 core_run() {
@@ -107,6 +128,15 @@ if [ "${1:-}" = "--long" ]; then
         pass "recover the wall colours on the simulated hardware"
     else
         fail "recover the wall colours on the simulated hardware"
+    fi
+fi
+
+# The same through the driver stack, on 24 simulated GPU devices (about six minutes).
+if [ "${1:-}" = "--long" ]; then
+    if renderer/optimize_on_gpus.sh 32 4 200 2>&1 | tail -1 | grep -q PASS; then
+        pass "recover the wall colours through the drivers"
+    else
+        fail "recover the wall colours through the drivers"
     fi
 fi
 

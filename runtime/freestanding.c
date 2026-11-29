@@ -12,8 +12,8 @@ typedef struct { int64_t count, capacity; String **keys; value *values; } Map;
 #define CONSOLE ((volatile uint32_t *)0x10000000)
 #define EXIT ((volatile uint32_t *)0x10000004)
 
-extern char _heap_start[];
-static char *heap_next = _heap_start;
+extern char _heap_start[], _bss_start[], _bss_end[];
+static char *heap_next;
 
 void *memcpy(void *d, const void *s, size_t n) { char *a = d; const char *b = s; while (n--) *a++ = *b++; return d; }
 void *memmove(void *d, const void *s, size_t n) {
@@ -97,10 +97,13 @@ static void put(char c) { *CONSOLE = (uint32_t)(unsigned char)c; }
 
 void kern_exit(value code) { *EXIT = (uint32_t)code; for (;;) {} }
 
+// Jobs run one after another in the same memory, so allocations are zeroed explicitly.
 value kern_allocate(int64_t size) {
     char *p = heap_next;
-    heap_next += (size + 7) & ~7;
-    return (value)(uintptr_t)p;   // memory starts zeroed and is never reused
+    int64_t rounded = (size + 7) & ~7;
+    heap_next += rounded;
+    memset(p, 0, (size_t)rounded);
+    return (value)(uintptr_t)p;
 }
 
 static void put_text(const char *t) { while (*t) put(*t++); }
@@ -321,6 +324,8 @@ extern value kern_main(value arguments);
 
 // The simulator writes the arguments at 0x00FF0000: a 32-bit count, then NUL-terminated strings.
 void kern_start(void) {
+    memset(_bss_start, 0, (size_t)(_bss_end - _bss_start));
+    heap_next = _heap_start;
     const char *p = (const char *)0x00FF0000;
     uint32_t count = *(const uint32_t *)p;
     p += 4;

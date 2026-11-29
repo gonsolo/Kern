@@ -1,5 +1,6 @@
-# On a simulated core: renders every STEP-th row from FIRST_ROW and prints each pixel as the float32
-# bits of red, green and blue. Arguments: SIZE SAMPLES FIRST_ROW STEP SEED, then the 15 wall values.
+# On a simulated core: renders every STEP-th row from FIRST_ROW; each pixel as the float32 bits of
+# red, green and blue, written to RESULT in device memory, or printed when RESULT is 0.
+# Arguments: SIZE SAMPLES FIRST_ROW STEP SEED RESULT, then the 15 wall values.
 
 from library.text import parse_int
 from renderer.cornell_scene import cornell_box
@@ -10,9 +11,16 @@ function main(arguments: List[String]) -> Int:
     size = parse_int(arguments[0])
     mutable walls = List[Float]()
     for i in 0 until 15:
-        walls.append(from_bits(parse_int(arguments[5 + i])))
+        walls.append(from_bits(parse_int(arguments[6 + i])))
     pixels = render_rows(cornell_box(), from_list(walls), size, size, parse_int(arguments[1]), parse_int(arguments[4]),
                          parse_int(arguments[2]), parse_int(arguments[3]))
+    result = parse_int(arguments[5])
+    if result != 0:
+        for i in 0 until pixels.length:
+            store_word(result + 12 * i, bits(pixels[i].red))
+            store_word(result + 12 * i + 4, bits(pixels[i].green))
+            store_word(result + 12 * i + 8, bits(pixels[i].blue))
+        return 0
     mutable lines = List[String]()
     for p in pixels:
         lines.append(string(bits(p.red)) + " " + string(bits(p.green)) + " " + string(bits(p.blue)))

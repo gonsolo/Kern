@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 typedef int64_t value;
 
@@ -293,6 +295,35 @@ value kern_int_from_float(value bits) {
     memcpy(&d, &bits, sizeof d);
     return (value)d;
 }
+
+// Device files for drivers: words and bytes at an offset of a shared memory file.
+value kern_device_open(value path) { return open(c_string(path), O_RDWR); }
+
+value kern_device_read_word(value device, value offset) {
+    uint32_t word = 0;
+    if (pread((int)device, &word, 4, (off_t)offset) != 4) return -1;
+    return word;
+}
+
+value kern_device_write_word(value device, value offset, value word) {
+    uint32_t w = (uint32_t)word;
+    return pwrite((int)device, &w, 4, (off_t)offset) == 4;
+}
+
+value kern_device_write_bytes(value device, value offset, value bytes) {
+    String *s = (String *)bytes;
+    return pwrite((int)device, s->bytes, (size_t)s->length, (off_t)offset) == s->length;
+}
+
+value kern_device_read_words(value device, value offset, value count) {
+    uint32_t *words = (uint32_t *)kern_allocate(count * 4);
+    value list = kern_list_new();
+    if (pread((int)device, words, (size_t)count * 4, (off_t)offset) == count * 4)
+        for (int64_t i = 0; i < count; i++) kern_list_append(list, words[i]);
+    return list;
+}
+
+value kern_sleep(value microseconds) { usleep((useconds_t)microseconds); return 0; }
 
 extern value kern_main(value arguments);
 

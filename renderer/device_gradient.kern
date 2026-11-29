@@ -1,6 +1,7 @@
 # On a simulated core: the gradient of the sum over its rows of weight · image with respect to the
-# walls, one tape per sample, printed as 15 float32 bit patterns. Arguments: SIZE SAMPLES FIRST_ROW
-# STEP SEED, the 15 wall values, then three weights per pixel of its rows.
+# walls, one tape per sample, as 15 float32 bit patterns written to RESULT, or printed when RESULT is
+# 0. Arguments: SIZE SAMPLES FIRST_ROW STEP SEED RESULT, the 15 wall values, then three weights per
+# pixel of its rows.
 
 from library.text import parse_int
 from library.vector import Color
@@ -19,11 +20,11 @@ function main(arguments: List[String]) -> Int:
     seed = parse_int(arguments[4])
     mutable values = List[Float]()
     for i in 0 until 15:
-        values.append(from_bits(parse_int(arguments[5 + i])))
+        values.append(from_bits(parse_int(arguments[6 + i])))
     walls = from_list(values)
     scene = cornell_box()
     mutable total = List(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-    mutable index = 20
+    mutable index = 21
     mutable y = first_row
     while y < size:
         for x in 0 until size:
@@ -38,6 +39,11 @@ function main(arguments: List[String]) -> Int:
                 g = gradient of weighted_radiance(scene, walls, weight, ray, random) with respect to walls
                 add_walls(total, g)
         y += step
+    result = parse_int(arguments[5])
+    if result != 0:
+        for i in 0 until 15:
+            store_word(result + 4 * i, bits(total[i]))
+        return 0
     mutable lines = List[String]()
     for value in total:
         lines.append(string(bits(value)))

@@ -1,0 +1,37 @@
+# One simulated GPU through the drivers: two render jobs in a row (8×8, 2 samples per pixel, seed 1
+# and seed 2), read back from device memory, must match the host bit for bit. Built with --float32.
+# Arguments: DEVICE_FILE RENDER_PROGRAM.bin
+
+from driver.kernel import Device, open_device
+from driver.user import start_job, read_results, result_area
+from renderer.cornell_scene import cornell_box, standard_walls
+from renderer.path_tracer import render_rows
+from renderer.walls_list import to_list
+
+function main(arguments: List[String]) -> Int:
+    device = open_device(arguments[0])
+        otherwise return 1
+    program = read_file(arguments[1])
+        otherwise return 1
+    mutable walls = List[String]()
+    for value in to_list(standard_walls()):
+        walls.append(string(bits(value)))
+    mutable status = 0
+    for seed in 1 through 2:
+        mutable job_arguments = List("8", "2", "0", "1", string(seed), string(result_area))
+        for w in walls:
+            job_arguments.append(w)
+        start_job(device, program, job_arguments)
+        if device.wait() != 0:
+            print("job failed")
+            status = 1
+        words = read_results(device, 8 * 8 * 3)
+        expected = render_rows(cornell_box(), standard_walls(), 8, 8, 2, seed, 0, 1)
+        mutable mismatches = 0
+        for i in 0 until expected.length:
+            if words[3 * i] != bits(expected[i].red) or words[3 * i + 1] != bits(expected[i].green) or words[3 * i + 2] != bits(expected[i].blue):
+                mismatches += 1
+        print("job with seed " + string(seed) + ": " + string(mismatches) + " of 64 pixels differ")
+        if mismatches > 0: status = 1
+    device.shut_down()
+    return status

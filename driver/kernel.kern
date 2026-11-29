@@ -1,0 +1,52 @@
+# The kernel driver layer of the simulated GPU, in user space like Mesa's drm-shim: the device's
+# memory and register page, reached through its shared memory file (see hardware/device_simulator).
+
+external function kern_device_open(path: String) -> Int
+external function kern_device_read_word(device: Int, offset: Int) -> Int
+external function kern_device_write_word(device: Int, offset: Int, word: Int) -> Int
+external function kern_device_write_bytes(device: Int, offset: Int, bytes: String) -> Int
+external function kern_device_read_words(device: Int, offset: Int, count: Int) -> List[Int]
+external function kern_sleep(microseconds: Int) -> Int
+
+register_page = 16777216
+doorbell_register = 0
+status_register = 4
+exit_code_register = 8
+
+struct Device:
+    descriptor: Int
+    path: String
+
+    function write_word(self, address: Int, word: Int):
+        kern_device_write_word(self.descriptor, address, word)
+
+    function read_word(self, address: Int) -> Int:
+        return kern_device_read_word(self.descriptor, address)
+
+    function read_words(self, address: Int, count: Int) -> List[Int]:
+        return kern_device_read_words(self.descriptor, address, count)
+
+    function write_bytes(self, address: Int, bytes: String):
+        kern_device_write_bytes(self.descriptor, address, bytes)
+
+    # Starts a job at `entry`; the device must be idle.
+    function submit(self, entry: Int):
+        self.write_word(register_page + status_register, 0)
+        self.write_word(register_page + doorbell_register, entry + 1)
+
+    function finished(self) -> Bool:
+        return self.read_word(register_page + status_register) == 2
+
+    # Waits for the job to finish and returns its exit code.
+    function wait(self) -> Int:
+        while not self.finished():
+            kern_sleep(100)
+        return self.read_word(register_page + exit_code_register)
+
+    function shut_down(self):
+        self.write_word(register_page + doorbell_register, 0xFFFFFFFF)
+
+function open_device(path: String) -> Optional[Device]:
+    descriptor = kern_device_open(path)
+    if descriptor < 0: return Optional.missing
+    return Optional.present(Device(descriptor: descriptor, path: path))

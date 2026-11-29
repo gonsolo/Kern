@@ -1343,337 +1343,354 @@ declare i64 @kern_int_from_float(i64)
 @.string.1291 = private constant [12 x i8] c"fpext float "
 @.string.1292 = private constant [10 x i8] c" to double"
 @.string.1293 = private constant [5 x i8] c"Float"
-@.string.1294 = private constant [6 x i8] c"detach"
-@.string.1295 = private constant [23 x i8] c"detach takes 1 argument"
-@.string.1296 = private constant [6 x i8] c"string"
-@.string.1297 = private constant [23 x i8] c"string takes 1 argument"
-@.string.1298 = private constant [3 x i8] c"Int"
-@.string.1299 = private constant [20 x i8] c"kern_string_from_int"
-@.string.1300 = private constant [6 x i8] c"String"
-@.string.1301 = private constant [5 x i8] c"Float"
-@.string.1302 = private constant [22 x i8] c"kern_string_from_float"
-@.string.1303 = private constant [6 x i8] c"String"
-@.string.1304 = private constant [4 x i8] c"Bool"
-@.string.1305 = private constant [21 x i8] c"kern_string_from_bool"
-@.string.1306 = private constant [6 x i8] c"String"
-@.string.1307 = private constant [6 x i8] c"String"
-@.string.1308 = private constant [26 x i8] c"cannot make a string from "
-@.string.1309 = private constant [4 x i8] c"bits"
-@.string.1310 = private constant [21 x i8] c"bits takes 1 argument"
-@.string.1311 = private constant [5 x i8] c"Float"
-@.string.1312 = private constant [3 x i8] c"Int"
-@.string.1313 = private constant [9 x i8] c"read_file"
-@.string.1314 = private constant [26 x i8] c"read_file takes 1 argument"
-@.string.1315 = private constant [6 x i8] c"String"
-@.string.1316 = private constant [14 x i8] c"kern_read_file"
-@.string.1317 = private constant [12 x i8] c"icmp ne i64 "
-@.string.1318 = private constant [3 x i8] c", 0"
-@.string.1319 = private constant [8 x i8] c"zext i1 "
-@.string.1320 = private constant [7 x i8] c" to i64"
-@.string.1321 = private constant [3 x i8] c"Int"
-@.string.1322 = private constant [3 x i8] c"Int"
-@.string.1323 = private constant [12 x i8] c"{ i64, i64 }"
-@.string.1324 = private constant [16 x i8] c"Optional[String]"
-@.string.1325 = private constant [4 x i8] c"List"
-@.string.1326 = private constant [13 x i8] c"kern_list_new"
-@.string.1327 = private constant [1 x i8] c"?"
-@.string.1328 = private constant [16 x i8] c"kern_list_append"
-@.string.1329 = private constant [5 x i8] c"List["
-@.string.1330 = private constant [1 x i8] c"]"
-@.string.1331 = private constant [17 x i8] c"unknown function "
-@.string.1332 = private constant [1 x i8] c"0"
-@.string.1333 = private constant [4 x i8] c"Unit"
-@.string.1334 = private constant [1 x i8] c"&"
-@.string.1335 = private constant [15 x i8] c"no case matched"
-@.string.1336 = private constant [56 x i8] c" changes its receiver, which must be a variable or field"
-@.string.1337 = private constant [6 x i8] c"String"
-@.string.1338 = private constant [4 x i8] c"byte"
+@.string.1294 = private constant [9 x i8] c"load_word"
+@.string.1295 = private constant [3 x i8] c"Int"
+@.string.1296 = private constant [13 x i8] c"inttoptr i64 "
+@.string.1297 = private constant [7 x i8] c" to ptr"
+@.string.1298 = private constant [23 x i8] c"load volatile i32, ptr "
+@.string.1299 = private constant [9 x i8] c"zext i32 "
+@.string.1300 = private constant [7 x i8] c" to i64"
+@.string.1301 = private constant [3 x i8] c"Int"
+@.string.1302 = private constant [10 x i8] c"store_word"
+@.string.1303 = private constant [13 x i8] c"inttoptr i64 "
+@.string.1304 = private constant [7 x i8] c" to ptr"
+@.string.1305 = private constant [10 x i8] c"trunc i64 "
+@.string.1306 = private constant [7 x i8] c" to i32"
+@.string.1307 = private constant [21 x i8] c"  store volatile i32 "
+@.string.1308 = private constant [6 x i8] c", ptr "
+@.string.1309 = private constant [1 x i8] c"0"
+@.string.1310 = private constant [4 x i8] c"Unit"
+@.string.1311 = private constant [6 x i8] c"detach"
+@.string.1312 = private constant [23 x i8] c"detach takes 1 argument"
+@.string.1313 = private constant [6 x i8] c"string"
+@.string.1314 = private constant [23 x i8] c"string takes 1 argument"
+@.string.1315 = private constant [3 x i8] c"Int"
+@.string.1316 = private constant [20 x i8] c"kern_string_from_int"
+@.string.1317 = private constant [6 x i8] c"String"
+@.string.1318 = private constant [5 x i8] c"Float"
+@.string.1319 = private constant [22 x i8] c"kern_string_from_float"
+@.string.1320 = private constant [6 x i8] c"String"
+@.string.1321 = private constant [4 x i8] c"Bool"
+@.string.1322 = private constant [21 x i8] c"kern_string_from_bool"
+@.string.1323 = private constant [6 x i8] c"String"
+@.string.1324 = private constant [6 x i8] c"String"
+@.string.1325 = private constant [26 x i8] c"cannot make a string from "
+@.string.1326 = private constant [4 x i8] c"bits"
+@.string.1327 = private constant [21 x i8] c"bits takes 1 argument"
+@.string.1328 = private constant [5 x i8] c"Float"
+@.string.1329 = private constant [3 x i8] c"Int"
+@.string.1330 = private constant [9 x i8] c"read_file"
+@.string.1331 = private constant [26 x i8] c"read_file takes 1 argument"
+@.string.1332 = private constant [6 x i8] c"String"
+@.string.1333 = private constant [14 x i8] c"kern_read_file"
+@.string.1334 = private constant [12 x i8] c"icmp ne i64 "
+@.string.1335 = private constant [3 x i8] c", 0"
+@.string.1336 = private constant [8 x i8] c"zext i1 "
+@.string.1337 = private constant [7 x i8] c" to i64"
+@.string.1338 = private constant [3 x i8] c"Int"
 @.string.1339 = private constant [3 x i8] c"Int"
-@.string.1340 = private constant [16 x i8] c"kern_string_byte"
-@.string.1341 = private constant [3 x i8] c"Int"
-@.string.1342 = private constant [6 x i8] c"String"
-@.string.1343 = private constant [5 x i8] c"slice"
-@.string.1344 = private constant [3 x i8] c"Int"
-@.string.1345 = private constant [3 x i8] c"Int"
-@.string.1346 = private constant [17 x i8] c"kern_string_slice"
-@.string.1347 = private constant [6 x i8] c"String"
-@.string.1348 = private constant [5 x i8] c"List["
-@.string.1349 = private constant [6 x i8] c"append"
-@.string.1350 = private constant [5 x i8] c"List["
-@.string.1351 = private constant [16 x i8] c"kern_list_append"
-@.string.1352 = private constant [1 x i8] c"0"
-@.string.1353 = private constant [4 x i8] c"Unit"
-@.string.1354 = private constant [5 x i8] c"List["
-@.string.1355 = private constant [3 x i8] c"pop"
-@.string.1356 = private constant [13 x i8] c"kern_list_pop"
-@.string.1357 = private constant [5 x i8] c"List["
-@.string.1358 = private constant [4 x i8] c"Map["
-@.string.1359 = private constant [8 x i8] c"contains"
-@.string.1360 = private constant [6 x i8] c"String"
-@.string.1361 = private constant [17 x i8] c"kern_map_contains"
-@.string.1362 = private constant [4 x i8] c"Bool"
-@.string.1363 = private constant [4 x i8] c"Map["
-@.string.1364 = private constant [4 x i8] c"keys"
-@.string.1365 = private constant [13 x i8] c"kern_map_keys"
-@.string.1366 = private constant [12 x i8] c"List[String]"
-@.string.1367 = private constant [15 x i8] c" has no method "
-@.string.1368 = private constant [15 x i8] c" has no method "
-@.string.1369 = private constant [0 x i8] c""
-@.string.1370 = private constant [0 x i8] c""
-@.string.1371 = private constant [1 x i8] c"."
-@.string.1372 = private constant [1 x i8] c"."
-@.string.1373 = private constant [7 x i8] c" takes "
-@.string.1374 = private constant [10 x i8] c" arguments"
-@.string.1375 = private constant [4 x i8] c"Unit"
-@.string.1376 = private constant [0 x i8] c""
-@.string.1377 = private constant [2 x i8] c" '"
-@.string.1378 = private constant [1 x i8] c"'"
-@.string.1379 = private constant [1 x i8] c":"
-@.string.1380 = private constant [1 x i8] c":"
-@.string.1381 = private constant [2 x i8] c": "
-@.string.1382 = private constant [8 x i8] c" (found "
-@.string.1383 = private constant [1 x i8] c")"
-@.string.1384 = private constant [8 x i8] c"operator"
-@.string.1385 = private constant [7 x i8] c"keyword"
-@.string.1386 = private constant [10 x i8] c"expected '"
-@.string.1387 = private constant [1 x i8] c"'"
-@.string.1388 = private constant [10 x i8] c"expected '"
-@.string.1389 = private constant [1 x i8] c"'"
-@.string.1390 = private constant [10 x i8] c"identifier"
-@.string.1391 = private constant [15 x i8] c"expected a name"
-@.string.1392 = private constant [0 x i8] c""
-@.string.1393 = private constant [7 x i8] c"newline"
-@.string.1394 = private constant [6 x i8] c"dedent"
-@.string.1395 = private constant [3 x i8] c"end"
-@.string.1396 = private constant [28 x i8] c"expected the end of the line"
-@.string.1397 = private constant [6 x i8] c"indent"
-@.string.1398 = private constant [9 x i8] c"expected "
-@.string.1399 = private constant [7 x i8] c"newline"
-@.string.1400 = private constant [6 x i8] c"dedent"
-@.string.1401 = private constant [3 x i8] c"end"
-@.string.1402 = private constant [3 x i8] c"end"
-@.string.1403 = private constant [1 x i8] c"."
-@.string.1404 = private constant [4 x i8] c"from"
-@.string.1405 = private constant [6 x i8] c"import"
-@.string.1406 = private constant [1 x i8] c","
-@.string.1407 = private constant [6 x i8] c"import"
-@.string.1408 = private constant [6 x i8] c"struct"
-@.string.1409 = private constant [4 x i8] c"enum"
-@.string.1410 = private constant [8 x i8] c"external"
-@.string.1411 = private constant [8 x i8] c"function"
-@.string.1412 = private constant [7 x i8] c"theorem"
-@.string.1413 = private constant [1 x i8] c":"
-@.string.1414 = private constant [1 x i8] c"="
-@.string.1415 = private constant [7 x i8] c"theorem"
-@.string.1416 = private constant [1 x i8] c":"
-@.string.1417 = private constant [21 x i8] c"an indented statement"
-@.string.1418 = private constant [3 x i8] c"for"
-@.string.1419 = private constant [3 x i8] c"all"
-@.string.1420 = private constant [18 x i8] c"expected 'for all'"
-@.string.1421 = private constant [1 x i8] c":"
-@.string.1422 = private constant [1 x i8] c","
-@.string.1423 = private constant [4 x i8] c"with"
-@.string.1424 = private constant [1 x i8] c":"
-@.string.1425 = private constant [17 x i8] c"an indented claim"
-@.string.1426 = private constant [6 x i8] c"dedent"
-@.string.1427 = private constant [41 x i8] c"expected the end of the theorem statement"
-@.string.1428 = private constant [5 x i8] c"proof"
-@.string.1429 = private constant [1 x i8] c":"
-@.string.1430 = private constant [26 x i8] c"an indented equation chain"
+@.string.1340 = private constant [12 x i8] c"{ i64, i64 }"
+@.string.1341 = private constant [16 x i8] c"Optional[String]"
+@.string.1342 = private constant [4 x i8] c"List"
+@.string.1343 = private constant [13 x i8] c"kern_list_new"
+@.string.1344 = private constant [1 x i8] c"?"
+@.string.1345 = private constant [16 x i8] c"kern_list_append"
+@.string.1346 = private constant [5 x i8] c"List["
+@.string.1347 = private constant [1 x i8] c"]"
+@.string.1348 = private constant [17 x i8] c"unknown function "
+@.string.1349 = private constant [1 x i8] c"0"
+@.string.1350 = private constant [4 x i8] c"Unit"
+@.string.1351 = private constant [1 x i8] c"&"
+@.string.1352 = private constant [15 x i8] c"no case matched"
+@.string.1353 = private constant [56 x i8] c" changes its receiver, which must be a variable or field"
+@.string.1354 = private constant [6 x i8] c"String"
+@.string.1355 = private constant [4 x i8] c"byte"
+@.string.1356 = private constant [3 x i8] c"Int"
+@.string.1357 = private constant [16 x i8] c"kern_string_byte"
+@.string.1358 = private constant [3 x i8] c"Int"
+@.string.1359 = private constant [6 x i8] c"String"
+@.string.1360 = private constant [5 x i8] c"slice"
+@.string.1361 = private constant [3 x i8] c"Int"
+@.string.1362 = private constant [3 x i8] c"Int"
+@.string.1363 = private constant [17 x i8] c"kern_string_slice"
+@.string.1364 = private constant [6 x i8] c"String"
+@.string.1365 = private constant [5 x i8] c"List["
+@.string.1366 = private constant [6 x i8] c"append"
+@.string.1367 = private constant [5 x i8] c"List["
+@.string.1368 = private constant [16 x i8] c"kern_list_append"
+@.string.1369 = private constant [1 x i8] c"0"
+@.string.1370 = private constant [4 x i8] c"Unit"
+@.string.1371 = private constant [5 x i8] c"List["
+@.string.1372 = private constant [3 x i8] c"pop"
+@.string.1373 = private constant [13 x i8] c"kern_list_pop"
+@.string.1374 = private constant [5 x i8] c"List["
+@.string.1375 = private constant [4 x i8] c"Map["
+@.string.1376 = private constant [8 x i8] c"contains"
+@.string.1377 = private constant [6 x i8] c"String"
+@.string.1378 = private constant [17 x i8] c"kern_map_contains"
+@.string.1379 = private constant [4 x i8] c"Bool"
+@.string.1380 = private constant [4 x i8] c"Map["
+@.string.1381 = private constant [4 x i8] c"keys"
+@.string.1382 = private constant [13 x i8] c"kern_map_keys"
+@.string.1383 = private constant [12 x i8] c"List[String]"
+@.string.1384 = private constant [15 x i8] c" has no method "
+@.string.1385 = private constant [15 x i8] c" has no method "
+@.string.1386 = private constant [0 x i8] c""
+@.string.1387 = private constant [0 x i8] c""
+@.string.1388 = private constant [1 x i8] c"."
+@.string.1389 = private constant [1 x i8] c"."
+@.string.1390 = private constant [7 x i8] c" takes "
+@.string.1391 = private constant [10 x i8] c" arguments"
+@.string.1392 = private constant [4 x i8] c"Unit"
+@.string.1393 = private constant [0 x i8] c""
+@.string.1394 = private constant [2 x i8] c" '"
+@.string.1395 = private constant [1 x i8] c"'"
+@.string.1396 = private constant [1 x i8] c":"
+@.string.1397 = private constant [1 x i8] c":"
+@.string.1398 = private constant [2 x i8] c": "
+@.string.1399 = private constant [8 x i8] c" (found "
+@.string.1400 = private constant [1 x i8] c")"
+@.string.1401 = private constant [8 x i8] c"operator"
+@.string.1402 = private constant [7 x i8] c"keyword"
+@.string.1403 = private constant [10 x i8] c"expected '"
+@.string.1404 = private constant [1 x i8] c"'"
+@.string.1405 = private constant [10 x i8] c"expected '"
+@.string.1406 = private constant [1 x i8] c"'"
+@.string.1407 = private constant [10 x i8] c"identifier"
+@.string.1408 = private constant [15 x i8] c"expected a name"
+@.string.1409 = private constant [0 x i8] c""
+@.string.1410 = private constant [7 x i8] c"newline"
+@.string.1411 = private constant [6 x i8] c"dedent"
+@.string.1412 = private constant [3 x i8] c"end"
+@.string.1413 = private constant [28 x i8] c"expected the end of the line"
+@.string.1414 = private constant [6 x i8] c"indent"
+@.string.1415 = private constant [9 x i8] c"expected "
+@.string.1416 = private constant [7 x i8] c"newline"
+@.string.1417 = private constant [6 x i8] c"dedent"
+@.string.1418 = private constant [3 x i8] c"end"
+@.string.1419 = private constant [3 x i8] c"end"
+@.string.1420 = private constant [1 x i8] c"."
+@.string.1421 = private constant [4 x i8] c"from"
+@.string.1422 = private constant [6 x i8] c"import"
+@.string.1423 = private constant [1 x i8] c","
+@.string.1424 = private constant [6 x i8] c"import"
+@.string.1425 = private constant [6 x i8] c"struct"
+@.string.1426 = private constant [4 x i8] c"enum"
+@.string.1427 = private constant [8 x i8] c"external"
+@.string.1428 = private constant [8 x i8] c"function"
+@.string.1429 = private constant [7 x i8] c"theorem"
+@.string.1430 = private constant [1 x i8] c":"
 @.string.1431 = private constant [1 x i8] c"="
-@.string.1432 = private constant [10 x i8] c"identifier"
-@.string.1433 = private constant [5 x i8] c"since"
-@.string.1434 = private constant [38 x i8] c"expected the end of the equation chain"
-@.string.1435 = private constant [2 x i8] c"by"
-@.string.1436 = private constant [42 x i8] c"expected 'proof by automation' or 'proof:'"
-@.string.1437 = private constant [10 x i8] c"automation"
-@.string.1438 = private constant [42 x i8] c"expected 'proof by automation' or 'proof:'"
-@.string.1439 = private constant [1 x i8] c"="
-@.string.1440 = private constant [1 x i8] c"="
-@.string.1441 = private constant [1 x i8] c"."
-@.string.1442 = private constant [1 x i8] c"["
-@.string.1443 = private constant [1 x i8] c","
-@.string.1444 = private constant [1 x i8] c"]"
-@.string.1445 = private constant [7 x i8] c"mutable"
+@.string.1432 = private constant [7 x i8] c"theorem"
+@.string.1433 = private constant [1 x i8] c":"
+@.string.1434 = private constant [21 x i8] c"an indented statement"
+@.string.1435 = private constant [3 x i8] c"for"
+@.string.1436 = private constant [3 x i8] c"all"
+@.string.1437 = private constant [18 x i8] c"expected 'for all'"
+@.string.1438 = private constant [1 x i8] c":"
+@.string.1439 = private constant [1 x i8] c","
+@.string.1440 = private constant [4 x i8] c"with"
+@.string.1441 = private constant [1 x i8] c":"
+@.string.1442 = private constant [17 x i8] c"an indented claim"
+@.string.1443 = private constant [6 x i8] c"dedent"
+@.string.1444 = private constant [41 x i8] c"expected the end of the theorem statement"
+@.string.1445 = private constant [5 x i8] c"proof"
 @.string.1446 = private constant [1 x i8] c":"
-@.string.1447 = private constant [1 x i8] c"="
-@.string.1448 = private constant [6 x i8] c"struct"
-@.string.1449 = private constant [1 x i8] c":"
-@.string.1450 = private constant [23 x i8] c"an indented struct body"
-@.string.1451 = private constant [8 x i8] c"function"
-@.string.1452 = private constant [4 x i8] c"pass"
-@.string.1453 = private constant [4 x i8] c"enum"
-@.string.1454 = private constant [1 x i8] c":"
-@.string.1455 = private constant [21 x i8] c"an indented enum body"
-@.string.1456 = private constant [4 x i8] c"case"
-@.string.1457 = private constant [1 x i8] c"("
-@.string.1458 = private constant [1 x i8] c")"
-@.string.1459 = private constant [1 x i8] c","
-@.string.1460 = private constant [1 x i8] c")"
-@.string.1461 = private constant [1 x i8] c","
-@.string.1462 = private constant [8 x i8] c"function"
-@.string.1463 = private constant [1 x i8] c"("
-@.string.1464 = private constant [1 x i8] c")"
-@.string.1465 = private constant [7 x i8] c"mutable"
-@.string.1466 = private constant [5 x i8] c"owned"
-@.string.1467 = private constant [1 x i8] c":"
-@.string.1468 = private constant [1 x i8] c"="
-@.string.1469 = private constant [1 x i8] c","
-@.string.1470 = private constant [1 x i8] c")"
-@.string.1471 = private constant [2 x i8] c"->"
-@.string.1472 = private constant [1 x i8] c":"
-@.string.1473 = private constant [7 x i8] c"newline"
-@.string.1474 = private constant [6 x i8] c"indent"
-@.string.1475 = private constant [9 x i8] c"otherwise"
-@.string.1476 = private constant [6 x i8] c"return"
-@.string.1477 = private constant [7 x i8] c"newline"
-@.string.1478 = private constant [5 x i8] c"break"
-@.string.1479 = private constant [8 x i8] c"continue"
-@.string.1480 = private constant [4 x i8] c"pass"
-@.string.1481 = private constant [2 x i8] c"if"
-@.string.1482 = private constant [5 x i8] c"while"
-@.string.1483 = private constant [1 x i8] c":"
-@.string.1484 = private constant [3 x i8] c"for"
-@.string.1485 = private constant [2 x i8] c"in"
-@.string.1486 = private constant [1 x i8] c":"
-@.string.1487 = private constant [5 x i8] c"match"
-@.string.1488 = private constant [7 x i8] c"mutable"
+@.string.1447 = private constant [26 x i8] c"an indented equation chain"
+@.string.1448 = private constant [1 x i8] c"="
+@.string.1449 = private constant [10 x i8] c"identifier"
+@.string.1450 = private constant [5 x i8] c"since"
+@.string.1451 = private constant [38 x i8] c"expected the end of the equation chain"
+@.string.1452 = private constant [2 x i8] c"by"
+@.string.1453 = private constant [42 x i8] c"expected 'proof by automation' or 'proof:'"
+@.string.1454 = private constant [10 x i8] c"automation"
+@.string.1455 = private constant [42 x i8] c"expected 'proof by automation' or 'proof:'"
+@.string.1456 = private constant [1 x i8] c"="
+@.string.1457 = private constant [1 x i8] c"="
+@.string.1458 = private constant [1 x i8] c"."
+@.string.1459 = private constant [1 x i8] c"["
+@.string.1460 = private constant [1 x i8] c","
+@.string.1461 = private constant [1 x i8] c"]"
+@.string.1462 = private constant [7 x i8] c"mutable"
+@.string.1463 = private constant [1 x i8] c":"
+@.string.1464 = private constant [1 x i8] c"="
+@.string.1465 = private constant [6 x i8] c"struct"
+@.string.1466 = private constant [1 x i8] c":"
+@.string.1467 = private constant [23 x i8] c"an indented struct body"
+@.string.1468 = private constant [8 x i8] c"function"
+@.string.1469 = private constant [4 x i8] c"pass"
+@.string.1470 = private constant [4 x i8] c"enum"
+@.string.1471 = private constant [1 x i8] c":"
+@.string.1472 = private constant [21 x i8] c"an indented enum body"
+@.string.1473 = private constant [4 x i8] c"case"
+@.string.1474 = private constant [1 x i8] c"("
+@.string.1475 = private constant [1 x i8] c")"
+@.string.1476 = private constant [1 x i8] c","
+@.string.1477 = private constant [1 x i8] c")"
+@.string.1478 = private constant [1 x i8] c","
+@.string.1479 = private constant [8 x i8] c"function"
+@.string.1480 = private constant [1 x i8] c"("
+@.string.1481 = private constant [1 x i8] c")"
+@.string.1482 = private constant [7 x i8] c"mutable"
+@.string.1483 = private constant [5 x i8] c"owned"
+@.string.1484 = private constant [1 x i8] c":"
+@.string.1485 = private constant [1 x i8] c"="
+@.string.1486 = private constant [1 x i8] c","
+@.string.1487 = private constant [1 x i8] c")"
+@.string.1488 = private constant [2 x i8] c"->"
 @.string.1489 = private constant [1 x i8] c":"
-@.string.1490 = private constant [1 x i8] c"="
-@.string.1491 = private constant [10 x i8] c"identifier"
-@.string.1492 = private constant [8 x i8] c"operator"
-@.string.1493 = private constant [1 x i8] c":"
-@.string.1494 = private constant [1 x i8] c"="
-@.string.1495 = private constant [8 x i8] c"operator"
-@.string.1496 = private constant [1 x i8] c"="
-@.string.1497 = private constant [2 x i8] c"+="
-@.string.1498 = private constant [2 x i8] c"-="
-@.string.1499 = private constant [2 x i8] c"*="
-@.string.1500 = private constant [2 x i8] c"/="
-@.string.1501 = private constant [1 x i8] c"="
-@.string.1502 = private constant [15 x i8] c"no case matched"
+@.string.1490 = private constant [7 x i8] c"newline"
+@.string.1491 = private constant [6 x i8] c"indent"
+@.string.1492 = private constant [9 x i8] c"otherwise"
+@.string.1493 = private constant [6 x i8] c"return"
+@.string.1494 = private constant [7 x i8] c"newline"
+@.string.1495 = private constant [5 x i8] c"break"
+@.string.1496 = private constant [8 x i8] c"continue"
+@.string.1497 = private constant [4 x i8] c"pass"
+@.string.1498 = private constant [2 x i8] c"if"
+@.string.1499 = private constant [5 x i8] c"while"
+@.string.1500 = private constant [1 x i8] c":"
+@.string.1501 = private constant [3 x i8] c"for"
+@.string.1502 = private constant [2 x i8] c"in"
 @.string.1503 = private constant [1 x i8] c":"
-@.string.1504 = private constant [14 x i8] c"indented cases"
-@.string.1505 = private constant [4 x i8] c"case"
-@.string.1506 = private constant [1 x i8] c","
-@.string.1507 = private constant [1 x i8] c":"
-@.string.1508 = private constant [2 x i8] c"if"
-@.string.1509 = private constant [1 x i8] c":"
-@.string.1510 = private constant [7 x i8] c"newline"
-@.string.1511 = private constant [7 x i8] c"keyword"
-@.string.1512 = private constant [4 x i8] c"else"
-@.string.1513 = private constant [4 x i8] c"else"
-@.string.1514 = private constant [2 x i8] c"if"
-@.string.1515 = private constant [1 x i8] c":"
-@.string.1516 = private constant [10 x i8] c"identifier"
-@.string.1517 = private constant [1 x i8] c"_"
-@.string.1518 = private constant [10 x i8] c"identifier"
-@.string.1519 = private constant [1 x i8] c"("
-@.string.1520 = private constant [1 x i8] c")"
-@.string.1521 = private constant [1 x i8] c","
-@.string.1522 = private constant [1 x i8] c")"
-@.string.1523 = private constant [2 x i8] c"or"
-@.string.1524 = private constant [2 x i8] c"or"
-@.string.1525 = private constant [3 x i8] c"and"
-@.string.1526 = private constant [3 x i8] c"and"
-@.string.1527 = private constant [3 x i8] c"not"
-@.string.1528 = private constant [3 x i8] c"not"
-@.string.1529 = private constant [8 x i8] c"operator"
-@.string.1530 = private constant [2 x i8] c"=="
-@.string.1531 = private constant [2 x i8] c"!="
-@.string.1532 = private constant [1 x i8] c"<"
-@.string.1533 = private constant [2 x i8] c"<="
-@.string.1534 = private constant [1 x i8] c">"
-@.string.1535 = private constant [2 x i8] c">="
-@.string.1536 = private constant [7 x i8] c"through"
-@.string.1537 = private constant [5 x i8] c"until"
-@.string.1538 = private constant [1 x i8] c"+"
-@.string.1539 = private constant [1 x i8] c"-"
-@.string.1540 = private constant [1 x i8] c"*"
-@.string.1541 = private constant [1 x i8] c"/"
-@.string.1542 = private constant [1 x i8] c"%"
-@.string.1543 = private constant [1 x i8] c"-"
-@.string.1544 = private constant [1 x i8] c"-"
-@.string.1545 = private constant [1 x i8] c")"
-@.string.1546 = private constant [10 x i8] c"identifier"
-@.string.1547 = private constant [8 x i8] c"operator"
-@.string.1548 = private constant [1 x i8] c":"
-@.string.1549 = private constant [7 x i8] c"mutable"
-@.string.1550 = private constant [1 x i8] c","
-@.string.1551 = private constant [1 x i8] c")"
-@.string.1552 = private constant [1 x i8] c"("
-@.string.1553 = private constant [1 x i8] c"."
-@.string.1554 = private constant [1 x i8] c"["
-@.string.1555 = private constant [15 x i8] c"no case matched"
-@.string.1556 = private constant [1 x i8] c","
-@.string.1557 = private constant [1 x i8] c"]"
-@.string.1558 = private constant [1 x i8] c"]"
-@.string.1559 = private constant [7 x i8] c"integer"
-@.string.1560 = private constant [5 x i8] c"float"
-@.string.1561 = private constant [4 x i8] c"text"
-@.string.1562 = private constant [10 x i8] c"identifier"
-@.string.1563 = private constant [8 x i8] c"gradient"
-@.string.1564 = private constant [10 x i8] c"identifier"
-@.string.1565 = private constant [2 x i8] c"of"
-@.string.1566 = private constant [4 x i8] c"with"
-@.string.1567 = private constant [7 x i8] c"respect"
-@.string.1568 = private constant [26 x i8] c"expected 'with respect to'"
-@.string.1569 = private constant [2 x i8] c"to"
-@.string.1570 = private constant [26 x i8] c"expected 'with respect to'"
-@.string.1571 = private constant [10 x i8] c"identifier"
-@.string.1572 = private constant [7 x i8] c"keyword"
-@.string.1573 = private constant [4 x i8] c"true"
-@.string.1574 = private constant [7 x i8] c"keyword"
-@.string.1575 = private constant [5 x i8] c"false"
-@.string.1576 = private constant [8 x i8] c"operator"
-@.string.1577 = private constant [1 x i8] c"("
-@.string.1578 = private constant [1 x i8] c")"
-@.string.1579 = private constant [22 x i8] c"expected an expression"
-@.string.1580 = private constant [1 x i8] c":"
-@.string.1581 = private constant [1 x i8] c":"
-@.string.1582 = private constant [2 x i8] c": "
-@.string.1583 = private constant [0 x i8] c""
-@.string.1584 = private constant [0 x i8] c""
-@.string.1585 = private constant [8 x i8] c"operator"
-@.string.1586 = private constant [1 x i8] c":"
-@.string.1587 = private constant [36 x i8] c"tabs are not allowed for indentation"
-@.string.1588 = private constant [7 x i8] c"newline"
-@.string.1589 = private constant [0 x i8] c""
-@.string.1590 = private constant [6 x i8] c"indent"
-@.string.1591 = private constant [7 x i8] c"newline"
-@.string.1592 = private constant [6 x i8] c"indent"
-@.string.1593 = private constant [6 x i8] c"dedent"
-@.string.1594 = private constant [7 x i8] c"newline"
-@.string.1595 = private constant [0 x i8] c""
-@.string.1596 = private constant [6 x i8] c"dedent"
-@.string.1597 = private constant [46 x i8] c"indentation does not match any enclosing block"
-@.string.1598 = private constant [19 x i8] c"unterminated string"
-@.string.1599 = private constant [1 x i8] c"\5C"
-@.string.1600 = private constant [1 x i8] c"\22"
-@.string.1601 = private constant [14 x i8] c"unknown escape"
-@.string.1602 = private constant [4 x i8] c"text"
-@.string.1603 = private constant [0 x i8] c""
-@.string.1604 = private constant [1 x i8] c"."
-@.string.1605 = private constant [1 x i8] c"e"
+@.string.1504 = private constant [5 x i8] c"match"
+@.string.1505 = private constant [7 x i8] c"mutable"
+@.string.1506 = private constant [1 x i8] c":"
+@.string.1507 = private constant [1 x i8] c"="
+@.string.1508 = private constant [10 x i8] c"identifier"
+@.string.1509 = private constant [8 x i8] c"operator"
+@.string.1510 = private constant [1 x i8] c":"
+@.string.1511 = private constant [1 x i8] c"="
+@.string.1512 = private constant [8 x i8] c"operator"
+@.string.1513 = private constant [1 x i8] c"="
+@.string.1514 = private constant [2 x i8] c"+="
+@.string.1515 = private constant [2 x i8] c"-="
+@.string.1516 = private constant [2 x i8] c"*="
+@.string.1517 = private constant [2 x i8] c"/="
+@.string.1518 = private constant [1 x i8] c"="
+@.string.1519 = private constant [15 x i8] c"no case matched"
+@.string.1520 = private constant [1 x i8] c":"
+@.string.1521 = private constant [14 x i8] c"indented cases"
+@.string.1522 = private constant [4 x i8] c"case"
+@.string.1523 = private constant [1 x i8] c","
+@.string.1524 = private constant [1 x i8] c":"
+@.string.1525 = private constant [2 x i8] c"if"
+@.string.1526 = private constant [1 x i8] c":"
+@.string.1527 = private constant [7 x i8] c"newline"
+@.string.1528 = private constant [7 x i8] c"keyword"
+@.string.1529 = private constant [4 x i8] c"else"
+@.string.1530 = private constant [4 x i8] c"else"
+@.string.1531 = private constant [2 x i8] c"if"
+@.string.1532 = private constant [1 x i8] c":"
+@.string.1533 = private constant [10 x i8] c"identifier"
+@.string.1534 = private constant [1 x i8] c"_"
+@.string.1535 = private constant [10 x i8] c"identifier"
+@.string.1536 = private constant [1 x i8] c"("
+@.string.1537 = private constant [1 x i8] c")"
+@.string.1538 = private constant [1 x i8] c","
+@.string.1539 = private constant [1 x i8] c")"
+@.string.1540 = private constant [2 x i8] c"or"
+@.string.1541 = private constant [2 x i8] c"or"
+@.string.1542 = private constant [3 x i8] c"and"
+@.string.1543 = private constant [3 x i8] c"and"
+@.string.1544 = private constant [3 x i8] c"not"
+@.string.1545 = private constant [3 x i8] c"not"
+@.string.1546 = private constant [8 x i8] c"operator"
+@.string.1547 = private constant [2 x i8] c"=="
+@.string.1548 = private constant [2 x i8] c"!="
+@.string.1549 = private constant [1 x i8] c"<"
+@.string.1550 = private constant [2 x i8] c"<="
+@.string.1551 = private constant [1 x i8] c">"
+@.string.1552 = private constant [2 x i8] c">="
+@.string.1553 = private constant [7 x i8] c"through"
+@.string.1554 = private constant [5 x i8] c"until"
+@.string.1555 = private constant [1 x i8] c"+"
+@.string.1556 = private constant [1 x i8] c"-"
+@.string.1557 = private constant [1 x i8] c"*"
+@.string.1558 = private constant [1 x i8] c"/"
+@.string.1559 = private constant [1 x i8] c"%"
+@.string.1560 = private constant [1 x i8] c"-"
+@.string.1561 = private constant [1 x i8] c"-"
+@.string.1562 = private constant [1 x i8] c")"
+@.string.1563 = private constant [10 x i8] c"identifier"
+@.string.1564 = private constant [8 x i8] c"operator"
+@.string.1565 = private constant [1 x i8] c":"
+@.string.1566 = private constant [7 x i8] c"mutable"
+@.string.1567 = private constant [1 x i8] c","
+@.string.1568 = private constant [1 x i8] c")"
+@.string.1569 = private constant [1 x i8] c"("
+@.string.1570 = private constant [1 x i8] c"."
+@.string.1571 = private constant [1 x i8] c"["
+@.string.1572 = private constant [15 x i8] c"no case matched"
+@.string.1573 = private constant [1 x i8] c","
+@.string.1574 = private constant [1 x i8] c"]"
+@.string.1575 = private constant [1 x i8] c"]"
+@.string.1576 = private constant [7 x i8] c"integer"
+@.string.1577 = private constant [5 x i8] c"float"
+@.string.1578 = private constant [4 x i8] c"text"
+@.string.1579 = private constant [10 x i8] c"identifier"
+@.string.1580 = private constant [8 x i8] c"gradient"
+@.string.1581 = private constant [10 x i8] c"identifier"
+@.string.1582 = private constant [2 x i8] c"of"
+@.string.1583 = private constant [4 x i8] c"with"
+@.string.1584 = private constant [7 x i8] c"respect"
+@.string.1585 = private constant [26 x i8] c"expected 'with respect to'"
+@.string.1586 = private constant [2 x i8] c"to"
+@.string.1587 = private constant [26 x i8] c"expected 'with respect to'"
+@.string.1588 = private constant [10 x i8] c"identifier"
+@.string.1589 = private constant [7 x i8] c"keyword"
+@.string.1590 = private constant [4 x i8] c"true"
+@.string.1591 = private constant [7 x i8] c"keyword"
+@.string.1592 = private constant [5 x i8] c"false"
+@.string.1593 = private constant [8 x i8] c"operator"
+@.string.1594 = private constant [1 x i8] c"("
+@.string.1595 = private constant [1 x i8] c")"
+@.string.1596 = private constant [22 x i8] c"expected an expression"
+@.string.1597 = private constant [1 x i8] c":"
+@.string.1598 = private constant [1 x i8] c":"
+@.string.1599 = private constant [2 x i8] c": "
+@.string.1600 = private constant [0 x i8] c""
+@.string.1601 = private constant [0 x i8] c""
+@.string.1602 = private constant [8 x i8] c"operator"
+@.string.1603 = private constant [1 x i8] c":"
+@.string.1604 = private constant [36 x i8] c"tabs are not allowed for indentation"
+@.string.1605 = private constant [7 x i8] c"newline"
 @.string.1606 = private constant [0 x i8] c""
-@.string.1607 = private constant [5 x i8] c"float"
-@.string.1608 = private constant [7 x i8] c"integer"
-@.string.1609 = private constant [0 x i8] c""
-@.string.1610 = private constant [10 x i8] c"identifier"
-@.string.1611 = private constant [7 x i8] c"keyword"
-@.string.1612 = private constant [1 x i8] c"("
-@.string.1613 = private constant [1 x i8] c"["
-@.string.1614 = private constant [1 x i8] c")"
-@.string.1615 = private constant [1 x i8] c"]"
-@.string.1616 = private constant [8 x i8] c"operator"
-@.string.1617 = private constant [22 x i8] c"unexpected character '"
-@.string.1618 = private constant [1 x i8] c"'"
-@.string.1619 = private constant [7 x i8] c"newline"
-@.string.1620 = private constant [6 x i8] c"dedent"
-@.string.1621 = private constant [7 x i8] c"newline"
-@.string.1622 = private constant [0 x i8] c""
-@.string.1623 = private constant [6 x i8] c"dedent"
-@.string.1624 = private constant [3 x i8] c"end"
+@.string.1607 = private constant [6 x i8] c"indent"
+@.string.1608 = private constant [7 x i8] c"newline"
+@.string.1609 = private constant [6 x i8] c"indent"
+@.string.1610 = private constant [6 x i8] c"dedent"
+@.string.1611 = private constant [7 x i8] c"newline"
+@.string.1612 = private constant [0 x i8] c""
+@.string.1613 = private constant [6 x i8] c"dedent"
+@.string.1614 = private constant [46 x i8] c"indentation does not match any enclosing block"
+@.string.1615 = private constant [19 x i8] c"unterminated string"
+@.string.1616 = private constant [1 x i8] c"\5C"
+@.string.1617 = private constant [1 x i8] c"\22"
+@.string.1618 = private constant [14 x i8] c"unknown escape"
+@.string.1619 = private constant [4 x i8] c"text"
+@.string.1620 = private constant [0 x i8] c""
+@.string.1621 = private constant [1 x i8] c"."
+@.string.1622 = private constant [1 x i8] c"e"
+@.string.1623 = private constant [0 x i8] c""
+@.string.1624 = private constant [5 x i8] c"float"
+@.string.1625 = private constant [7 x i8] c"integer"
+@.string.1626 = private constant [0 x i8] c""
+@.string.1627 = private constant [10 x i8] c"identifier"
+@.string.1628 = private constant [7 x i8] c"keyword"
+@.string.1629 = private constant [1 x i8] c"("
+@.string.1630 = private constant [1 x i8] c"["
+@.string.1631 = private constant [1 x i8] c")"
+@.string.1632 = private constant [1 x i8] c"]"
+@.string.1633 = private constant [8 x i8] c"operator"
+@.string.1634 = private constant [22 x i8] c"unexpected character '"
+@.string.1635 = private constant [1 x i8] c"'"
+@.string.1636 = private constant [7 x i8] c"newline"
+@.string.1637 = private constant [6 x i8] c"dedent"
+@.string.1638 = private constant [7 x i8] c"newline"
+@.string.1639 = private constant [0 x i8] c""
+@.string.1640 = private constant [6 x i8] c"dedent"
+@.string.1641 = private constant [3 x i8] c"end"
 
 define internal void @kern_initialise() {
 entry:
@@ -21048,19 +21065,25 @@ entry:
   %slot631 = alloca i64
   %slot668 = alloca i64
   %slot678 = alloca i64
-  %slot755 = alloca i64
-  %slot881 = alloca i64
-  %slot925 = alloca i64
-  %slot941 = alloca i64
-  %slot949 = alloca i64
-  %slot957 = alloca i64
-  %slot960 = alloca i64
-  %slot964 = alloca i64
-  %slot997 = alloca i64
-  %slot999 = alloca i64
-  %slot1000 = alloca i64
-  %slot1010 = alloca i64
-  %slot1017 = alloca i64
+  %slot711 = alloca i64
+  %slot722 = alloca i64
+  %slot728 = alloca i64
+  %slot754 = alloca i64
+  %slot763 = alloca i64
+  %slot772 = alloca i64
+  %slot846 = alloca i64
+  %slot972 = alloca i64
+  %slot1016 = alloca i64
+  %slot1032 = alloca i64
+  %slot1040 = alloca i64
+  %slot1048 = alloca i64
+  %slot1051 = alloca i64
+  %slot1055 = alloca i64
+  %slot1088 = alloca i64
+  %slot1090 = alloca i64
+  %slot1091 = alloca i64
+  %slot1101 = alloca i64
+  %slot1108 = alloca i64
   store i64 %p0, ptr %slot1
   store i64 %p1, ptr %slot2
   store i64 %p2, ptr %slot3
@@ -21889,430 +21912,531 @@ step.673:
   br label %for.671
 done.674:
   %t697 = load i64, ptr %slot2
-  %t698 = call i64 @kern_string_literal(ptr @.string.1294, i64 6)
+  %t698 = call i64 @kern_string_literal(ptr @.string.1294, i64 9)
   %t699 = call i64 @kern_string_compare(i64 %t697, i64 %t698)
   %t700 = icmp eq i64 %t699, 0
   %t701 = zext i1 %t700 to i64
   %t702 = icmp ne i64 %t701, 0
   br i1 %t702, label %then.703, label %else.704
 then.703:
-  %t706 = load i64, ptr %slot3
-  %t707 = call i64 @kern_list_length(i64 %t706)
-  %t708 = icmp ne i64 %t707, 1
-  %t709 = zext i1 %t708 to i64
-  %t710 = icmp ne i64 %t709, 0
-  br i1 %t710, label %then.711, label %else.712
-then.711:
-  %t714 = load i64, ptr %slot1
-  %t715 = call i64 @kern_string_literal(ptr @.string.1295, i64 23)
-  %t716 = call i64 @"k.Generator.fail"(i64 %t714, i64 %t715)
-  br label %end.713
-else.712:
-  br label %end.713
-end.713:
-  %t717 = load i64, ptr %slot1
-  %t718 = load i64, ptr %slot1
-  %t719 = load i64, ptr %slot3
-  %t720 = call i64 @kern_list_get(i64 %t719, i64 0)
-  %t721 = inttoptr i64 %t720 to ptr
-  %t722 = getelementptr { i64, i64 }, ptr %t721, i32 0, i32 1
-  %t723 = load i64, ptr %t722
-  %t724 = call i64 @"k.Generator.expression"(i64 %t718, i64 %t723)
-  %t725 = call i64 @"k.Generator.detach_value"(i64 %t717, i64 %t724)
-  ret i64 %t725
+  %t706 = load i64, ptr %slot1
+  %t707 = load i64, ptr %slot2
+  %t708 = load i64, ptr %slot3
+  %t709 = call i64 @kern_string_literal(ptr @.string.1295, i64 3)
+  %t710 = call i64 @"k.Generator.single_argument"(i64 %t706, i64 %t707, i64 %t708, i64 %t709)
+  store i64 %t710, ptr %slot711
+  %t712 = load i64, ptr %slot1
+  %t713 = call i64 @kern_string_literal(ptr @.string.1296, i64 13)
+  %t714 = load i64, ptr %slot711
+  %t715 = inttoptr i64 %t714 to ptr
+  %t716 = getelementptr { i64, i64 }, ptr %t715, i32 0, i32 0
+  %t717 = load i64, ptr %t716
+  %t718 = call i64 @kern_string_concat(i64 %t713, i64 %t717)
+  %t719 = call i64 @kern_string_literal(ptr @.string.1297, i64 7)
+  %t720 = call i64 @kern_string_concat(i64 %t718, i64 %t719)
+  %t721 = call i64 @"k.Generator.emit"(i64 %t712, i64 %t720)
+  store i64 %t721, ptr %slot722
+  %t723 = load i64, ptr %slot1
+  %t724 = call i64 @kern_string_literal(ptr @.string.1298, i64 23)
+  %t725 = load i64, ptr %slot722
+  %t726 = call i64 @kern_string_concat(i64 %t724, i64 %t725)
+  %t727 = call i64 @"k.Generator.emit"(i64 %t723, i64 %t726)
+  store i64 %t727, ptr %slot728
+  %t729 = load i64, ptr %slot1
+  %t730 = call i64 @kern_string_literal(ptr @.string.1299, i64 9)
+  %t731 = load i64, ptr %slot728
+  %t732 = call i64 @kern_string_concat(i64 %t730, i64 %t731)
+  %t733 = call i64 @kern_string_literal(ptr @.string.1300, i64 7)
+  %t734 = call i64 @kern_string_concat(i64 %t732, i64 %t733)
+  %t735 = call i64 @"k.Generator.emit"(i64 %t729, i64 %t734)
+  %t736 = call i64 @kern_string_literal(ptr @.string.1301, i64 3)
+  %t737 = call i64 @kern_allocate(i64 16)
+  %t738 = inttoptr i64 %t737 to ptr
+  %t739 = getelementptr { i64, i64 }, ptr %t738, i32 0, i32 0
+  store i64 %t735, ptr %t739
+  %t740 = getelementptr { i64, i64 }, ptr %t738, i32 0, i32 1
+  store i64 %t736, ptr %t740
+  ret i64 %t737
 else.704:
   br label %end.705
 end.705:
-  %t726 = load i64, ptr %slot2
-  %t727 = call i64 @kern_string_literal(ptr @.string.1296, i64 6)
-  %t728 = call i64 @kern_string_compare(i64 %t726, i64 %t727)
-  %t729 = icmp eq i64 %t728, 0
-  %t730 = zext i1 %t729 to i64
-  %t731 = icmp ne i64 %t730, 0
-  br i1 %t731, label %then.732, label %else.733
-then.732:
-  %t735 = load i64, ptr %slot3
-  %t736 = call i64 @kern_list_length(i64 %t735)
-  %t737 = icmp ne i64 %t736, 1
-  %t738 = zext i1 %t737 to i64
-  %t739 = icmp ne i64 %t738, 0
-  br i1 %t739, label %then.740, label %else.741
-then.740:
-  %t743 = load i64, ptr %slot1
-  %t744 = call i64 @kern_string_literal(ptr @.string.1297, i64 23)
-  %t745 = call i64 @"k.Generator.fail"(i64 %t743, i64 %t744)
-  br label %end.742
-else.741:
-  br label %end.742
-end.742:
-  %t746 = load i64, ptr %slot1
-  %t747 = load i64, ptr %slot1
-  %t748 = load i64, ptr %slot3
-  %t749 = call i64 @kern_list_get(i64 %t748, i64 0)
-  %t750 = inttoptr i64 %t749 to ptr
-  %t751 = getelementptr { i64, i64 }, ptr %t750, i32 0, i32 1
-  %t752 = load i64, ptr %t751
-  %t753 = call i64 @"k.Generator.expression"(i64 %t747, i64 %t752)
-  %t754 = call i64 @"k.Generator.detach_value"(i64 %t746, i64 %t753)
-  store i64 %t754, ptr %slot755
-  %t756 = load i64, ptr %slot755
-  %t757 = inttoptr i64 %t756 to ptr
-  %t758 = getelementptr { i64, i64 }, ptr %t757, i32 0, i32 1
-  %t759 = load i64, ptr %t758
-  %t760 = call i64 @kern_string_literal(ptr @.string.1298, i64 3)
-  %t761 = call i64 @kern_string_compare(i64 %t759, i64 %t760)
-  %t762 = icmp eq i64 %t761, 0
-  %t763 = zext i1 %t762 to i64
-  %t764 = icmp ne i64 %t763, 0
-  br i1 %t764, label %then.765, label %else.766
-then.765:
-  %t768 = load i64, ptr %slot1
-  %t769 = call i64 @kern_string_literal(ptr @.string.1299, i64 20)
-  %t770 = call i64 @kern_list_new()
-  %t771 = load i64, ptr %slot755
-  %t772 = inttoptr i64 %t771 to ptr
-  %t773 = getelementptr { i64, i64 }, ptr %t772, i32 0, i32 0
-  %t774 = load i64, ptr %t773
-  call void @kern_list_append(i64 %t770, i64 %t774)
-  %t775 = call i64 @"k.Generator.call"(i64 %t768, i64 %t769, i64 %t770)
-  %t776 = call i64 @kern_string_literal(ptr @.string.1300, i64 6)
-  %t777 = call i64 @kern_allocate(i64 16)
-  %t778 = inttoptr i64 %t777 to ptr
-  %t779 = getelementptr { i64, i64 }, ptr %t778, i32 0, i32 0
-  store i64 %t775, ptr %t779
-  %t780 = getelementptr { i64, i64 }, ptr %t778, i32 0, i32 1
-  store i64 %t776, ptr %t780
-  ret i64 %t777
-else.766:
-  br label %end.767
-end.767:
-  %t781 = load i64, ptr %slot755
-  %t782 = inttoptr i64 %t781 to ptr
-  %t783 = getelementptr { i64, i64 }, ptr %t782, i32 0, i32 1
-  %t784 = load i64, ptr %t783
-  %t785 = call i64 @kern_string_literal(ptr @.string.1301, i64 5)
-  %t786 = call i64 @kern_string_compare(i64 %t784, i64 %t785)
-  %t787 = icmp eq i64 %t786, 0
-  %t788 = zext i1 %t787 to i64
-  %t789 = icmp ne i64 %t788, 0
-  br i1 %t789, label %then.790, label %else.791
-then.790:
-  %t793 = load i64, ptr %slot1
-  %t794 = call i64 @kern_string_literal(ptr @.string.1302, i64 22)
-  %t795 = call i64 @kern_list_new()
-  %t796 = load i64, ptr %slot1
-  %t797 = load i64, ptr %slot755
-  %t798 = inttoptr i64 %t797 to ptr
-  %t799 = getelementptr { i64, i64 }, ptr %t798, i32 0, i32 0
-  %t800 = load i64, ptr %t799
-  %t801 = call i64 @"k.Generator.as_double_bits"(i64 %t796, i64 %t800)
-  call void @kern_list_append(i64 %t795, i64 %t801)
-  %t802 = call i64 @"k.Generator.call"(i64 %t793, i64 %t794, i64 %t795)
-  %t803 = call i64 @kern_string_literal(ptr @.string.1303, i64 6)
-  %t804 = call i64 @kern_allocate(i64 16)
-  %t805 = inttoptr i64 %t804 to ptr
-  %t806 = getelementptr { i64, i64 }, ptr %t805, i32 0, i32 0
-  store i64 %t802, ptr %t806
-  %t807 = getelementptr { i64, i64 }, ptr %t805, i32 0, i32 1
-  store i64 %t803, ptr %t807
-  ret i64 %t804
-else.791:
-  br label %end.792
-end.792:
-  %t808 = load i64, ptr %slot755
-  %t809 = inttoptr i64 %t808 to ptr
-  %t810 = getelementptr { i64, i64 }, ptr %t809, i32 0, i32 1
-  %t811 = load i64, ptr %t810
-  %t812 = call i64 @kern_string_literal(ptr @.string.1304, i64 4)
-  %t813 = call i64 @kern_string_compare(i64 %t811, i64 %t812)
-  %t814 = icmp eq i64 %t813, 0
-  %t815 = zext i1 %t814 to i64
-  %t816 = icmp ne i64 %t815, 0
-  br i1 %t816, label %then.817, label %else.818
-then.817:
-  %t820 = load i64, ptr %slot1
-  %t821 = call i64 @kern_string_literal(ptr @.string.1305, i64 21)
-  %t822 = call i64 @kern_list_new()
-  %t823 = load i64, ptr %slot755
-  %t824 = inttoptr i64 %t823 to ptr
-  %t825 = getelementptr { i64, i64 }, ptr %t824, i32 0, i32 0
-  %t826 = load i64, ptr %t825
-  call void @kern_list_append(i64 %t822, i64 %t826)
-  %t827 = call i64 @"k.Generator.call"(i64 %t820, i64 %t821, i64 %t822)
-  %t828 = call i64 @kern_string_literal(ptr @.string.1306, i64 6)
-  %t829 = call i64 @kern_allocate(i64 16)
-  %t830 = inttoptr i64 %t829 to ptr
-  %t831 = getelementptr { i64, i64 }, ptr %t830, i32 0, i32 0
-  store i64 %t827, ptr %t831
-  %t832 = getelementptr { i64, i64 }, ptr %t830, i32 0, i32 1
-  store i64 %t828, ptr %t832
-  ret i64 %t829
-else.818:
-  br label %end.819
-end.819:
-  %t833 = load i64, ptr %slot755
-  %t834 = inttoptr i64 %t833 to ptr
-  %t835 = getelementptr { i64, i64 }, ptr %t834, i32 0, i32 1
-  %t836 = load i64, ptr %t835
-  %t837 = call i64 @kern_string_literal(ptr @.string.1307, i64 6)
-  %t838 = call i64 @kern_string_compare(i64 %t836, i64 %t837)
-  %t839 = icmp eq i64 %t838, 0
-  %t840 = zext i1 %t839 to i64
-  %t841 = icmp ne i64 %t840, 0
-  br i1 %t841, label %then.842, label %else.843
-then.842:
-  %t845 = load i64, ptr %slot755
-  ret i64 %t845
-else.843:
-  br label %end.844
-end.844:
-  %t846 = load i64, ptr %slot1
-  %t847 = call i64 @kern_string_literal(ptr @.string.1308, i64 26)
-  %t848 = load i64, ptr %slot755
-  %t849 = inttoptr i64 %t848 to ptr
-  %t850 = getelementptr { i64, i64 }, ptr %t849, i32 0, i32 1
-  %t851 = load i64, ptr %t850
-  %t852 = call i64 @kern_string_concat(i64 %t847, i64 %t851)
-  %t853 = call i64 @"k.Generator.fail"(i64 %t846, i64 %t852)
-  br label %end.734
-else.733:
-  br label %end.734
-end.734:
-  %t854 = load i64, ptr %slot2
-  %t855 = call i64 @kern_string_literal(ptr @.string.1309, i64 4)
-  %t856 = call i64 @kern_string_compare(i64 %t854, i64 %t855)
-  %t857 = icmp eq i64 %t856, 0
-  %t858 = zext i1 %t857 to i64
-  %t859 = icmp ne i64 %t858, 0
-  br i1 %t859, label %then.860, label %else.861
-then.860:
-  %t863 = load i64, ptr %slot3
-  %t864 = call i64 @kern_list_length(i64 %t863)
-  %t865 = icmp ne i64 %t864, 1
-  %t866 = zext i1 %t865 to i64
-  %t867 = icmp ne i64 %t866, 0
-  br i1 %t867, label %then.868, label %else.869
-then.868:
-  %t871 = load i64, ptr %slot1
-  %t872 = call i64 @kern_string_literal(ptr @.string.1310, i64 21)
-  %t873 = call i64 @"k.Generator.fail"(i64 %t871, i64 %t872)
-  br label %end.870
-else.869:
-  br label %end.870
-end.870:
-  %t874 = load i64, ptr %slot1
-  %t875 = load i64, ptr %slot3
-  %t876 = call i64 @kern_list_get(i64 %t875, i64 0)
-  %t877 = inttoptr i64 %t876 to ptr
-  %t878 = getelementptr { i64, i64 }, ptr %t877, i32 0, i32 1
-  %t879 = load i64, ptr %t878
-  %t880 = call i64 @"k.Generator.expression"(i64 %t874, i64 %t879)
-  store i64 %t880, ptr %slot881
-  %t882 = load i64, ptr %slot1
-  %t883 = call i64 @kern_string_literal(ptr @.string.1311, i64 5)
-  %t884 = load i64, ptr %slot881
-  %t885 = inttoptr i64 %t884 to ptr
-  %t886 = getelementptr { i64, i64 }, ptr %t885, i32 0, i32 1
-  %t887 = load i64, ptr %t886
-  %t888 = call i64 @"k.Generator.check"(i64 %t882, i64 %t883, i64 %t887)
-  %t889 = load i64, ptr %slot881
-  %t890 = inttoptr i64 %t889 to ptr
-  %t891 = getelementptr { i64, i64 }, ptr %t890, i32 0, i32 0
-  %t892 = load i64, ptr %t891
-  %t893 = call i64 @kern_string_literal(ptr @.string.1312, i64 3)
-  %t894 = call i64 @kern_allocate(i64 16)
-  %t895 = inttoptr i64 %t894 to ptr
-  %t896 = getelementptr { i64, i64 }, ptr %t895, i32 0, i32 0
-  store i64 %t892, ptr %t896
-  %t897 = getelementptr { i64, i64 }, ptr %t895, i32 0, i32 1
+  %t741 = load i64, ptr %slot2
+  %t742 = call i64 @kern_string_literal(ptr @.string.1302, i64 10)
+  %t743 = call i64 @kern_string_compare(i64 %t741, i64 %t742)
+  %t744 = icmp eq i64 %t743, 0
+  %t745 = zext i1 %t744 to i64
+  %t746 = icmp ne i64 %t745, 0
+  br i1 %t746, label %then.747, label %else.748
+then.747:
+  %t750 = load i64, ptr %slot1
+  %t751 = load i64, ptr %slot2
+  %t752 = load i64, ptr %slot3
+  %t753 = call i64 @"k.Generator.integer_operands"(i64 %t750, i64 %t751, i64 %t752)
+  store i64 %t753, ptr %slot754
+  %t755 = load i64, ptr %slot1
+  %t756 = call i64 @kern_string_literal(ptr @.string.1303, i64 13)
+  %t757 = load i64, ptr %slot754
+  %t758 = call i64 @kern_list_get(i64 %t757, i64 0)
+  %t759 = call i64 @kern_string_concat(i64 %t756, i64 %t758)
+  %t760 = call i64 @kern_string_literal(ptr @.string.1304, i64 7)
+  %t761 = call i64 @kern_string_concat(i64 %t759, i64 %t760)
+  %t762 = call i64 @"k.Generator.emit"(i64 %t755, i64 %t761)
+  store i64 %t762, ptr %slot763
+  %t764 = load i64, ptr %slot1
+  %t765 = call i64 @kern_string_literal(ptr @.string.1305, i64 10)
+  %t766 = load i64, ptr %slot754
+  %t767 = call i64 @kern_list_get(i64 %t766, i64 1)
+  %t768 = call i64 @kern_string_concat(i64 %t765, i64 %t767)
+  %t769 = call i64 @kern_string_literal(ptr @.string.1306, i64 7)
+  %t770 = call i64 @kern_string_concat(i64 %t768, i64 %t769)
+  %t771 = call i64 @"k.Generator.emit"(i64 %t764, i64 %t770)
+  store i64 %t771, ptr %slot772
+  %t773 = load i64, ptr %slot1
+  %t774 = call i64 @kern_string_literal(ptr @.string.1307, i64 21)
+  %t775 = load i64, ptr %slot772
+  %t776 = call i64 @kern_string_concat(i64 %t774, i64 %t775)
+  %t777 = call i64 @kern_string_literal(ptr @.string.1308, i64 6)
+  %t778 = call i64 @kern_string_concat(i64 %t776, i64 %t777)
+  %t779 = load i64, ptr %slot763
+  %t780 = call i64 @kern_string_concat(i64 %t778, i64 %t779)
+  %t781 = call i64 @"k.Generator.out"(i64 %t773, i64 %t780)
+  %t782 = call i64 @kern_string_literal(ptr @.string.1309, i64 1)
+  %t783 = call i64 @kern_string_literal(ptr @.string.1310, i64 4)
+  %t784 = call i64 @kern_allocate(i64 16)
+  %t785 = inttoptr i64 %t784 to ptr
+  %t786 = getelementptr { i64, i64 }, ptr %t785, i32 0, i32 0
+  store i64 %t782, ptr %t786
+  %t787 = getelementptr { i64, i64 }, ptr %t785, i32 0, i32 1
+  store i64 %t783, ptr %t787
+  ret i64 %t784
+else.748:
+  br label %end.749
+end.749:
+  %t788 = load i64, ptr %slot2
+  %t789 = call i64 @kern_string_literal(ptr @.string.1311, i64 6)
+  %t790 = call i64 @kern_string_compare(i64 %t788, i64 %t789)
+  %t791 = icmp eq i64 %t790, 0
+  %t792 = zext i1 %t791 to i64
+  %t793 = icmp ne i64 %t792, 0
+  br i1 %t793, label %then.794, label %else.795
+then.794:
+  %t797 = load i64, ptr %slot3
+  %t798 = call i64 @kern_list_length(i64 %t797)
+  %t799 = icmp ne i64 %t798, 1
+  %t800 = zext i1 %t799 to i64
+  %t801 = icmp ne i64 %t800, 0
+  br i1 %t801, label %then.802, label %else.803
+then.802:
+  %t805 = load i64, ptr %slot1
+  %t806 = call i64 @kern_string_literal(ptr @.string.1312, i64 23)
+  %t807 = call i64 @"k.Generator.fail"(i64 %t805, i64 %t806)
+  br label %end.804
+else.803:
+  br label %end.804
+end.804:
+  %t808 = load i64, ptr %slot1
+  %t809 = load i64, ptr %slot1
+  %t810 = load i64, ptr %slot3
+  %t811 = call i64 @kern_list_get(i64 %t810, i64 0)
+  %t812 = inttoptr i64 %t811 to ptr
+  %t813 = getelementptr { i64, i64 }, ptr %t812, i32 0, i32 1
+  %t814 = load i64, ptr %t813
+  %t815 = call i64 @"k.Generator.expression"(i64 %t809, i64 %t814)
+  %t816 = call i64 @"k.Generator.detach_value"(i64 %t808, i64 %t815)
+  ret i64 %t816
+else.795:
+  br label %end.796
+end.796:
+  %t817 = load i64, ptr %slot2
+  %t818 = call i64 @kern_string_literal(ptr @.string.1313, i64 6)
+  %t819 = call i64 @kern_string_compare(i64 %t817, i64 %t818)
+  %t820 = icmp eq i64 %t819, 0
+  %t821 = zext i1 %t820 to i64
+  %t822 = icmp ne i64 %t821, 0
+  br i1 %t822, label %then.823, label %else.824
+then.823:
+  %t826 = load i64, ptr %slot3
+  %t827 = call i64 @kern_list_length(i64 %t826)
+  %t828 = icmp ne i64 %t827, 1
+  %t829 = zext i1 %t828 to i64
+  %t830 = icmp ne i64 %t829, 0
+  br i1 %t830, label %then.831, label %else.832
+then.831:
+  %t834 = load i64, ptr %slot1
+  %t835 = call i64 @kern_string_literal(ptr @.string.1314, i64 23)
+  %t836 = call i64 @"k.Generator.fail"(i64 %t834, i64 %t835)
+  br label %end.833
+else.832:
+  br label %end.833
+end.833:
+  %t837 = load i64, ptr %slot1
+  %t838 = load i64, ptr %slot1
+  %t839 = load i64, ptr %slot3
+  %t840 = call i64 @kern_list_get(i64 %t839, i64 0)
+  %t841 = inttoptr i64 %t840 to ptr
+  %t842 = getelementptr { i64, i64 }, ptr %t841, i32 0, i32 1
+  %t843 = load i64, ptr %t842
+  %t844 = call i64 @"k.Generator.expression"(i64 %t838, i64 %t843)
+  %t845 = call i64 @"k.Generator.detach_value"(i64 %t837, i64 %t844)
+  store i64 %t845, ptr %slot846
+  %t847 = load i64, ptr %slot846
+  %t848 = inttoptr i64 %t847 to ptr
+  %t849 = getelementptr { i64, i64 }, ptr %t848, i32 0, i32 1
+  %t850 = load i64, ptr %t849
+  %t851 = call i64 @kern_string_literal(ptr @.string.1315, i64 3)
+  %t852 = call i64 @kern_string_compare(i64 %t850, i64 %t851)
+  %t853 = icmp eq i64 %t852, 0
+  %t854 = zext i1 %t853 to i64
+  %t855 = icmp ne i64 %t854, 0
+  br i1 %t855, label %then.856, label %else.857
+then.856:
+  %t859 = load i64, ptr %slot1
+  %t860 = call i64 @kern_string_literal(ptr @.string.1316, i64 20)
+  %t861 = call i64 @kern_list_new()
+  %t862 = load i64, ptr %slot846
+  %t863 = inttoptr i64 %t862 to ptr
+  %t864 = getelementptr { i64, i64 }, ptr %t863, i32 0, i32 0
+  %t865 = load i64, ptr %t864
+  call void @kern_list_append(i64 %t861, i64 %t865)
+  %t866 = call i64 @"k.Generator.call"(i64 %t859, i64 %t860, i64 %t861)
+  %t867 = call i64 @kern_string_literal(ptr @.string.1317, i64 6)
+  %t868 = call i64 @kern_allocate(i64 16)
+  %t869 = inttoptr i64 %t868 to ptr
+  %t870 = getelementptr { i64, i64 }, ptr %t869, i32 0, i32 0
+  store i64 %t866, ptr %t870
+  %t871 = getelementptr { i64, i64 }, ptr %t869, i32 0, i32 1
+  store i64 %t867, ptr %t871
+  ret i64 %t868
+else.857:
+  br label %end.858
+end.858:
+  %t872 = load i64, ptr %slot846
+  %t873 = inttoptr i64 %t872 to ptr
+  %t874 = getelementptr { i64, i64 }, ptr %t873, i32 0, i32 1
+  %t875 = load i64, ptr %t874
+  %t876 = call i64 @kern_string_literal(ptr @.string.1318, i64 5)
+  %t877 = call i64 @kern_string_compare(i64 %t875, i64 %t876)
+  %t878 = icmp eq i64 %t877, 0
+  %t879 = zext i1 %t878 to i64
+  %t880 = icmp ne i64 %t879, 0
+  br i1 %t880, label %then.881, label %else.882
+then.881:
+  %t884 = load i64, ptr %slot1
+  %t885 = call i64 @kern_string_literal(ptr @.string.1319, i64 22)
+  %t886 = call i64 @kern_list_new()
+  %t887 = load i64, ptr %slot1
+  %t888 = load i64, ptr %slot846
+  %t889 = inttoptr i64 %t888 to ptr
+  %t890 = getelementptr { i64, i64 }, ptr %t889, i32 0, i32 0
+  %t891 = load i64, ptr %t890
+  %t892 = call i64 @"k.Generator.as_double_bits"(i64 %t887, i64 %t891)
+  call void @kern_list_append(i64 %t886, i64 %t892)
+  %t893 = call i64 @"k.Generator.call"(i64 %t884, i64 %t885, i64 %t886)
+  %t894 = call i64 @kern_string_literal(ptr @.string.1320, i64 6)
+  %t895 = call i64 @kern_allocate(i64 16)
+  %t896 = inttoptr i64 %t895 to ptr
+  %t897 = getelementptr { i64, i64 }, ptr %t896, i32 0, i32 0
   store i64 %t893, ptr %t897
-  ret i64 %t894
-else.861:
-  br label %end.862
-end.862:
-  %t898 = load i64, ptr %slot2
-  %t899 = call i64 @kern_string_literal(ptr @.string.1313, i64 9)
-  %t900 = call i64 @kern_string_compare(i64 %t898, i64 %t899)
-  %t901 = icmp eq i64 %t900, 0
-  %t902 = zext i1 %t901 to i64
-  %t903 = icmp ne i64 %t902, 0
-  br i1 %t903, label %then.904, label %else.905
-then.904:
-  %t907 = load i64, ptr %slot3
-  %t908 = call i64 @kern_list_length(i64 %t907)
-  %t909 = icmp ne i64 %t908, 1
-  %t910 = zext i1 %t909 to i64
-  %t911 = icmp ne i64 %t910, 0
-  br i1 %t911, label %then.912, label %else.913
-then.912:
-  %t915 = load i64, ptr %slot1
-  %t916 = call i64 @kern_string_literal(ptr @.string.1314, i64 26)
-  %t917 = call i64 @"k.Generator.fail"(i64 %t915, i64 %t916)
-  br label %end.914
-else.913:
-  br label %end.914
-end.914:
-  %t918 = load i64, ptr %slot1
-  %t919 = load i64, ptr %slot3
-  %t920 = call i64 @kern_list_get(i64 %t919, i64 0)
+  %t898 = getelementptr { i64, i64 }, ptr %t896, i32 0, i32 1
+  store i64 %t894, ptr %t898
+  ret i64 %t895
+else.882:
+  br label %end.883
+end.883:
+  %t899 = load i64, ptr %slot846
+  %t900 = inttoptr i64 %t899 to ptr
+  %t901 = getelementptr { i64, i64 }, ptr %t900, i32 0, i32 1
+  %t902 = load i64, ptr %t901
+  %t903 = call i64 @kern_string_literal(ptr @.string.1321, i64 4)
+  %t904 = call i64 @kern_string_compare(i64 %t902, i64 %t903)
+  %t905 = icmp eq i64 %t904, 0
+  %t906 = zext i1 %t905 to i64
+  %t907 = icmp ne i64 %t906, 0
+  br i1 %t907, label %then.908, label %else.909
+then.908:
+  %t911 = load i64, ptr %slot1
+  %t912 = call i64 @kern_string_literal(ptr @.string.1322, i64 21)
+  %t913 = call i64 @kern_list_new()
+  %t914 = load i64, ptr %slot846
+  %t915 = inttoptr i64 %t914 to ptr
+  %t916 = getelementptr { i64, i64 }, ptr %t915, i32 0, i32 0
+  %t917 = load i64, ptr %t916
+  call void @kern_list_append(i64 %t913, i64 %t917)
+  %t918 = call i64 @"k.Generator.call"(i64 %t911, i64 %t912, i64 %t913)
+  %t919 = call i64 @kern_string_literal(ptr @.string.1323, i64 6)
+  %t920 = call i64 @kern_allocate(i64 16)
   %t921 = inttoptr i64 %t920 to ptr
-  %t922 = getelementptr { i64, i64 }, ptr %t921, i32 0, i32 1
-  %t923 = load i64, ptr %t922
-  %t924 = call i64 @"k.Generator.expression"(i64 %t918, i64 %t923)
-  store i64 %t924, ptr %slot925
-  %t926 = load i64, ptr %slot1
-  %t927 = call i64 @kern_string_literal(ptr @.string.1315, i64 6)
-  %t928 = load i64, ptr %slot925
-  %t929 = inttoptr i64 %t928 to ptr
-  %t930 = getelementptr { i64, i64 }, ptr %t929, i32 0, i32 1
-  %t931 = load i64, ptr %t930
-  %t932 = call i64 @"k.Generator.check"(i64 %t926, i64 %t927, i64 %t931)
-  %t933 = load i64, ptr %slot1
-  %t934 = call i64 @kern_string_literal(ptr @.string.1316, i64 14)
-  %t935 = call i64 @kern_list_new()
-  %t936 = load i64, ptr %slot925
-  %t937 = inttoptr i64 %t936 to ptr
-  %t938 = getelementptr { i64, i64 }, ptr %t937, i32 0, i32 0
-  %t939 = load i64, ptr %t938
-  call void @kern_list_append(i64 %t935, i64 %t939)
-  %t940 = call i64 @"k.Generator.call"(i64 %t933, i64 %t934, i64 %t935)
-  store i64 %t940, ptr %slot941
-  %t942 = load i64, ptr %slot1
-  %t943 = call i64 @kern_string_literal(ptr @.string.1317, i64 12)
-  %t944 = load i64, ptr %slot941
-  %t945 = call i64 @kern_string_concat(i64 %t943, i64 %t944)
-  %t946 = call i64 @kern_string_literal(ptr @.string.1318, i64 3)
-  %t947 = call i64 @kern_string_concat(i64 %t945, i64 %t946)
-  %t948 = call i64 @"k.Generator.emit"(i64 %t942, i64 %t947)
-  store i64 %t948, ptr %slot949
-  %t950 = load i64, ptr %slot1
-  %t951 = call i64 @kern_string_literal(ptr @.string.1319, i64 8)
-  %t952 = load i64, ptr %slot949
-  %t953 = call i64 @kern_string_concat(i64 %t951, i64 %t952)
-  %t954 = call i64 @kern_string_literal(ptr @.string.1320, i64 7)
-  %t955 = call i64 @kern_string_concat(i64 %t953, i64 %t954)
-  %t956 = call i64 @"k.Generator.emit"(i64 %t950, i64 %t955)
-  store i64 %t956, ptr %slot957
-  %t958 = load i64, ptr %slot1
-  %t959 = call i64 @"k.Generator.allocate_words"(i64 %t958, i64 2)
-  store i64 %t959, ptr %slot960
-  %t961 = load i64, ptr %slot1
-  %t962 = load i64, ptr %slot960
-  %t963 = call i64 @"k.Generator.pointer"(i64 %t961, i64 %t962)
-  store i64 %t963, ptr %slot964
+  %t922 = getelementptr { i64, i64 }, ptr %t921, i32 0, i32 0
+  store i64 %t918, ptr %t922
+  %t923 = getelementptr { i64, i64 }, ptr %t921, i32 0, i32 1
+  store i64 %t919, ptr %t923
+  ret i64 %t920
+else.909:
+  br label %end.910
+end.910:
+  %t924 = load i64, ptr %slot846
+  %t925 = inttoptr i64 %t924 to ptr
+  %t926 = getelementptr { i64, i64 }, ptr %t925, i32 0, i32 1
+  %t927 = load i64, ptr %t926
+  %t928 = call i64 @kern_string_literal(ptr @.string.1324, i64 6)
+  %t929 = call i64 @kern_string_compare(i64 %t927, i64 %t928)
+  %t930 = icmp eq i64 %t929, 0
+  %t931 = zext i1 %t930 to i64
+  %t932 = icmp ne i64 %t931, 0
+  br i1 %t932, label %then.933, label %else.934
+then.933:
+  %t936 = load i64, ptr %slot846
+  ret i64 %t936
+else.934:
+  br label %end.935
+end.935:
+  %t937 = load i64, ptr %slot1
+  %t938 = call i64 @kern_string_literal(ptr @.string.1325, i64 26)
+  %t939 = load i64, ptr %slot846
+  %t940 = inttoptr i64 %t939 to ptr
+  %t941 = getelementptr { i64, i64 }, ptr %t940, i32 0, i32 1
+  %t942 = load i64, ptr %t941
+  %t943 = call i64 @kern_string_concat(i64 %t938, i64 %t942)
+  %t944 = call i64 @"k.Generator.fail"(i64 %t937, i64 %t943)
+  br label %end.825
+else.824:
+  br label %end.825
+end.825:
+  %t945 = load i64, ptr %slot2
+  %t946 = call i64 @kern_string_literal(ptr @.string.1326, i64 4)
+  %t947 = call i64 @kern_string_compare(i64 %t945, i64 %t946)
+  %t948 = icmp eq i64 %t947, 0
+  %t949 = zext i1 %t948 to i64
+  %t950 = icmp ne i64 %t949, 0
+  br i1 %t950, label %then.951, label %else.952
+then.951:
+  %t954 = load i64, ptr %slot3
+  %t955 = call i64 @kern_list_length(i64 %t954)
+  %t956 = icmp ne i64 %t955, 1
+  %t957 = zext i1 %t956 to i64
+  %t958 = icmp ne i64 %t957, 0
+  br i1 %t958, label %then.959, label %else.960
+then.959:
+  %t962 = load i64, ptr %slot1
+  %t963 = call i64 @kern_string_literal(ptr @.string.1327, i64 21)
+  %t964 = call i64 @"k.Generator.fail"(i64 %t962, i64 %t963)
+  br label %end.961
+else.960:
+  br label %end.961
+end.961:
   %t965 = load i64, ptr %slot1
-  %t966 = call i64 @kern_string_literal(ptr @.string.1321, i64 3)
-  %t967 = load i64, ptr %slot957
-  %t968 = load i64, ptr %slot964
-  %t969 = call i64 @"k.Generator.store"(i64 %t965, i64 %t966, i64 %t967, i64 %t968)
-  %t970 = load i64, ptr %slot1
-  %t971 = call i64 @kern_string_literal(ptr @.string.1322, i64 3)
-  %t972 = load i64, ptr %slot941
+  %t966 = load i64, ptr %slot3
+  %t967 = call i64 @kern_list_get(i64 %t966, i64 0)
+  %t968 = inttoptr i64 %t967 to ptr
+  %t969 = getelementptr { i64, i64 }, ptr %t968, i32 0, i32 1
+  %t970 = load i64, ptr %t969
+  %t971 = call i64 @"k.Generator.expression"(i64 %t965, i64 %t970)
+  store i64 %t971, ptr %slot972
   %t973 = load i64, ptr %slot1
-  %t974 = call i64 @kern_string_literal(ptr @.string.1323, i64 12)
-  %t975 = load i64, ptr %slot964
-  %t976 = call i64 @"k.Generator.member_address"(i64 %t973, i64 %t974, i64 %t975, i64 1)
-  %t977 = call i64 @"k.Generator.store"(i64 %t970, i64 %t971, i64 %t972, i64 %t976)
-  %t978 = load i64, ptr %slot960
-  %t979 = call i64 @kern_string_literal(ptr @.string.1324, i64 16)
-  %t980 = call i64 @kern_allocate(i64 16)
+  %t974 = call i64 @kern_string_literal(ptr @.string.1328, i64 5)
+  %t975 = load i64, ptr %slot972
+  %t976 = inttoptr i64 %t975 to ptr
+  %t977 = getelementptr { i64, i64 }, ptr %t976, i32 0, i32 1
+  %t978 = load i64, ptr %t977
+  %t979 = call i64 @"k.Generator.check"(i64 %t973, i64 %t974, i64 %t978)
+  %t980 = load i64, ptr %slot972
   %t981 = inttoptr i64 %t980 to ptr
   %t982 = getelementptr { i64, i64 }, ptr %t981, i32 0, i32 0
-  store i64 %t978, ptr %t982
-  %t983 = getelementptr { i64, i64 }, ptr %t981, i32 0, i32 1
-  store i64 %t979, ptr %t983
-  ret i64 %t980
-else.905:
-  br label %end.906
-end.906:
-  %t984 = load i64, ptr %slot2
-  %t985 = call i64 @kern_string_literal(ptr @.string.1325, i64 4)
-  %t986 = call i64 @kern_string_compare(i64 %t984, i64 %t985)
-  %t987 = icmp eq i64 %t986, 0
-  %t988 = zext i1 %t987 to i64
-  %t989 = icmp ne i64 %t988, 0
-  br i1 %t989, label %then.990, label %else.991
-then.990:
-  %t993 = load i64, ptr %slot1
-  %t994 = call i64 @kern_string_literal(ptr @.string.1326, i64 13)
-  %t995 = call i64 @kern_list_new()
-  %t996 = call i64 @"k.Generator.call"(i64 %t993, i64 %t994, i64 %t995)
-  store i64 %t996, ptr %slot997
-  %t998 = call i64 @kern_string_literal(ptr @.string.1327, i64 1)
-  store i64 %t998, ptr %slot999
-  %t1001 = load i64, ptr %slot3
-  store i64 0, ptr %slot1000
-  %t1002 = call i64 @kern_list_length(i64 %t1001)
-  br label %for.1003
-for.1003:
-  %t1007 = load i64, ptr %slot1000
-  %t1008 = icmp slt i64 %t1007, %t1002
-  br i1 %t1008, label %body.1004, label %done.1006
-body.1004:
-  %t1009 = call i64 @kern_list_get(i64 %t1001, i64 %t1007)
-  store i64 %t1009, ptr %slot1010
-  %t1011 = load i64, ptr %slot1
-  %t1012 = load i64, ptr %slot1010
-  %t1013 = inttoptr i64 %t1012 to ptr
-  %t1014 = getelementptr { i64, i64 }, ptr %t1013, i32 0, i32 1
-  %t1015 = load i64, ptr %t1014
-  %t1016 = call i64 @"k.Generator.expression"(i64 %t1011, i64 %t1015)
-  store i64 %t1016, ptr %slot1017
-  %t1018 = load i64, ptr %slot1
-  %t1019 = load i64, ptr %slot999
-  %t1020 = load i64, ptr %slot1017
-  %t1021 = inttoptr i64 %t1020 to ptr
-  %t1022 = getelementptr { i64, i64 }, ptr %t1021, i32 0, i32 1
-  %t1023 = load i64, ptr %t1022
-  %t1024 = call i64 @"k.Generator.check"(i64 %t1018, i64 %t1019, i64 %t1023)
-  store i64 %t1024, ptr %slot999
-  %t1025 = load i64, ptr %slot1
-  %t1026 = call i64 @kern_string_literal(ptr @.string.1328, i64 16)
-  %t1027 = call i64 @kern_list_new()
-  %t1028 = load i64, ptr %slot997
-  call void @kern_list_append(i64 %t1027, i64 %t1028)
-  %t1029 = load i64, ptr %slot1
-  %t1030 = load i64, ptr %slot1017
-  %t1031 = call i64 @"k.Generator.box"(i64 %t1029, i64 %t1030)
-  call void @kern_list_append(i64 %t1027, i64 %t1031)
-  %t1032 = call i64 @"k.Generator.call"(i64 %t1025, i64 %t1026, i64 %t1027)
-  br label %step.1005
-step.1005:
-  %t1033 = load i64, ptr %slot1000
-  %t1034 = add i64 %t1033, 1
-  store i64 %t1034, ptr %slot1000
-  br label %for.1003
-done.1006:
-  %t1035 = load i64, ptr %slot997
-  %t1036 = call i64 @kern_string_literal(ptr @.string.1329, i64 5)
-  %t1037 = load i64, ptr %slot999
+  %t983 = load i64, ptr %t982
+  %t984 = call i64 @kern_string_literal(ptr @.string.1329, i64 3)
+  %t985 = call i64 @kern_allocate(i64 16)
+  %t986 = inttoptr i64 %t985 to ptr
+  %t987 = getelementptr { i64, i64 }, ptr %t986, i32 0, i32 0
+  store i64 %t983, ptr %t987
+  %t988 = getelementptr { i64, i64 }, ptr %t986, i32 0, i32 1
+  store i64 %t984, ptr %t988
+  ret i64 %t985
+else.952:
+  br label %end.953
+end.953:
+  %t989 = load i64, ptr %slot2
+  %t990 = call i64 @kern_string_literal(ptr @.string.1330, i64 9)
+  %t991 = call i64 @kern_string_compare(i64 %t989, i64 %t990)
+  %t992 = icmp eq i64 %t991, 0
+  %t993 = zext i1 %t992 to i64
+  %t994 = icmp ne i64 %t993, 0
+  br i1 %t994, label %then.995, label %else.996
+then.995:
+  %t998 = load i64, ptr %slot3
+  %t999 = call i64 @kern_list_length(i64 %t998)
+  %t1000 = icmp ne i64 %t999, 1
+  %t1001 = zext i1 %t1000 to i64
+  %t1002 = icmp ne i64 %t1001, 0
+  br i1 %t1002, label %then.1003, label %else.1004
+then.1003:
+  %t1006 = load i64, ptr %slot1
+  %t1007 = call i64 @kern_string_literal(ptr @.string.1331, i64 26)
+  %t1008 = call i64 @"k.Generator.fail"(i64 %t1006, i64 %t1007)
+  br label %end.1005
+else.1004:
+  br label %end.1005
+end.1005:
+  %t1009 = load i64, ptr %slot1
+  %t1010 = load i64, ptr %slot3
+  %t1011 = call i64 @kern_list_get(i64 %t1010, i64 0)
+  %t1012 = inttoptr i64 %t1011 to ptr
+  %t1013 = getelementptr { i64, i64 }, ptr %t1012, i32 0, i32 1
+  %t1014 = load i64, ptr %t1013
+  %t1015 = call i64 @"k.Generator.expression"(i64 %t1009, i64 %t1014)
+  store i64 %t1015, ptr %slot1016
+  %t1017 = load i64, ptr %slot1
+  %t1018 = call i64 @kern_string_literal(ptr @.string.1332, i64 6)
+  %t1019 = load i64, ptr %slot1016
+  %t1020 = inttoptr i64 %t1019 to ptr
+  %t1021 = getelementptr { i64, i64 }, ptr %t1020, i32 0, i32 1
+  %t1022 = load i64, ptr %t1021
+  %t1023 = call i64 @"k.Generator.check"(i64 %t1017, i64 %t1018, i64 %t1022)
+  %t1024 = load i64, ptr %slot1
+  %t1025 = call i64 @kern_string_literal(ptr @.string.1333, i64 14)
+  %t1026 = call i64 @kern_list_new()
+  %t1027 = load i64, ptr %slot1016
+  %t1028 = inttoptr i64 %t1027 to ptr
+  %t1029 = getelementptr { i64, i64 }, ptr %t1028, i32 0, i32 0
+  %t1030 = load i64, ptr %t1029
+  call void @kern_list_append(i64 %t1026, i64 %t1030)
+  %t1031 = call i64 @"k.Generator.call"(i64 %t1024, i64 %t1025, i64 %t1026)
+  store i64 %t1031, ptr %slot1032
+  %t1033 = load i64, ptr %slot1
+  %t1034 = call i64 @kern_string_literal(ptr @.string.1334, i64 12)
+  %t1035 = load i64, ptr %slot1032
+  %t1036 = call i64 @kern_string_concat(i64 %t1034, i64 %t1035)
+  %t1037 = call i64 @kern_string_literal(ptr @.string.1335, i64 3)
   %t1038 = call i64 @kern_string_concat(i64 %t1036, i64 %t1037)
-  %t1039 = call i64 @kern_string_literal(ptr @.string.1330, i64 1)
-  %t1040 = call i64 @kern_string_concat(i64 %t1038, i64 %t1039)
-  %t1041 = call i64 @kern_allocate(i64 16)
-  %t1042 = inttoptr i64 %t1041 to ptr
-  %t1043 = getelementptr { i64, i64 }, ptr %t1042, i32 0, i32 0
-  store i64 %t1035, ptr %t1043
-  %t1044 = getelementptr { i64, i64 }, ptr %t1042, i32 0, i32 1
-  store i64 %t1040, ptr %t1044
-  ret i64 %t1041
-else.991:
-  br label %end.992
-end.992:
-  %t1045 = load i64, ptr %slot1
-  %t1046 = call i64 @kern_string_literal(ptr @.string.1331, i64 17)
-  %t1047 = load i64, ptr %slot2
-  %t1048 = call i64 @kern_string_concat(i64 %t1046, i64 %t1047)
-  %t1049 = call i64 @"k.Generator.fail"(i64 %t1045, i64 %t1048)
-  %t1050 = call i64 @kern_string_literal(ptr @.string.1332, i64 1)
-  %t1051 = call i64 @kern_string_literal(ptr @.string.1333, i64 4)
-  %t1052 = call i64 @kern_allocate(i64 16)
-  %t1053 = inttoptr i64 %t1052 to ptr
-  %t1054 = getelementptr { i64, i64 }, ptr %t1053, i32 0, i32 0
-  store i64 %t1050, ptr %t1054
-  %t1055 = getelementptr { i64, i64 }, ptr %t1053, i32 0, i32 1
-  store i64 %t1051, ptr %t1055
-  ret i64 %t1052
+  %t1039 = call i64 @"k.Generator.emit"(i64 %t1033, i64 %t1038)
+  store i64 %t1039, ptr %slot1040
+  %t1041 = load i64, ptr %slot1
+  %t1042 = call i64 @kern_string_literal(ptr @.string.1336, i64 8)
+  %t1043 = load i64, ptr %slot1040
+  %t1044 = call i64 @kern_string_concat(i64 %t1042, i64 %t1043)
+  %t1045 = call i64 @kern_string_literal(ptr @.string.1337, i64 7)
+  %t1046 = call i64 @kern_string_concat(i64 %t1044, i64 %t1045)
+  %t1047 = call i64 @"k.Generator.emit"(i64 %t1041, i64 %t1046)
+  store i64 %t1047, ptr %slot1048
+  %t1049 = load i64, ptr %slot1
+  %t1050 = call i64 @"k.Generator.allocate_words"(i64 %t1049, i64 2)
+  store i64 %t1050, ptr %slot1051
+  %t1052 = load i64, ptr %slot1
+  %t1053 = load i64, ptr %slot1051
+  %t1054 = call i64 @"k.Generator.pointer"(i64 %t1052, i64 %t1053)
+  store i64 %t1054, ptr %slot1055
+  %t1056 = load i64, ptr %slot1
+  %t1057 = call i64 @kern_string_literal(ptr @.string.1338, i64 3)
+  %t1058 = load i64, ptr %slot1048
+  %t1059 = load i64, ptr %slot1055
+  %t1060 = call i64 @"k.Generator.store"(i64 %t1056, i64 %t1057, i64 %t1058, i64 %t1059)
+  %t1061 = load i64, ptr %slot1
+  %t1062 = call i64 @kern_string_literal(ptr @.string.1339, i64 3)
+  %t1063 = load i64, ptr %slot1032
+  %t1064 = load i64, ptr %slot1
+  %t1065 = call i64 @kern_string_literal(ptr @.string.1340, i64 12)
+  %t1066 = load i64, ptr %slot1055
+  %t1067 = call i64 @"k.Generator.member_address"(i64 %t1064, i64 %t1065, i64 %t1066, i64 1)
+  %t1068 = call i64 @"k.Generator.store"(i64 %t1061, i64 %t1062, i64 %t1063, i64 %t1067)
+  %t1069 = load i64, ptr %slot1051
+  %t1070 = call i64 @kern_string_literal(ptr @.string.1341, i64 16)
+  %t1071 = call i64 @kern_allocate(i64 16)
+  %t1072 = inttoptr i64 %t1071 to ptr
+  %t1073 = getelementptr { i64, i64 }, ptr %t1072, i32 0, i32 0
+  store i64 %t1069, ptr %t1073
+  %t1074 = getelementptr { i64, i64 }, ptr %t1072, i32 0, i32 1
+  store i64 %t1070, ptr %t1074
+  ret i64 %t1071
+else.996:
+  br label %end.997
+end.997:
+  %t1075 = load i64, ptr %slot2
+  %t1076 = call i64 @kern_string_literal(ptr @.string.1342, i64 4)
+  %t1077 = call i64 @kern_string_compare(i64 %t1075, i64 %t1076)
+  %t1078 = icmp eq i64 %t1077, 0
+  %t1079 = zext i1 %t1078 to i64
+  %t1080 = icmp ne i64 %t1079, 0
+  br i1 %t1080, label %then.1081, label %else.1082
+then.1081:
+  %t1084 = load i64, ptr %slot1
+  %t1085 = call i64 @kern_string_literal(ptr @.string.1343, i64 13)
+  %t1086 = call i64 @kern_list_new()
+  %t1087 = call i64 @"k.Generator.call"(i64 %t1084, i64 %t1085, i64 %t1086)
+  store i64 %t1087, ptr %slot1088
+  %t1089 = call i64 @kern_string_literal(ptr @.string.1344, i64 1)
+  store i64 %t1089, ptr %slot1090
+  %t1092 = load i64, ptr %slot3
+  store i64 0, ptr %slot1091
+  %t1093 = call i64 @kern_list_length(i64 %t1092)
+  br label %for.1094
+for.1094:
+  %t1098 = load i64, ptr %slot1091
+  %t1099 = icmp slt i64 %t1098, %t1093
+  br i1 %t1099, label %body.1095, label %done.1097
+body.1095:
+  %t1100 = call i64 @kern_list_get(i64 %t1092, i64 %t1098)
+  store i64 %t1100, ptr %slot1101
+  %t1102 = load i64, ptr %slot1
+  %t1103 = load i64, ptr %slot1101
+  %t1104 = inttoptr i64 %t1103 to ptr
+  %t1105 = getelementptr { i64, i64 }, ptr %t1104, i32 0, i32 1
+  %t1106 = load i64, ptr %t1105
+  %t1107 = call i64 @"k.Generator.expression"(i64 %t1102, i64 %t1106)
+  store i64 %t1107, ptr %slot1108
+  %t1109 = load i64, ptr %slot1
+  %t1110 = load i64, ptr %slot1090
+  %t1111 = load i64, ptr %slot1108
+  %t1112 = inttoptr i64 %t1111 to ptr
+  %t1113 = getelementptr { i64, i64 }, ptr %t1112, i32 0, i32 1
+  %t1114 = load i64, ptr %t1113
+  %t1115 = call i64 @"k.Generator.check"(i64 %t1109, i64 %t1110, i64 %t1114)
+  store i64 %t1115, ptr %slot1090
+  %t1116 = load i64, ptr %slot1
+  %t1117 = call i64 @kern_string_literal(ptr @.string.1345, i64 16)
+  %t1118 = call i64 @kern_list_new()
+  %t1119 = load i64, ptr %slot1088
+  call void @kern_list_append(i64 %t1118, i64 %t1119)
+  %t1120 = load i64, ptr %slot1
+  %t1121 = load i64, ptr %slot1108
+  %t1122 = call i64 @"k.Generator.box"(i64 %t1120, i64 %t1121)
+  call void @kern_list_append(i64 %t1118, i64 %t1122)
+  %t1123 = call i64 @"k.Generator.call"(i64 %t1116, i64 %t1117, i64 %t1118)
+  br label %step.1096
+step.1096:
+  %t1124 = load i64, ptr %slot1091
+  %t1125 = add i64 %t1124, 1
+  store i64 %t1125, ptr %slot1091
+  br label %for.1094
+done.1097:
+  %t1126 = load i64, ptr %slot1088
+  %t1127 = call i64 @kern_string_literal(ptr @.string.1346, i64 5)
+  %t1128 = load i64, ptr %slot1090
+  %t1129 = call i64 @kern_string_concat(i64 %t1127, i64 %t1128)
+  %t1130 = call i64 @kern_string_literal(ptr @.string.1347, i64 1)
+  %t1131 = call i64 @kern_string_concat(i64 %t1129, i64 %t1130)
+  %t1132 = call i64 @kern_allocate(i64 16)
+  %t1133 = inttoptr i64 %t1132 to ptr
+  %t1134 = getelementptr { i64, i64 }, ptr %t1133, i32 0, i32 0
+  store i64 %t1126, ptr %t1134
+  %t1135 = getelementptr { i64, i64 }, ptr %t1133, i32 0, i32 1
+  store i64 %t1131, ptr %t1135
+  ret i64 %t1132
+else.1082:
+  br label %end.1083
+end.1083:
+  %t1136 = load i64, ptr %slot1
+  %t1137 = call i64 @kern_string_literal(ptr @.string.1348, i64 17)
+  %t1138 = load i64, ptr %slot2
+  %t1139 = call i64 @kern_string_concat(i64 %t1137, i64 %t1138)
+  %t1140 = call i64 @"k.Generator.fail"(i64 %t1136, i64 %t1139)
+  %t1141 = call i64 @kern_string_literal(ptr @.string.1349, i64 1)
+  %t1142 = call i64 @kern_string_literal(ptr @.string.1350, i64 4)
+  %t1143 = call i64 @kern_allocate(i64 16)
+  %t1144 = inttoptr i64 %t1143 to ptr
+  %t1145 = getelementptr { i64, i64 }, ptr %t1144, i32 0, i32 0
+  store i64 %t1141, ptr %t1145
+  %t1146 = getelementptr { i64, i64 }, ptr %t1144, i32 0, i32 1
+  store i64 %t1142, ptr %t1146
+  ret i64 %t1143
 }
 
 define internal i64 @"k.Generator.method_signature"(i64 %p0, i64 %p1, i64 %p2) {
@@ -22458,7 +22582,7 @@ then.41:
   %t51 = inttoptr i64 %t50 to ptr
   %t52 = getelementptr { i64, i64 }, ptr %t51, i32 0, i32 0
   %t53 = load i64, ptr %t52
-  %t54 = call i64 @kern_string_literal(ptr @.string.1334, i64 1)
+  %t54 = call i64 @kern_string_literal(ptr @.string.1351, i64 1)
   %t55 = load i64, ptr %slot47
   %t56 = inttoptr i64 %t55 to ptr
   %t57 = getelementptr { i64, i64 }, ptr %t56, i32 0, i32 1
@@ -22484,7 +22608,7 @@ next.26:
 case.67:
   br label %matched.22
 next.68:
-  %t70 = call i64 @kern_string_literal(ptr @.string.1335, i64 15)
+  %t70 = call i64 @kern_string_literal(ptr @.string.1352, i64 15)
   call void @kern_panic(i64 %t70)
   unreachable
 matched.22:
@@ -22544,7 +22668,7 @@ present.100:
 then.118:
   %t121 = load i64, ptr %slot1
   %t122 = load i64, ptr %slot3
-  %t123 = call i64 @kern_string_literal(ptr @.string.1336, i64 56)
+  %t123 = call i64 @kern_string_literal(ptr @.string.1353, i64 56)
   %t124 = call i64 @kern_string_concat(i64 %t122, i64 %t123)
   %t125 = call i64 @"k.Generator.fail"(i64 %t121, i64 %t124)
   br label %end.120
@@ -22613,7 +22737,7 @@ step.147:
   br label %for.145
 done.148:
   %t175 = load i64, ptr %slot79
-  %t176 = call i64 @kern_string_literal(ptr @.string.1337, i64 6)
+  %t176 = call i64 @kern_string_literal(ptr @.string.1354, i64 6)
   %t177 = call i64 @kern_string_compare(i64 %t175, i64 %t176)
   %t178 = icmp eq i64 %t177, 0
   %t179 = zext i1 %t178 to i64
@@ -22622,7 +22746,7 @@ done.148:
   br i1 %t180, label %right.181, label %logic.182
 right.181:
   %t183 = load i64, ptr %slot3
-  %t184 = call i64 @kern_string_literal(ptr @.string.1338, i64 4)
+  %t184 = call i64 @kern_string_literal(ptr @.string.1355, i64 4)
   %t185 = call i64 @kern_string_compare(i64 %t183, i64 %t184)
   %t186 = icmp eq i64 %t185, 0
   %t187 = zext i1 %t186 to i64
@@ -22638,15 +22762,15 @@ then.190:
   %t195 = load i64, ptr %slot139
   %t196 = call i64 @"k.Generator.arity"(i64 %t193, i64 %t194, i64 %t195, i64 1)
   %t197 = load i64, ptr %slot1
-  %t198 = call i64 @kern_string_literal(ptr @.string.1339, i64 3)
+  %t198 = call i64 @kern_string_literal(ptr @.string.1356, i64 3)
   %t199 = load i64, ptr %slot139
   %t200 = call i64 @kern_list_get(i64 %t199, i64 0)
   %t201 = call i64 @"k.Generator.check"(i64 %t197, i64 %t198, i64 %t200)
   %t202 = load i64, ptr %slot1
-  %t203 = call i64 @kern_string_literal(ptr @.string.1340, i64 16)
+  %t203 = call i64 @kern_string_literal(ptr @.string.1357, i64 16)
   %t204 = load i64, ptr %slot137
   %t205 = call i64 @"k.Generator.call"(i64 %t202, i64 %t203, i64 %t204)
-  %t206 = call i64 @kern_string_literal(ptr @.string.1341, i64 3)
+  %t206 = call i64 @kern_string_literal(ptr @.string.1358, i64 3)
   %t207 = call i64 @kern_allocate(i64 16)
   %t208 = inttoptr i64 %t207 to ptr
   %t209 = getelementptr { i64, i64 }, ptr %t208, i32 0, i32 0
@@ -22658,7 +22782,7 @@ else.191:
   br label %end.192
 end.192:
   %t212 = load i64, ptr %slot79
-  %t213 = call i64 @kern_string_literal(ptr @.string.1342, i64 6)
+  %t213 = call i64 @kern_string_literal(ptr @.string.1359, i64 6)
   %t214 = call i64 @kern_string_compare(i64 %t212, i64 %t213)
   %t215 = icmp eq i64 %t214, 0
   %t216 = zext i1 %t215 to i64
@@ -22667,7 +22791,7 @@ end.192:
   br i1 %t217, label %right.218, label %logic.219
 right.218:
   %t220 = load i64, ptr %slot3
-  %t221 = call i64 @kern_string_literal(ptr @.string.1343, i64 5)
+  %t221 = call i64 @kern_string_literal(ptr @.string.1360, i64 5)
   %t222 = call i64 @kern_string_compare(i64 %t220, i64 %t221)
   %t223 = icmp eq i64 %t222, 0
   %t224 = zext i1 %t223 to i64
@@ -22683,20 +22807,20 @@ then.227:
   %t232 = load i64, ptr %slot139
   %t233 = call i64 @"k.Generator.arity"(i64 %t230, i64 %t231, i64 %t232, i64 2)
   %t234 = load i64, ptr %slot1
-  %t235 = call i64 @kern_string_literal(ptr @.string.1344, i64 3)
+  %t235 = call i64 @kern_string_literal(ptr @.string.1361, i64 3)
   %t236 = load i64, ptr %slot139
   %t237 = call i64 @kern_list_get(i64 %t236, i64 0)
   %t238 = call i64 @"k.Generator.check"(i64 %t234, i64 %t235, i64 %t237)
   %t239 = load i64, ptr %slot1
-  %t240 = call i64 @kern_string_literal(ptr @.string.1345, i64 3)
+  %t240 = call i64 @kern_string_literal(ptr @.string.1362, i64 3)
   %t241 = load i64, ptr %slot139
   %t242 = call i64 @kern_list_get(i64 %t241, i64 1)
   %t243 = call i64 @"k.Generator.check"(i64 %t239, i64 %t240, i64 %t242)
   %t244 = load i64, ptr %slot1
-  %t245 = call i64 @kern_string_literal(ptr @.string.1346, i64 17)
+  %t245 = call i64 @kern_string_literal(ptr @.string.1363, i64 17)
   %t246 = load i64, ptr %slot137
   %t247 = call i64 @"k.Generator.call"(i64 %t244, i64 %t245, i64 %t246)
-  %t248 = call i64 @kern_string_literal(ptr @.string.1347, i64 6)
+  %t248 = call i64 @kern_string_literal(ptr @.string.1364, i64 6)
   %t249 = call i64 @kern_allocate(i64 16)
   %t250 = inttoptr i64 %t249 to ptr
   %t251 = getelementptr { i64, i64 }, ptr %t250, i32 0, i32 0
@@ -22708,14 +22832,14 @@ else.228:
   br label %end.229
 end.229:
   %t254 = load i64, ptr %slot79
-  %t255 = call i64 @kern_string_literal(ptr @.string.1348, i64 5)
+  %t255 = call i64 @kern_string_literal(ptr @.string.1365, i64 5)
   %t256 = call i64 @"k.starts_with"(i64 %t254, i64 %t255)
   store i64 %t256, ptr %slot253
   %t257 = icmp ne i64 %t256, 0
   br i1 %t257, label %right.258, label %logic.259
 right.258:
   %t260 = load i64, ptr %slot3
-  %t261 = call i64 @kern_string_literal(ptr @.string.1349, i64 6)
+  %t261 = call i64 @kern_string_literal(ptr @.string.1366, i64 6)
   %t262 = call i64 @kern_string_compare(i64 %t260, i64 %t261)
   %t263 = icmp eq i64 %t262, 0
   %t264 = zext i1 %t263 to i64
@@ -22731,7 +22855,7 @@ then.267:
   %t272 = load i64, ptr %slot139
   %t273 = call i64 @"k.Generator.arity"(i64 %t270, i64 %t271, i64 %t272, i64 1)
   %t274 = load i64, ptr %slot79
-  %t275 = call i64 @kern_string_literal(ptr @.string.1350, i64 5)
+  %t275 = call i64 @kern_string_literal(ptr @.string.1367, i64 5)
   %t276 = call i64 @"k.inner_type"(i64 %t274, i64 %t275)
   store i64 %t276, ptr %slot277
   %t278 = load i64, ptr %slot1
@@ -22741,7 +22865,7 @@ then.267:
   %t282 = call i64 @"k.Generator.coerce"(i64 %t278, i64 %t280, i64 %t281)
   store i64 %t282, ptr %slot283
   %t284 = load i64, ptr %slot1
-  %t285 = call i64 @kern_string_literal(ptr @.string.1351, i64 16)
+  %t285 = call i64 @kern_string_literal(ptr @.string.1368, i64 16)
   %t286 = call i64 @kern_list_new()
   %t287 = load i64, ptr %slot74
   %t288 = inttoptr i64 %t287 to ptr
@@ -22753,8 +22877,8 @@ then.267:
   %t293 = call i64 @"k.Generator.box"(i64 %t291, i64 %t292)
   call void @kern_list_append(i64 %t286, i64 %t293)
   %t294 = call i64 @"k.Generator.call"(i64 %t284, i64 %t285, i64 %t286)
-  %t295 = call i64 @kern_string_literal(ptr @.string.1352, i64 1)
-  %t296 = call i64 @kern_string_literal(ptr @.string.1353, i64 4)
+  %t295 = call i64 @kern_string_literal(ptr @.string.1369, i64 1)
+  %t296 = call i64 @kern_string_literal(ptr @.string.1370, i64 4)
   %t297 = call i64 @kern_allocate(i64 16)
   %t298 = inttoptr i64 %t297 to ptr
   %t299 = getelementptr { i64, i64 }, ptr %t298, i32 0, i32 0
@@ -22766,14 +22890,14 @@ else.268:
   br label %end.269
 end.269:
   %t302 = load i64, ptr %slot79
-  %t303 = call i64 @kern_string_literal(ptr @.string.1354, i64 5)
+  %t303 = call i64 @kern_string_literal(ptr @.string.1371, i64 5)
   %t304 = call i64 @"k.starts_with"(i64 %t302, i64 %t303)
   store i64 %t304, ptr %slot301
   %t305 = icmp ne i64 %t304, 0
   br i1 %t305, label %right.306, label %logic.307
 right.306:
   %t308 = load i64, ptr %slot3
-  %t309 = call i64 @kern_string_literal(ptr @.string.1355, i64 3)
+  %t309 = call i64 @kern_string_literal(ptr @.string.1372, i64 3)
   %t310 = call i64 @kern_string_compare(i64 %t308, i64 %t309)
   %t311 = icmp eq i64 %t310, 0
   %t312 = zext i1 %t311 to i64
@@ -22790,11 +22914,11 @@ then.315:
   %t321 = call i64 @"k.Generator.arity"(i64 %t318, i64 %t319, i64 %t320, i64 0)
   %t322 = load i64, ptr %slot1
   %t323 = load i64, ptr %slot1
-  %t324 = call i64 @kern_string_literal(ptr @.string.1356, i64 13)
+  %t324 = call i64 @kern_string_literal(ptr @.string.1373, i64 13)
   %t325 = load i64, ptr %slot137
   %t326 = call i64 @"k.Generator.call"(i64 %t323, i64 %t324, i64 %t325)
   %t327 = load i64, ptr %slot79
-  %t328 = call i64 @kern_string_literal(ptr @.string.1357, i64 5)
+  %t328 = call i64 @kern_string_literal(ptr @.string.1374, i64 5)
   %t329 = call i64 @"k.inner_type"(i64 %t327, i64 %t328)
   %t330 = call i64 @"k.Generator.unbox"(i64 %t322, i64 %t326, i64 %t329)
   ret i64 %t330
@@ -22802,14 +22926,14 @@ else.316:
   br label %end.317
 end.317:
   %t332 = load i64, ptr %slot79
-  %t333 = call i64 @kern_string_literal(ptr @.string.1358, i64 4)
+  %t333 = call i64 @kern_string_literal(ptr @.string.1375, i64 4)
   %t334 = call i64 @"k.starts_with"(i64 %t332, i64 %t333)
   store i64 %t334, ptr %slot331
   %t335 = icmp ne i64 %t334, 0
   br i1 %t335, label %right.336, label %logic.337
 right.336:
   %t338 = load i64, ptr %slot3
-  %t339 = call i64 @kern_string_literal(ptr @.string.1359, i64 8)
+  %t339 = call i64 @kern_string_literal(ptr @.string.1376, i64 8)
   %t340 = call i64 @kern_string_compare(i64 %t338, i64 %t339)
   %t341 = icmp eq i64 %t340, 0
   %t342 = zext i1 %t341 to i64
@@ -22825,15 +22949,15 @@ then.345:
   %t350 = load i64, ptr %slot139
   %t351 = call i64 @"k.Generator.arity"(i64 %t348, i64 %t349, i64 %t350, i64 1)
   %t352 = load i64, ptr %slot1
-  %t353 = call i64 @kern_string_literal(ptr @.string.1360, i64 6)
+  %t353 = call i64 @kern_string_literal(ptr @.string.1377, i64 6)
   %t354 = load i64, ptr %slot139
   %t355 = call i64 @kern_list_get(i64 %t354, i64 0)
   %t356 = call i64 @"k.Generator.check"(i64 %t352, i64 %t353, i64 %t355)
   %t357 = load i64, ptr %slot1
-  %t358 = call i64 @kern_string_literal(ptr @.string.1361, i64 17)
+  %t358 = call i64 @kern_string_literal(ptr @.string.1378, i64 17)
   %t359 = load i64, ptr %slot137
   %t360 = call i64 @"k.Generator.call"(i64 %t357, i64 %t358, i64 %t359)
-  %t361 = call i64 @kern_string_literal(ptr @.string.1362, i64 4)
+  %t361 = call i64 @kern_string_literal(ptr @.string.1379, i64 4)
   %t362 = call i64 @kern_allocate(i64 16)
   %t363 = inttoptr i64 %t362 to ptr
   %t364 = getelementptr { i64, i64 }, ptr %t363, i32 0, i32 0
@@ -22845,14 +22969,14 @@ else.346:
   br label %end.347
 end.347:
   %t367 = load i64, ptr %slot79
-  %t368 = call i64 @kern_string_literal(ptr @.string.1363, i64 4)
+  %t368 = call i64 @kern_string_literal(ptr @.string.1380, i64 4)
   %t369 = call i64 @"k.starts_with"(i64 %t367, i64 %t368)
   store i64 %t369, ptr %slot366
   %t370 = icmp ne i64 %t369, 0
   br i1 %t370, label %right.371, label %logic.372
 right.371:
   %t373 = load i64, ptr %slot3
-  %t374 = call i64 @kern_string_literal(ptr @.string.1364, i64 4)
+  %t374 = call i64 @kern_string_literal(ptr @.string.1381, i64 4)
   %t375 = call i64 @kern_string_compare(i64 %t373, i64 %t374)
   %t376 = icmp eq i64 %t375, 0
   %t377 = zext i1 %t376 to i64
@@ -22868,10 +22992,10 @@ then.380:
   %t385 = load i64, ptr %slot139
   %t386 = call i64 @"k.Generator.arity"(i64 %t383, i64 %t384, i64 %t385, i64 0)
   %t387 = load i64, ptr %slot1
-  %t388 = call i64 @kern_string_literal(ptr @.string.1365, i64 13)
+  %t388 = call i64 @kern_string_literal(ptr @.string.1382, i64 13)
   %t389 = load i64, ptr %slot137
   %t390 = call i64 @"k.Generator.call"(i64 %t387, i64 %t388, i64 %t389)
-  %t391 = call i64 @kern_string_literal(ptr @.string.1366, i64 12)
+  %t391 = call i64 @kern_string_literal(ptr @.string.1383, i64 12)
   %t392 = call i64 @kern_allocate(i64 16)
   %t393 = inttoptr i64 %t392 to ptr
   %t394 = getelementptr { i64, i64 }, ptr %t393, i32 0, i32 0
@@ -22884,7 +23008,7 @@ else.381:
 end.382:
   %t396 = load i64, ptr %slot1
   %t397 = load i64, ptr %slot79
-  %t398 = call i64 @kern_string_literal(ptr @.string.1367, i64 15)
+  %t398 = call i64 @kern_string_literal(ptr @.string.1384, i64 15)
   %t399 = call i64 @kern_string_concat(i64 %t397, i64 %t398)
   %t400 = load i64, ptr %slot3
   %t401 = call i64 @kern_string_concat(i64 %t399, i64 %t400)
@@ -22903,13 +23027,13 @@ entry:
   store i64 %p2, ptr %slot3
   %t4 = load i64, ptr %slot1
   %t5 = load i64, ptr %slot2
-  %t6 = call i64 @kern_string_literal(ptr @.string.1368, i64 15)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1385, i64 15)
   %t7 = call i64 @kern_string_concat(i64 %t5, i64 %t6)
   %t8 = load i64, ptr %slot3
   %t9 = call i64 @kern_string_concat(i64 %t7, i64 %t8)
   %t10 = call i64 @"k.Generator.fail"(i64 %t4, i64 %t9)
-  %t11 = call i64 @kern_string_literal(ptr @.string.1369, i64 0)
-  %t12 = call i64 @kern_string_literal(ptr @.string.1370, i64 0)
+  %t11 = call i64 @kern_string_literal(ptr @.string.1386, i64 0)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1387, i64 0)
   %t13 = call i64 @kern_allocate(i64 16)
   %t14 = inttoptr i64 %t13 to ptr
   %t15 = getelementptr { i64, i64 }, ptr %t14, i32 0, i32 0
@@ -23018,7 +23142,7 @@ then.57:
   %t70 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t69, i32 0, i32 8
   %t71 = load i64, ptr %t70
   %t72 = load i64, ptr %slot67
-  %t73 = call i64 @kern_string_literal(ptr @.string.1371, i64 1)
+  %t73 = call i64 @kern_string_literal(ptr @.string.1388, i64 1)
   %t74 = call i64 @kern_string_concat(i64 %t72, i64 %t73)
   %t75 = load i64, ptr %slot5
   %t76 = call i64 @kern_string_concat(i64 %t74, i64 %t75)
@@ -23029,7 +23153,7 @@ then.57:
   %t81 = load i64, ptr %slot78
   %t82 = load i64, ptr %slot2
   %t83 = load i64, ptr %slot67
-  %t84 = call i64 @kern_string_literal(ptr @.string.1372, i64 1)
+  %t84 = call i64 @kern_string_literal(ptr @.string.1389, i64 1)
   %t85 = call i64 @kern_string_concat(i64 %t83, i64 %t84)
   %t86 = load i64, ptr %slot5
   %t87 = call i64 @kern_string_concat(i64 %t85, i64 %t86)
@@ -23068,12 +23192,12 @@ entry:
 then.11:
   %t14 = load i64, ptr %slot1
   %t15 = load i64, ptr %slot2
-  %t16 = call i64 @kern_string_literal(ptr @.string.1373, i64 7)
+  %t16 = call i64 @kern_string_literal(ptr @.string.1390, i64 7)
   %t17 = call i64 @kern_string_concat(i64 %t15, i64 %t16)
   %t18 = load i64, ptr %slot4
   %t19 = call i64 @kern_string_from_int(i64 %t18)
   %t20 = call i64 @kern_string_concat(i64 %t17, i64 %t19)
-  %t21 = call i64 @kern_string_literal(ptr @.string.1374, i64 10)
+  %t21 = call i64 @kern_string_literal(ptr @.string.1391, i64 10)
   %t22 = call i64 @kern_string_concat(i64 %t20, i64 %t21)
   %t23 = call i64 @"k.Generator.fail"(i64 %t14, i64 %t22)
   br label %end.13
@@ -23109,7 +23233,7 @@ entry:
   %t18 = call i64 @kern_list_new()
   %t19 = call i64 @kern_list_new()
   %t20 = call i64 @kern_list_new()
-  %t21 = call i64 @kern_string_literal(ptr @.string.1375, i64 4)
+  %t21 = call i64 @kern_string_literal(ptr @.string.1392, i64 4)
   %t22 = load i64, ptr %slot3
   %t23 = call i64 @kern_map_new()
   %t24 = call i64 @kern_allocate(i64 208)
@@ -23234,7 +23358,7 @@ entry:
   %t19 = inttoptr i64 %t18 to ptr
   %t20 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t19, i32 0, i32 1
   %t21 = load i64, ptr %t20
-  %t22 = call i64 @kern_string_literal(ptr @.string.1376, i64 0)
+  %t22 = call i64 @kern_string_literal(ptr @.string.1393, i64 0)
   %t23 = call i64 @kern_string_compare(i64 %t21, i64 %t22)
   %t24 = icmp ne i64 %t23, 0
   %t25 = zext i1 %t24 to i64
@@ -23242,14 +23366,14 @@ entry:
   br i1 %t26, label %then.27, label %else.28
 then.27:
   %t30 = load i64, ptr %slot17
-  %t31 = call i64 @kern_string_literal(ptr @.string.1377, i64 2)
+  %t31 = call i64 @kern_string_literal(ptr @.string.1394, i64 2)
   %t32 = call i64 @kern_string_concat(i64 %t30, i64 %t31)
   %t33 = load i64, ptr %slot12
   %t34 = inttoptr i64 %t33 to ptr
   %t35 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t34, i32 0, i32 1
   %t36 = load i64, ptr %t35
   %t37 = call i64 @kern_string_concat(i64 %t32, i64 %t36)
-  %t38 = call i64 @kern_string_literal(ptr @.string.1378, i64 1)
+  %t38 = call i64 @kern_string_literal(ptr @.string.1395, i64 1)
   %t39 = call i64 @kern_string_concat(i64 %t37, i64 %t38)
   store i64 %t39, ptr %slot17
   br label %end.29
@@ -23260,7 +23384,7 @@ end.29:
   %t41 = inttoptr i64 %t40 to ptr
   %t42 = getelementptr { i64, i64, i64 }, ptr %t41, i32 0, i32 1
   %t43 = load i64, ptr %t42
-  %t44 = call i64 @kern_string_literal(ptr @.string.1379, i64 1)
+  %t44 = call i64 @kern_string_literal(ptr @.string.1396, i64 1)
   %t45 = call i64 @kern_string_concat(i64 %t43, i64 %t44)
   %t46 = load i64, ptr %slot12
   %t47 = inttoptr i64 %t46 to ptr
@@ -23268,7 +23392,7 @@ end.29:
   %t49 = load i64, ptr %t48
   %t50 = call i64 @kern_string_from_int(i64 %t49)
   %t51 = call i64 @kern_string_concat(i64 %t45, i64 %t50)
-  %t52 = call i64 @kern_string_literal(ptr @.string.1380, i64 1)
+  %t52 = call i64 @kern_string_literal(ptr @.string.1397, i64 1)
   %t53 = call i64 @kern_string_concat(i64 %t51, i64 %t52)
   %t54 = load i64, ptr %slot12
   %t55 = inttoptr i64 %t54 to ptr
@@ -23276,15 +23400,15 @@ end.29:
   %t57 = load i64, ptr %t56
   %t58 = call i64 @kern_string_from_int(i64 %t57)
   %t59 = call i64 @kern_string_concat(i64 %t53, i64 %t58)
-  %t60 = call i64 @kern_string_literal(ptr @.string.1381, i64 2)
+  %t60 = call i64 @kern_string_literal(ptr @.string.1398, i64 2)
   %t61 = call i64 @kern_string_concat(i64 %t59, i64 %t60)
   %t62 = load i64, ptr %slot2
   %t63 = call i64 @kern_string_concat(i64 %t61, i64 %t62)
-  %t64 = call i64 @kern_string_literal(ptr @.string.1382, i64 8)
+  %t64 = call i64 @kern_string_literal(ptr @.string.1399, i64 8)
   %t65 = call i64 @kern_string_concat(i64 %t63, i64 %t64)
   %t66 = load i64, ptr %slot17
   %t67 = call i64 @kern_string_concat(i64 %t65, i64 %t66)
-  %t68 = call i64 @kern_string_literal(ptr @.string.1383, i64 1)
+  %t68 = call i64 @kern_string_literal(ptr @.string.1400, i64 1)
   %t69 = call i64 @kern_string_concat(i64 %t67, i64 %t68)
   call void @kern_print_error(i64 %t69)
   call void @kern_exit(i64 1)
@@ -23448,7 +23572,7 @@ entry:
   %t8 = inttoptr i64 %t7 to ptr
   %t9 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t8, i32 0, i32 0
   %t10 = load i64, ptr %t9
-  %t11 = call i64 @kern_string_literal(ptr @.string.1384, i64 8)
+  %t11 = call i64 @kern_string_literal(ptr @.string.1401, i64 8)
   %t12 = call i64 @kern_string_compare(i64 %t10, i64 %t11)
   %t13 = icmp eq i64 %t12, 0
   %t14 = zext i1 %t13 to i64
@@ -23486,7 +23610,7 @@ entry:
   %t8 = inttoptr i64 %t7 to ptr
   %t9 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t8, i32 0, i32 0
   %t10 = load i64, ptr %t9
-  %t11 = call i64 @kern_string_literal(ptr @.string.1385, i64 7)
+  %t11 = call i64 @kern_string_literal(ptr @.string.1402, i64 7)
   %t12 = call i64 @kern_string_compare(i64 %t10, i64 %t11)
   %t13 = icmp eq i64 %t12, 0
   %t14 = zext i1 %t13 to i64
@@ -23565,10 +23689,10 @@ entry:
   br i1 %t7, label %then.8, label %else.9
 then.8:
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1386, i64 10)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1403, i64 10)
   %t13 = load i64, ptr %slot2
   %t14 = call i64 @kern_string_concat(i64 %t12, i64 %t13)
-  %t15 = call i64 @kern_string_literal(ptr @.string.1387, i64 1)
+  %t15 = call i64 @kern_string_literal(ptr @.string.1404, i64 1)
   %t16 = call i64 @kern_string_concat(i64 %t14, i64 %t15)
   %t17 = call i64 @"k.Parser.fail"(i64 %t11, i64 %t16)
   br label %end.10
@@ -23592,10 +23716,10 @@ entry:
   br i1 %t7, label %then.8, label %else.9
 then.8:
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1388, i64 10)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1405, i64 10)
   %t13 = load i64, ptr %slot2
   %t14 = call i64 @kern_string_concat(i64 %t12, i64 %t13)
-  %t15 = call i64 @kern_string_literal(ptr @.string.1389, i64 1)
+  %t15 = call i64 @kern_string_literal(ptr @.string.1406, i64 1)
   %t16 = call i64 @kern_string_concat(i64 %t14, i64 %t15)
   %t17 = call i64 @"k.Parser.fail"(i64 %t11, i64 %t16)
   br label %end.10
@@ -23610,7 +23734,7 @@ entry:
   %slot1 = alloca i64
   store i64 %p0, ptr %slot1
   %t2 = load i64, ptr %slot1
-  %t3 = call i64 @kern_string_literal(ptr @.string.1390, i64 10)
+  %t3 = call i64 @kern_string_literal(ptr @.string.1407, i64 10)
   %t4 = call i64 @"k.Parser.is_kind"(i64 %t2, i64 %t3)
   %t5 = icmp ne i64 %t4, 0
   br i1 %t5, label %then.6, label %else.7
@@ -23625,9 +23749,9 @@ else.7:
   br label %end.8
 end.8:
   %t14 = load i64, ptr %slot1
-  %t15 = call i64 @kern_string_literal(ptr @.string.1391, i64 15)
+  %t15 = call i64 @kern_string_literal(ptr @.string.1408, i64 15)
   %t16 = call i64 @"k.Parser.fail"(i64 %t14, i64 %t15)
-  %t17 = call i64 @kern_string_literal(ptr @.string.1392, i64 0)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1409, i64 0)
   ret i64 %t17
 }
 
@@ -23637,7 +23761,7 @@ entry:
   %slot11 = alloca i64
   store i64 %p0, ptr %slot1
   %t2 = load i64, ptr %slot1
-  %t3 = call i64 @kern_string_literal(ptr @.string.1393, i64 7)
+  %t3 = call i64 @kern_string_literal(ptr @.string.1410, i64 7)
   %t4 = call i64 @"k.Parser.is_kind"(i64 %t2, i64 %t3)
   %t5 = icmp ne i64 %t4, 0
   br i1 %t5, label %then.6, label %else.7
@@ -23649,14 +23773,14 @@ else.7:
   br label %end.8
 end.8:
   %t12 = load i64, ptr %slot1
-  %t13 = call i64 @kern_string_literal(ptr @.string.1394, i64 6)
+  %t13 = call i64 @kern_string_literal(ptr @.string.1411, i64 6)
   %t14 = call i64 @"k.Parser.is_kind"(i64 %t12, i64 %t13)
   store i64 %t14, ptr %slot11
   %t15 = icmp ne i64 %t14, 0
   br i1 %t15, label %logic.17, label %right.16
 right.16:
   %t18 = load i64, ptr %slot1
-  %t19 = call i64 @kern_string_literal(ptr @.string.1395, i64 3)
+  %t19 = call i64 @kern_string_literal(ptr @.string.1412, i64 3)
   %t20 = call i64 @"k.Parser.is_kind"(i64 %t18, i64 %t19)
   store i64 %t20, ptr %slot11
   br label %logic.17
@@ -23670,7 +23794,7 @@ else.24:
   br label %end.25
 end.25:
   %t26 = load i64, ptr %slot1
-  %t27 = call i64 @kern_string_literal(ptr @.string.1396, i64 28)
+  %t27 = call i64 @kern_string_literal(ptr @.string.1413, i64 28)
   %t28 = call i64 @"k.Parser.fail"(i64 %t26, i64 %t27)
   ret i64 0
 }
@@ -23682,14 +23806,14 @@ entry:
   store i64 %p0, ptr %slot1
   store i64 %p1, ptr %slot2
   %t3 = load i64, ptr %slot1
-  %t4 = call i64 @kern_string_literal(ptr @.string.1397, i64 6)
+  %t4 = call i64 @kern_string_literal(ptr @.string.1414, i64 6)
   %t5 = call i64 @"k.Parser.is_kind"(i64 %t3, i64 %t4)
   %t6 = xor i64 %t5, 1
   %t7 = icmp ne i64 %t6, 0
   br i1 %t7, label %then.8, label %else.9
 then.8:
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1398, i64 9)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1415, i64 9)
   %t13 = load i64, ptr %slot2
   %t14 = call i64 @kern_string_concat(i64 %t12, i64 %t13)
   %t15 = call i64 @"k.Parser.fail"(i64 %t11, i64 %t14)
@@ -23709,7 +23833,7 @@ entry:
   br label %while.2
 while.2:
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1399, i64 7)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1416, i64 7)
   %t7 = call i64 @"k.Parser.is_kind"(i64 %t5, i64 %t6)
   %t8 = icmp ne i64 %t7, 0
   br i1 %t8, label %body.3, label %done.4
@@ -23727,14 +23851,14 @@ entry:
   %slot2 = alloca i64
   store i64 %p0, ptr %slot1
   %t3 = load i64, ptr %slot1
-  %t4 = call i64 @kern_string_literal(ptr @.string.1400, i64 6)
+  %t4 = call i64 @kern_string_literal(ptr @.string.1417, i64 6)
   %t5 = call i64 @"k.Parser.is_kind"(i64 %t3, i64 %t4)
   store i64 %t5, ptr %slot2
   %t6 = icmp ne i64 %t5, 0
   br i1 %t6, label %logic.8, label %right.7
 right.7:
   %t9 = load i64, ptr %slot1
-  %t10 = call i64 @kern_string_literal(ptr @.string.1401, i64 3)
+  %t10 = call i64 @kern_string_literal(ptr @.string.1418, i64 3)
   %t11 = call i64 @"k.Parser.is_kind"(i64 %t9, i64 %t10)
   store i64 %t11, ptr %slot2
   br label %logic.8
@@ -23755,7 +23879,7 @@ entry:
   br label %while.6
 while.6:
   %t9 = load i64, ptr %slot1
-  %t10 = call i64 @kern_string_literal(ptr @.string.1402, i64 3)
+  %t10 = call i64 @kern_string_literal(ptr @.string.1419, i64 3)
   %t11 = call i64 @"k.Parser.is_kind"(i64 %t9, i64 %t10)
   %t12 = xor i64 %t11, 1
   %t13 = icmp ne i64 %t12, 0
@@ -23786,7 +23910,7 @@ entry:
   br label %while.6
 while.6:
   %t9 = load i64, ptr %slot1
-  %t10 = call i64 @kern_string_literal(ptr @.string.1403, i64 1)
+  %t10 = call i64 @kern_string_literal(ptr @.string.1420, i64 1)
   %t11 = call i64 @"k.Parser.accept_op"(i64 %t9, i64 %t10)
   %t12 = icmp ne i64 %t11, 0
   br i1 %t12, label %body.7, label %done.8
@@ -23816,7 +23940,7 @@ entry:
   %t3 = call i64 @"k.Parser.line"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1404, i64 4)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1421, i64 4)
   %t7 = call i64 @"k.Parser.accept_keyword"(i64 %t5, i64 %t6)
   %t8 = icmp ne i64 %t7, 0
   br i1 %t8, label %then.9, label %else.10
@@ -23825,14 +23949,14 @@ then.9:
   %t13 = call i64 @"k.Parser.parse_dotted"(i64 %t12)
   store i64 %t13, ptr %slot14
   %t15 = load i64, ptr %slot1
-  %t16 = call i64 @kern_string_literal(ptr @.string.1405, i64 6)
+  %t16 = call i64 @kern_string_literal(ptr @.string.1422, i64 6)
   %t17 = call i64 @"k.Parser.expect_keyword"(i64 %t15, i64 %t16)
   %t18 = load i64, ptr %slot1
   %t19 = call i64 @"k.Parser.expect_ident"(i64 %t18)
   br label %while.20
 while.20:
   %t23 = load i64, ptr %slot1
-  %t24 = call i64 @kern_string_literal(ptr @.string.1406, i64 1)
+  %t24 = call i64 @kern_string_literal(ptr @.string.1423, i64 1)
   %t25 = call i64 @"k.Parser.accept_op"(i64 %t23, i64 %t24)
   %t26 = icmp ne i64 %t25, 0
   br i1 %t26, label %body.21, label %done.22
@@ -23854,7 +23978,7 @@ else.10:
   br label %end.11
 end.11:
   %t35 = load i64, ptr %slot1
-  %t36 = call i64 @kern_string_literal(ptr @.string.1407, i64 6)
+  %t36 = call i64 @kern_string_literal(ptr @.string.1424, i64 6)
   %t37 = call i64 @"k.Parser.accept_keyword"(i64 %t35, i64 %t36)
   %t38 = icmp ne i64 %t37, 0
   br i1 %t38, label %then.39, label %else.40
@@ -23875,7 +23999,7 @@ else.40:
   br label %end.41
 end.41:
   %t51 = load i64, ptr %slot1
-  %t52 = call i64 @kern_string_literal(ptr @.string.1408, i64 6)
+  %t52 = call i64 @kern_string_literal(ptr @.string.1425, i64 6)
   %t53 = call i64 @"k.Parser.is_keyword"(i64 %t51, i64 %t52)
   %t54 = icmp ne i64 %t53, 0
   br i1 %t54, label %then.55, label %else.56
@@ -23887,7 +24011,7 @@ else.56:
   br label %end.57
 end.57:
   %t60 = load i64, ptr %slot1
-  %t61 = call i64 @kern_string_literal(ptr @.string.1409, i64 4)
+  %t61 = call i64 @kern_string_literal(ptr @.string.1426, i64 4)
   %t62 = call i64 @"k.Parser.is_keyword"(i64 %t60, i64 %t61)
   %t63 = icmp ne i64 %t62, 0
   br i1 %t63, label %then.64, label %else.65
@@ -23899,7 +24023,7 @@ else.65:
   br label %end.66
 end.66:
   %t69 = load i64, ptr %slot1
-  %t70 = call i64 @kern_string_literal(ptr @.string.1410, i64 8)
+  %t70 = call i64 @kern_string_literal(ptr @.string.1427, i64 8)
   %t71 = call i64 @"k.Parser.accept_keyword"(i64 %t69, i64 %t70)
   %t72 = icmp ne i64 %t71, 0
   br i1 %t72, label %then.73, label %else.74
@@ -23920,7 +24044,7 @@ else.74:
   br label %end.75
 end.75:
   %t85 = load i64, ptr %slot1
-  %t86 = call i64 @kern_string_literal(ptr @.string.1411, i64 8)
+  %t86 = call i64 @kern_string_literal(ptr @.string.1428, i64 8)
   %t87 = call i64 @"k.Parser.is_keyword"(i64 %t85, i64 %t86)
   %t88 = icmp ne i64 %t87, 0
   br i1 %t88, label %then.89, label %else.90
@@ -23937,7 +24061,7 @@ else.90:
   br label %end.91
 end.91:
   %t97 = load i64, ptr %slot1
-  %t98 = call i64 @kern_string_literal(ptr @.string.1412, i64 7)
+  %t98 = call i64 @kern_string_literal(ptr @.string.1429, i64 7)
   %t99 = call i64 @"k.Parser.is_keyword"(i64 %t97, i64 %t98)
   %t100 = icmp ne i64 %t99, 0
   br i1 %t100, label %then.101, label %else.102
@@ -23956,7 +24080,7 @@ end.103:
   store i64 0, ptr %t110
   store i64 %t109, ptr %slot111
   %t112 = load i64, ptr %slot1
-  %t113 = call i64 @kern_string_literal(ptr @.string.1413, i64 1)
+  %t113 = call i64 @kern_string_literal(ptr @.string.1430, i64 1)
   %t114 = call i64 @"k.Parser.accept_op"(i64 %t112, i64 %t113)
   %t115 = icmp ne i64 %t114, 0
   br i1 %t115, label %then.116, label %else.117
@@ -23974,7 +24098,7 @@ else.117:
   br label %end.118
 end.118:
   %t124 = load i64, ptr %slot1
-  %t125 = call i64 @kern_string_literal(ptr @.string.1414, i64 1)
+  %t125 = call i64 @kern_string_literal(ptr @.string.1431, i64 1)
   %t126 = call i64 @"k.Parser.expect_op"(i64 %t124, i64 %t125)
   %t127 = load i64, ptr %slot1
   %t128 = call i64 @"k.Parser.parse_expr"(i64 %t127)
@@ -24022,18 +24146,18 @@ entry:
   %t3 = call i64 @"k.Parser.line"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1415, i64 7)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1432, i64 7)
   %t7 = call i64 @"k.Parser.expect_keyword"(i64 %t5, i64 %t6)
   %t8 = load i64, ptr %slot1
   %t9 = call i64 @"k.Parser.expect_ident"(i64 %t8)
   store i64 %t9, ptr %slot10
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1416, i64 1)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1433, i64 1)
   %t13 = call i64 @"k.Parser.expect_op"(i64 %t11, i64 %t12)
   %t14 = load i64, ptr %slot1
   %t15 = call i64 @"k.Parser.expect_newline"(i64 %t14)
   %t16 = load i64, ptr %slot1
-  %t17 = call i64 @kern_string_literal(ptr @.string.1417, i64 21)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1434, i64 21)
   %t18 = call i64 @"k.Parser.expect_indent"(i64 %t16, i64 %t17)
   %t19 = call i64 @kern_list_new()
   store i64 %t19, ptr %slot20
@@ -24045,14 +24169,14 @@ entry:
   store i64 %t23, ptr %slot25
   store i64 0, ptr %slot26
   %t27 = load i64, ptr %slot1
-  %t28 = call i64 @kern_string_literal(ptr @.string.1418, i64 3)
+  %t28 = call i64 @kern_string_literal(ptr @.string.1435, i64 3)
   %t29 = call i64 @"k.Parser.accept_keyword"(i64 %t27, i64 %t28)
   %t30 = icmp ne i64 %t29, 0
   br i1 %t30, label %then.31, label %else.32
 then.31:
   %t34 = load i64, ptr %slot1
   %t35 = call i64 @"k.Parser.expect_ident"(i64 %t34)
-  %t36 = call i64 @kern_string_literal(ptr @.string.1419, i64 3)
+  %t36 = call i64 @kern_string_literal(ptr @.string.1436, i64 3)
   %t37 = call i64 @kern_string_compare(i64 %t35, i64 %t36)
   %t38 = icmp ne i64 %t37, 0
   %t39 = zext i1 %t38 to i64
@@ -24060,7 +24184,7 @@ then.31:
   br i1 %t40, label %then.41, label %else.42
 then.41:
   %t44 = load i64, ptr %slot1
-  %t45 = call i64 @kern_string_literal(ptr @.string.1420, i64 18)
+  %t45 = call i64 @kern_string_literal(ptr @.string.1437, i64 18)
   %t46 = call i64 @"k.Parser.fail"(i64 %t44, i64 %t45)
   br label %end.43
 else.42:
@@ -24076,14 +24200,14 @@ body.48:
   %t53 = call i64 @"k.Parser.expect_ident"(i64 %t52)
   call void @kern_list_append(i64 %t51, i64 %t53)
   %t54 = load i64, ptr %slot1
-  %t55 = call i64 @kern_string_literal(ptr @.string.1421, i64 1)
+  %t55 = call i64 @kern_string_literal(ptr @.string.1438, i64 1)
   %t56 = call i64 @"k.Parser.expect_op"(i64 %t54, i64 %t55)
   %t57 = load i64, ptr %slot22
   %t58 = load i64, ptr %slot1
   %t59 = call i64 @"k.Parser.parse_type"(i64 %t58)
   call void @kern_list_append(i64 %t57, i64 %t59)
   %t60 = load i64, ptr %slot1
-  %t61 = call i64 @kern_string_literal(ptr @.string.1422, i64 1)
+  %t61 = call i64 @kern_string_literal(ptr @.string.1439, i64 1)
   %t62 = call i64 @"k.Parser.accept_op"(i64 %t60, i64 %t61)
   %t63 = xor i64 %t62, 1
   %t64 = icmp ne i64 %t63, 0
@@ -24096,7 +24220,7 @@ end.67:
   br label %while.47
 done.49:
   %t68 = load i64, ptr %slot1
-  %t69 = call i64 @kern_string_literal(ptr @.string.1423, i64 4)
+  %t69 = call i64 @kern_string_literal(ptr @.string.1440, i64 4)
   %t70 = call i64 @"k.Parser.accept_keyword"(i64 %t68, i64 %t69)
   %t71 = icmp ne i64 %t70, 0
   br i1 %t71, label %then.72, label %else.73
@@ -24114,12 +24238,12 @@ else.73:
   br label %end.74
 end.74:
   %t80 = load i64, ptr %slot1
-  %t81 = call i64 @kern_string_literal(ptr @.string.1424, i64 1)
+  %t81 = call i64 @kern_string_literal(ptr @.string.1441, i64 1)
   %t82 = call i64 @"k.Parser.expect_op"(i64 %t80, i64 %t81)
   %t83 = load i64, ptr %slot1
   %t84 = call i64 @"k.Parser.expect_newline"(i64 %t83)
   %t85 = load i64, ptr %slot1
-  %t86 = call i64 @kern_string_literal(ptr @.string.1425, i64 17)
+  %t86 = call i64 @kern_string_literal(ptr @.string.1442, i64 17)
   %t87 = call i64 @"k.Parser.expect_indent"(i64 %t85, i64 %t86)
   store i64 1, ptr %slot26
   br label %end.33
@@ -24151,14 +24275,14 @@ for.101:
 body.102:
   store i64 %t105, ptr %slot107
   %t108 = load i64, ptr %slot1
-  %t109 = call i64 @kern_string_literal(ptr @.string.1426, i64 6)
+  %t109 = call i64 @kern_string_literal(ptr @.string.1443, i64 6)
   %t110 = call i64 @"k.Parser.is_kind"(i64 %t108, i64 %t109)
   %t111 = xor i64 %t110, 1
   %t112 = icmp ne i64 %t111, 0
   br i1 %t112, label %then.113, label %else.114
 then.113:
   %t116 = load i64, ptr %slot1
-  %t117 = call i64 @kern_string_literal(ptr @.string.1427, i64 41)
+  %t117 = call i64 @kern_string_literal(ptr @.string.1444, i64 41)
   %t118 = call i64 @"k.Parser.fail"(i64 %t116, i64 %t117)
   br label %end.115
 else.114:
@@ -24176,7 +24300,7 @@ done.104:
   %t123 = load i64, ptr %slot1
   %t124 = call i64 @"k.Parser.skip_newlines"(i64 %t123)
   %t125 = load i64, ptr %slot1
-  %t126 = call i64 @kern_string_literal(ptr @.string.1428, i64 5)
+  %t126 = call i64 @kern_string_literal(ptr @.string.1445, i64 5)
   %t127 = call i64 @"k.Parser.expect_keyword"(i64 %t125, i64 %t126)
   store i64 1, ptr %slot128
   %t129 = call i64 @kern_list_new()
@@ -24184,7 +24308,7 @@ done.104:
   %t131 = call i64 @kern_list_new()
   store i64 %t131, ptr %slot132
   %t133 = load i64, ptr %slot1
-  %t134 = call i64 @kern_string_literal(ptr @.string.1429, i64 1)
+  %t134 = call i64 @kern_string_literal(ptr @.string.1446, i64 1)
   %t135 = call i64 @"k.Parser.accept_op"(i64 %t133, i64 %t134)
   %t136 = icmp ne i64 %t135, 0
   br i1 %t136, label %then.137, label %else.138
@@ -24193,7 +24317,7 @@ then.137:
   %t140 = load i64, ptr %slot1
   %t141 = call i64 @"k.Parser.expect_newline"(i64 %t140)
   %t142 = load i64, ptr %slot1
-  %t143 = call i64 @kern_string_literal(ptr @.string.1430, i64 26)
+  %t143 = call i64 @kern_string_literal(ptr @.string.1447, i64 26)
   %t144 = call i64 @"k.Parser.expect_indent"(i64 %t142, i64 %t143)
   %t145 = load i64, ptr %slot130
   %t146 = load i64, ptr %slot1
@@ -24207,7 +24331,7 @@ then.137:
   br label %while.151
 while.151:
   %t154 = load i64, ptr %slot1
-  %t155 = call i64 @kern_string_literal(ptr @.string.1431, i64 1)
+  %t155 = call i64 @kern_string_literal(ptr @.string.1448, i64 1)
   %t156 = call i64 @"k.Parser.accept_op"(i64 %t154, i64 %t155)
   %t157 = icmp ne i64 %t156, 0
   br i1 %t157, label %body.152, label %done.153
@@ -24217,7 +24341,7 @@ body.152:
   %t160 = call i64 @"k.Parser.parse_expr"(i64 %t159)
   call void @kern_list_append(i64 %t158, i64 %t160)
   %t162 = load i64, ptr %slot1
-  %t163 = call i64 @kern_string_literal(ptr @.string.1432, i64 10)
+  %t163 = call i64 @kern_string_literal(ptr @.string.1449, i64 10)
   %t164 = call i64 @"k.Parser.is_kind"(i64 %t162, i64 %t163)
   store i64 %t164, ptr %slot161
   %t165 = icmp ne i64 %t164, 0
@@ -24228,7 +24352,7 @@ right.166:
   %t170 = inttoptr i64 %t169 to ptr
   %t171 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t170, i32 0, i32 1
   %t172 = load i64, ptr %t171
-  %t173 = call i64 @kern_string_literal(ptr @.string.1433, i64 5)
+  %t173 = call i64 @kern_string_literal(ptr @.string.1450, i64 5)
   %t174 = call i64 @kern_string_compare(i64 %t172, i64 %t173)
   %t175 = icmp eq i64 %t174, 0
   %t176 = zext i1 %t175 to i64
@@ -24272,7 +24396,7 @@ done.153:
   br i1 %t200, label %then.201, label %else.202
 then.201:
   %t204 = load i64, ptr %slot1
-  %t205 = call i64 @kern_string_literal(ptr @.string.1434, i64 38)
+  %t205 = call i64 @kern_string_literal(ptr @.string.1451, i64 38)
   %t206 = call i64 @"k.Parser.fail"(i64 %t204, i64 %t205)
   br label %end.203
 else.202:
@@ -24284,7 +24408,7 @@ end.203:
 else.138:
   %t209 = load i64, ptr %slot1
   %t210 = call i64 @"k.Parser.expect_ident"(i64 %t209)
-  %t211 = call i64 @kern_string_literal(ptr @.string.1435, i64 2)
+  %t211 = call i64 @kern_string_literal(ptr @.string.1452, i64 2)
   %t212 = call i64 @kern_string_compare(i64 %t210, i64 %t211)
   %t213 = icmp ne i64 %t212, 0
   %t214 = zext i1 %t213 to i64
@@ -24292,7 +24416,7 @@ else.138:
   br i1 %t215, label %then.216, label %else.217
 then.216:
   %t219 = load i64, ptr %slot1
-  %t220 = call i64 @kern_string_literal(ptr @.string.1436, i64 42)
+  %t220 = call i64 @kern_string_literal(ptr @.string.1453, i64 42)
   %t221 = call i64 @"k.Parser.fail"(i64 %t219, i64 %t220)
   br label %end.218
 else.217:
@@ -24300,7 +24424,7 @@ else.217:
 end.218:
   %t222 = load i64, ptr %slot1
   %t223 = call i64 @"k.Parser.expect_ident"(i64 %t222)
-  %t224 = call i64 @kern_string_literal(ptr @.string.1437, i64 10)
+  %t224 = call i64 @kern_string_literal(ptr @.string.1454, i64 10)
   %t225 = call i64 @kern_string_compare(i64 %t223, i64 %t224)
   %t226 = icmp ne i64 %t225, 0
   %t227 = zext i1 %t226 to i64
@@ -24308,7 +24432,7 @@ end.218:
   br i1 %t228, label %then.229, label %else.230
 then.229:
   %t232 = load i64, ptr %slot1
-  %t233 = call i64 @kern_string_literal(ptr @.string.1438, i64 42)
+  %t233 = call i64 @kern_string_literal(ptr @.string.1455, i64 42)
   %t234 = call i64 @"k.Parser.fail"(i64 %t232, i64 %t233)
   br label %end.231
 else.230:
@@ -24368,7 +24492,7 @@ entry:
   %t3 = call i64 @"k.Parser.parse_expr"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1439, i64 1)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1456, i64 1)
   %t7 = call i64 @"k.Parser.is_op"(i64 %t5, i64 %t6)
   %t8 = icmp ne i64 %t7, 0
   br i1 %t8, label %then.9, label %else.10
@@ -24381,7 +24505,7 @@ then.9:
   %t17 = load i64, ptr %slot1
   %t18 = call i64 @"k.Parser.parse_expr"(i64 %t17)
   store i64 %t18, ptr %slot19
-  %t20 = call i64 @kern_string_literal(ptr @.string.1440, i64 1)
+  %t20 = call i64 @kern_string_literal(ptr @.string.1457, i64 1)
   %t21 = load i64, ptr %slot4
   %t22 = load i64, ptr %slot19
   %t23 = call i64 @kern_allocate(i64 32)
@@ -24411,13 +24535,13 @@ entry:
   store i64 %p0, ptr %slot1
   %t2 = load i64, ptr %slot1
   %t3 = call i64 @"k.Parser.parse_dotted"(i64 %t2)
-  %t4 = call i64 @kern_string_literal(ptr @.string.1441, i64 1)
+  %t4 = call i64 @kern_string_literal(ptr @.string.1458, i64 1)
   %t5 = call i64 @kern_string_join(i64 %t3, i64 %t4)
   store i64 %t5, ptr %slot6
   %t7 = call i64 @kern_list_new()
   store i64 %t7, ptr %slot8
   %t9 = load i64, ptr %slot1
-  %t10 = call i64 @kern_string_literal(ptr @.string.1442, i64 1)
+  %t10 = call i64 @kern_string_literal(ptr @.string.1459, i64 1)
   %t11 = call i64 @"k.Parser.accept_op"(i64 %t9, i64 %t10)
   %t12 = icmp ne i64 %t11, 0
   br i1 %t12, label %then.13, label %else.14
@@ -24432,7 +24556,7 @@ body.17:
   %t22 = call i64 @"k.Parser.parse_type"(i64 %t21)
   call void @kern_list_append(i64 %t20, i64 %t22)
   %t23 = load i64, ptr %slot1
-  %t24 = call i64 @kern_string_literal(ptr @.string.1443, i64 1)
+  %t24 = call i64 @kern_string_literal(ptr @.string.1460, i64 1)
   %t25 = call i64 @"k.Parser.accept_op"(i64 %t23, i64 %t24)
   %t26 = xor i64 %t25, 1
   %t27 = icmp ne i64 %t26, 0
@@ -24445,7 +24569,7 @@ end.30:
   br label %while.16
 done.18:
   %t31 = load i64, ptr %slot1
-  %t32 = call i64 @kern_string_literal(ptr @.string.1444, i64 1)
+  %t32 = call i64 @kern_string_literal(ptr @.string.1461, i64 1)
   %t33 = call i64 @"k.Parser.expect_op"(i64 %t31, i64 %t32)
   br label %end.15
 else.14:
@@ -24470,13 +24594,13 @@ entry:
   %slot16 = alloca i64
   store i64 %p0, ptr %slot1
   %t2 = load i64, ptr %slot1
-  %t3 = call i64 @kern_string_literal(ptr @.string.1445, i64 7)
+  %t3 = call i64 @kern_string_literal(ptr @.string.1462, i64 7)
   %t4 = call i64 @"k.Parser.accept_keyword"(i64 %t2, i64 %t3)
   %t5 = load i64, ptr %slot1
   %t6 = call i64 @"k.Parser.expect_ident"(i64 %t5)
   store i64 %t6, ptr %slot7
   %t8 = load i64, ptr %slot1
-  %t9 = call i64 @kern_string_literal(ptr @.string.1446, i64 1)
+  %t9 = call i64 @kern_string_literal(ptr @.string.1463, i64 1)
   %t10 = call i64 @"k.Parser.expect_op"(i64 %t8, i64 %t9)
   %t11 = load i64, ptr %slot1
   %t12 = call i64 @"k.Parser.parse_type"(i64 %t11)
@@ -24486,7 +24610,7 @@ entry:
   store i64 0, ptr %t15
   store i64 %t14, ptr %slot16
   %t17 = load i64, ptr %slot1
-  %t18 = call i64 @kern_string_literal(ptr @.string.1447, i64 1)
+  %t18 = call i64 @kern_string_literal(ptr @.string.1464, i64 1)
   %t19 = call i64 @"k.Parser.accept_op"(i64 %t17, i64 %t18)
   %t20 = icmp ne i64 %t19, 0
   br i1 %t20, label %then.21, label %else.22
@@ -24529,18 +24653,18 @@ entry:
   %t3 = call i64 @"k.Parser.line"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1448, i64 6)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1465, i64 6)
   %t7 = call i64 @"k.Parser.expect_keyword"(i64 %t5, i64 %t6)
   %t8 = load i64, ptr %slot1
   %t9 = call i64 @"k.Parser.expect_ident"(i64 %t8)
   store i64 %t9, ptr %slot10
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1449, i64 1)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1466, i64 1)
   %t13 = call i64 @"k.Parser.expect_op"(i64 %t11, i64 %t12)
   %t14 = load i64, ptr %slot1
   %t15 = call i64 @"k.Parser.expect_newline"(i64 %t14)
   %t16 = load i64, ptr %slot1
-  %t17 = call i64 @kern_string_literal(ptr @.string.1450, i64 23)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1467, i64 23)
   %t18 = call i64 @"k.Parser.expect_indent"(i64 %t16, i64 %t17)
   %t19 = call i64 @kern_list_new()
   store i64 %t19, ptr %slot20
@@ -24565,7 +24689,7 @@ else.33:
   br label %end.34
 end.34:
   %t37 = load i64, ptr %slot1
-  %t38 = call i64 @kern_string_literal(ptr @.string.1451, i64 8)
+  %t38 = call i64 @kern_string_literal(ptr @.string.1468, i64 8)
   %t39 = call i64 @"k.Parser.is_keyword"(i64 %t37, i64 %t38)
   %t40 = icmp ne i64 %t39, 0
   br i1 %t40, label %then.41, label %else.42
@@ -24577,7 +24701,7 @@ then.41:
   br label %end.43
 else.42:
   %t47 = load i64, ptr %slot1
-  %t48 = call i64 @kern_string_literal(ptr @.string.1452, i64 4)
+  %t48 = call i64 @kern_string_literal(ptr @.string.1469, i64 4)
   %t49 = call i64 @"k.Parser.accept_keyword"(i64 %t47, i64 %t48)
   %t50 = icmp ne i64 %t49, 0
   br i1 %t50, label %then.51, label %else.52
@@ -24629,18 +24753,18 @@ entry:
   %t3 = call i64 @"k.Parser.line"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1453, i64 4)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1470, i64 4)
   %t7 = call i64 @"k.Parser.expect_keyword"(i64 %t5, i64 %t6)
   %t8 = load i64, ptr %slot1
   %t9 = call i64 @"k.Parser.expect_ident"(i64 %t8)
   store i64 %t9, ptr %slot10
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1454, i64 1)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1471, i64 1)
   %t13 = call i64 @"k.Parser.expect_op"(i64 %t11, i64 %t12)
   %t14 = load i64, ptr %slot1
   %t15 = call i64 @"k.Parser.expect_newline"(i64 %t14)
   %t16 = load i64, ptr %slot1
-  %t17 = call i64 @kern_string_literal(ptr @.string.1455, i64 21)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1472, i64 21)
   %t18 = call i64 @"k.Parser.expect_indent"(i64 %t16, i64 %t17)
   %t19 = call i64 @kern_list_new()
   store i64 %t19, ptr %slot20
@@ -24663,7 +24787,7 @@ else.31:
   br label %end.32
 end.32:
   %t35 = load i64, ptr %slot1
-  %t36 = call i64 @kern_string_literal(ptr @.string.1456, i64 4)
+  %t36 = call i64 @kern_string_literal(ptr @.string.1473, i64 4)
   %t37 = call i64 @"k.Parser.expect_keyword"(i64 %t35, i64 %t36)
   br label %while.38
 while.38:
@@ -24676,13 +24800,13 @@ body.39:
   %t45 = call i64 @kern_list_new()
   store i64 %t45, ptr %slot46
   %t47 = load i64, ptr %slot1
-  %t48 = call i64 @kern_string_literal(ptr @.string.1457, i64 1)
+  %t48 = call i64 @kern_string_literal(ptr @.string.1474, i64 1)
   %t49 = call i64 @"k.Parser.accept_op"(i64 %t47, i64 %t48)
   %t50 = icmp ne i64 %t49, 0
   br i1 %t50, label %then.51, label %else.52
 then.51:
   %t54 = load i64, ptr %slot1
-  %t55 = call i64 @kern_string_literal(ptr @.string.1458, i64 1)
+  %t55 = call i64 @kern_string_literal(ptr @.string.1475, i64 1)
   %t56 = call i64 @"k.Parser.is_op"(i64 %t54, i64 %t55)
   %t57 = xor i64 %t56, 1
   %t58 = icmp ne i64 %t57, 0
@@ -24698,7 +24822,7 @@ body.63:
   %t68 = call i64 @"k.Parser.parse_field"(i64 %t67)
   call void @kern_list_append(i64 %t66, i64 %t68)
   %t69 = load i64, ptr %slot1
-  %t70 = call i64 @kern_string_literal(ptr @.string.1459, i64 1)
+  %t70 = call i64 @kern_string_literal(ptr @.string.1476, i64 1)
   %t71 = call i64 @"k.Parser.accept_op"(i64 %t69, i64 %t70)
   %t72 = xor i64 %t71, 1
   %t73 = icmp ne i64 %t72, 0
@@ -24715,7 +24839,7 @@ else.60:
   br label %end.61
 end.61:
   %t77 = load i64, ptr %slot1
-  %t78 = call i64 @kern_string_literal(ptr @.string.1460, i64 1)
+  %t78 = call i64 @kern_string_literal(ptr @.string.1477, i64 1)
   %t79 = call i64 @"k.Parser.expect_op"(i64 %t77, i64 %t78)
   br label %end.53
 else.52:
@@ -24732,7 +24856,7 @@ end.53:
   store i64 %t82, ptr %t86
   call void @kern_list_append(i64 %t80, i64 %t83)
   %t87 = load i64, ptr %slot1
-  %t88 = call i64 @kern_string_literal(ptr @.string.1461, i64 1)
+  %t88 = call i64 @kern_string_literal(ptr @.string.1478, i64 1)
   %t89 = call i64 @"k.Parser.accept_op"(i64 %t87, i64 %t88)
   %t90 = xor i64 %t89, 1
   %t91 = icmp ne i64 %t90, 0
@@ -24779,18 +24903,18 @@ entry:
   %t3 = call i64 @"k.Parser.line"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1462, i64 8)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1479, i64 8)
   %t7 = call i64 @"k.Parser.expect_keyword"(i64 %t5, i64 %t6)
   %t8 = load i64, ptr %slot1
   %t9 = call i64 @"k.Parser.expect_ident"(i64 %t8)
   store i64 %t9, ptr %slot10
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1463, i64 1)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1480, i64 1)
   %t13 = call i64 @"k.Parser.expect_op"(i64 %t11, i64 %t12)
   %t14 = call i64 @kern_list_new()
   store i64 %t14, ptr %slot15
   %t16 = load i64, ptr %slot1
-  %t17 = call i64 @kern_string_literal(ptr @.string.1464, i64 1)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1481, i64 1)
   %t18 = call i64 @"k.Parser.is_op"(i64 %t16, i64 %t17)
   %t19 = xor i64 %t18, 1
   %t20 = icmp ne i64 %t19, 0
@@ -24802,11 +24926,11 @@ while.24:
   br i1 %t27, label %body.25, label %done.26
 body.25:
   %t28 = load i64, ptr %slot1
-  %t29 = call i64 @kern_string_literal(ptr @.string.1465, i64 7)
+  %t29 = call i64 @kern_string_literal(ptr @.string.1482, i64 7)
   %t30 = call i64 @"k.Parser.accept_keyword"(i64 %t28, i64 %t29)
   store i64 %t30, ptr %slot31
   %t32 = load i64, ptr %slot1
-  %t33 = call i64 @kern_string_literal(ptr @.string.1466, i64 5)
+  %t33 = call i64 @kern_string_literal(ptr @.string.1483, i64 5)
   %t34 = call i64 @"k.Parser.accept_keyword"(i64 %t32, i64 %t33)
   %t35 = load i64, ptr %slot1
   %t36 = call i64 @"k.Parser.expect_ident"(i64 %t35)
@@ -24816,7 +24940,7 @@ body.25:
   store i64 0, ptr %t39
   store i64 %t38, ptr %slot40
   %t41 = load i64, ptr %slot1
-  %t42 = call i64 @kern_string_literal(ptr @.string.1467, i64 1)
+  %t42 = call i64 @kern_string_literal(ptr @.string.1484, i64 1)
   %t43 = call i64 @"k.Parser.accept_op"(i64 %t41, i64 %t42)
   %t44 = icmp ne i64 %t43, 0
   br i1 %t44, label %then.45, label %else.46
@@ -24838,7 +24962,7 @@ end.47:
   store i64 0, ptr %t54
   store i64 %t53, ptr %slot55
   %t56 = load i64, ptr %slot1
-  %t57 = call i64 @kern_string_literal(ptr @.string.1468, i64 1)
+  %t57 = call i64 @kern_string_literal(ptr @.string.1485, i64 1)
   %t58 = call i64 @"k.Parser.accept_op"(i64 %t56, i64 %t57)
   %t59 = icmp ne i64 %t58, 0
   br i1 %t59, label %then.60, label %else.61
@@ -24872,7 +24996,7 @@ end.62:
   store i64 %t72, ptr %t78
   call void @kern_list_append(i64 %t68, i64 %t73)
   %t79 = load i64, ptr %slot1
-  %t80 = call i64 @kern_string_literal(ptr @.string.1469, i64 1)
+  %t80 = call i64 @kern_string_literal(ptr @.string.1486, i64 1)
   %t81 = call i64 @"k.Parser.accept_op"(i64 %t79, i64 %t80)
   %t82 = xor i64 %t81, 1
   %t83 = icmp ne i64 %t82, 0
@@ -24889,14 +25013,14 @@ else.22:
   br label %end.23
 end.23:
   %t87 = load i64, ptr %slot1
-  %t88 = call i64 @kern_string_literal(ptr @.string.1470, i64 1)
+  %t88 = call i64 @kern_string_literal(ptr @.string.1487, i64 1)
   %t89 = call i64 @"k.Parser.expect_op"(i64 %t87, i64 %t88)
   %t90 = call i64 @kern_allocate(i64 8)
   %t91 = inttoptr i64 %t90 to ptr
   store i64 0, ptr %t91
   store i64 %t90, ptr %slot92
   %t93 = load i64, ptr %slot1
-  %t94 = call i64 @kern_string_literal(ptr @.string.1471, i64 2)
+  %t94 = call i64 @kern_string_literal(ptr @.string.1488, i64 2)
   %t95 = call i64 @"k.Parser.accept_op"(i64 %t93, i64 %t94)
   %t96 = icmp ne i64 %t95, 0
   br i1 %t96, label %then.97, label %else.98
@@ -24943,7 +25067,7 @@ entry:
   %t3 = call i64 @"k.Parser.parse_function_header"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1472, i64 1)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1489, i64 1)
   %t7 = call i64 @"k.Parser.expect_op"(i64 %t5, i64 %t6)
   %t8 = load i64, ptr %slot1
   %t9 = call i64 @"k.Parser.parse_block"(i64 %t8)
@@ -24989,7 +25113,7 @@ entry:
   %t2 = call i64 @kern_list_new()
   store i64 %t2, ptr %slot3
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1473, i64 7)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1490, i64 7)
   %t7 = call i64 @"k.Parser.is_kind"(i64 %t5, i64 %t6)
   store i64 %t7, ptr %slot4
   %t8 = icmp ne i64 %t7, 0
@@ -25000,7 +25124,7 @@ right.9:
   %t13 = inttoptr i64 %t12 to ptr
   %t14 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t13, i32 0, i32 0
   %t15 = load i64, ptr %t14
-  %t16 = call i64 @kern_string_literal(ptr @.string.1474, i64 6)
+  %t16 = call i64 @kern_string_literal(ptr @.string.1491, i64 6)
   %t17 = call i64 @kern_string_compare(i64 %t15, i64 %t16)
   %t18 = icmp eq i64 %t17, 0
   %t19 = zext i1 %t18 to i64
@@ -25057,7 +25181,7 @@ entry:
   %slot1 = alloca i64
   store i64 %p0, ptr %slot1
   %t2 = load i64, ptr %slot1
-  %t3 = call i64 @kern_string_literal(ptr @.string.1475, i64 9)
+  %t3 = call i64 @kern_string_literal(ptr @.string.1492, i64 9)
   %t4 = call i64 @"k.Parser.accept_keyword"(i64 %t2, i64 %t3)
   %t5 = icmp ne i64 %t4, 0
   br i1 %t5, label %then.6, label %else.7
@@ -25165,7 +25289,7 @@ entry:
   %t3 = call i64 @"k.Parser.line"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1476, i64 6)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1493, i64 6)
   %t7 = call i64 @"k.Parser.accept_keyword"(i64 %t5, i64 %t6)
   %t8 = icmp ne i64 %t7, 0
   br i1 %t8, label %then.9, label %else.10
@@ -25175,7 +25299,7 @@ then.9:
   store i64 0, ptr %t13
   store i64 %t12, ptr %slot14
   %t16 = load i64, ptr %slot1
-  %t17 = call i64 @kern_string_literal(ptr @.string.1477, i64 7)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1494, i64 7)
   %t18 = call i64 @"k.Parser.is_kind"(i64 %t16, i64 %t17)
   store i64 %t18, ptr %slot15
   %t19 = icmp ne i64 %t18, 0
@@ -25218,7 +25342,7 @@ else.10:
   br label %end.11
 end.11:
   %t43 = load i64, ptr %slot1
-  %t44 = call i64 @kern_string_literal(ptr @.string.1478, i64 5)
+  %t44 = call i64 @kern_string_literal(ptr @.string.1495, i64 5)
   %t45 = call i64 @"k.Parser.accept_keyword"(i64 %t43, i64 %t44)
   %t46 = icmp ne i64 %t45, 0
   br i1 %t46, label %then.47, label %else.48
@@ -25235,7 +25359,7 @@ else.48:
   br label %end.49
 end.49:
   %t56 = load i64, ptr %slot1
-  %t57 = call i64 @kern_string_literal(ptr @.string.1479, i64 8)
+  %t57 = call i64 @kern_string_literal(ptr @.string.1496, i64 8)
   %t58 = call i64 @"k.Parser.accept_keyword"(i64 %t56, i64 %t57)
   %t59 = icmp ne i64 %t58, 0
   br i1 %t59, label %then.60, label %else.61
@@ -25252,7 +25376,7 @@ else.61:
   br label %end.62
 end.62:
   %t69 = load i64, ptr %slot1
-  %t70 = call i64 @kern_string_literal(ptr @.string.1480, i64 4)
+  %t70 = call i64 @kern_string_literal(ptr @.string.1497, i64 4)
   %t71 = call i64 @"k.Parser.accept_keyword"(i64 %t69, i64 %t70)
   %t72 = icmp ne i64 %t71, 0
   br i1 %t72, label %then.73, label %else.74
@@ -25269,7 +25393,7 @@ else.74:
   br label %end.75
 end.75:
   %t82 = load i64, ptr %slot1
-  %t83 = call i64 @kern_string_literal(ptr @.string.1481, i64 2)
+  %t83 = call i64 @kern_string_literal(ptr @.string.1498, i64 2)
   %t84 = call i64 @"k.Parser.is_keyword"(i64 %t82, i64 %t83)
   %t85 = icmp ne i64 %t84, 0
   br i1 %t85, label %then.86, label %else.87
@@ -25281,7 +25405,7 @@ else.87:
   br label %end.88
 end.88:
   %t91 = load i64, ptr %slot1
-  %t92 = call i64 @kern_string_literal(ptr @.string.1482, i64 5)
+  %t92 = call i64 @kern_string_literal(ptr @.string.1499, i64 5)
   %t93 = call i64 @"k.Parser.accept_keyword"(i64 %t91, i64 %t92)
   %t94 = icmp ne i64 %t93, 0
   br i1 %t94, label %then.95, label %else.96
@@ -25290,7 +25414,7 @@ then.95:
   %t99 = call i64 @"k.Parser.parse_expr"(i64 %t98)
   store i64 %t99, ptr %slot100
   %t101 = load i64, ptr %slot1
-  %t102 = call i64 @kern_string_literal(ptr @.string.1483, i64 1)
+  %t102 = call i64 @kern_string_literal(ptr @.string.1500, i64 1)
   %t103 = call i64 @"k.Parser.expect_op"(i64 %t101, i64 %t102)
   %t104 = load i64, ptr %slot100
   %t105 = load i64, ptr %slot1
@@ -25309,7 +25433,7 @@ else.96:
   br label %end.97
 end.97:
   %t113 = load i64, ptr %slot1
-  %t114 = call i64 @kern_string_literal(ptr @.string.1484, i64 3)
+  %t114 = call i64 @kern_string_literal(ptr @.string.1501, i64 3)
   %t115 = call i64 @"k.Parser.accept_keyword"(i64 %t113, i64 %t114)
   %t116 = icmp ne i64 %t115, 0
   br i1 %t116, label %then.117, label %else.118
@@ -25318,13 +25442,13 @@ then.117:
   %t121 = call i64 @"k.Parser.expect_ident"(i64 %t120)
   store i64 %t121, ptr %slot122
   %t123 = load i64, ptr %slot1
-  %t124 = call i64 @kern_string_literal(ptr @.string.1485, i64 2)
+  %t124 = call i64 @kern_string_literal(ptr @.string.1502, i64 2)
   %t125 = call i64 @"k.Parser.expect_keyword"(i64 %t123, i64 %t124)
   %t126 = load i64, ptr %slot1
   %t127 = call i64 @"k.Parser.parse_expr"(i64 %t126)
   store i64 %t127, ptr %slot128
   %t129 = load i64, ptr %slot1
-  %t130 = call i64 @kern_string_literal(ptr @.string.1486, i64 1)
+  %t130 = call i64 @kern_string_literal(ptr @.string.1503, i64 1)
   %t131 = call i64 @"k.Parser.expect_op"(i64 %t129, i64 %t130)
   %t132 = load i64, ptr %slot122
   %t133 = load i64, ptr %slot128
@@ -25346,7 +25470,7 @@ else.118:
   br label %end.119
 end.119:
   %t143 = load i64, ptr %slot1
-  %t144 = call i64 @kern_string_literal(ptr @.string.1487, i64 5)
+  %t144 = call i64 @kern_string_literal(ptr @.string.1504, i64 5)
   %t145 = call i64 @"k.Parser.accept_keyword"(i64 %t143, i64 %t144)
   %t146 = icmp ne i64 %t145, 0
   br i1 %t146, label %then.147, label %else.148
@@ -25359,7 +25483,7 @@ else.148:
   br label %end.149
 end.149:
   %t153 = load i64, ptr %slot1
-  %t154 = call i64 @kern_string_literal(ptr @.string.1488, i64 7)
+  %t154 = call i64 @kern_string_literal(ptr @.string.1505, i64 7)
   %t155 = call i64 @"k.Parser.accept_keyword"(i64 %t153, i64 %t154)
   %t156 = icmp ne i64 %t155, 0
   br i1 %t156, label %then.157, label %else.158
@@ -25372,7 +25496,7 @@ then.157:
   store i64 0, ptr %t164
   store i64 %t163, ptr %slot165
   %t166 = load i64, ptr %slot1
-  %t167 = call i64 @kern_string_literal(ptr @.string.1489, i64 1)
+  %t167 = call i64 @kern_string_literal(ptr @.string.1506, i64 1)
   %t168 = call i64 @"k.Parser.accept_op"(i64 %t166, i64 %t167)
   %t169 = icmp ne i64 %t168, 0
   br i1 %t169, label %then.170, label %else.171
@@ -25390,7 +25514,7 @@ else.171:
   br label %end.172
 end.172:
   %t178 = load i64, ptr %slot1
-  %t179 = call i64 @kern_string_literal(ptr @.string.1490, i64 1)
+  %t179 = call i64 @kern_string_literal(ptr @.string.1507, i64 1)
   %t180 = call i64 @"k.Parser.expect_op"(i64 %t178, i64 %t179)
   %t181 = load i64, ptr %slot1
   %t182 = load i64, ptr %slot162
@@ -25402,7 +25526,7 @@ else.158:
   br label %end.159
 end.159:
   %t188 = load i64, ptr %slot1
-  %t189 = call i64 @kern_string_literal(ptr @.string.1491, i64 10)
+  %t189 = call i64 @kern_string_literal(ptr @.string.1508, i64 10)
   %t190 = call i64 @"k.Parser.is_kind"(i64 %t188, i64 %t189)
   store i64 %t190, ptr %slot187
   %t191 = icmp ne i64 %t190, 0
@@ -25413,7 +25537,7 @@ right.192:
   %t196 = inttoptr i64 %t195 to ptr
   %t197 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t196, i32 0, i32 0
   %t198 = load i64, ptr %t197
-  %t199 = call i64 @kern_string_literal(ptr @.string.1492, i64 8)
+  %t199 = call i64 @kern_string_literal(ptr @.string.1509, i64 8)
   %t200 = call i64 @kern_string_compare(i64 %t198, i64 %t199)
   %t201 = icmp eq i64 %t200, 0
   %t202 = zext i1 %t201 to i64
@@ -25430,7 +25554,7 @@ right.205:
   %t209 = inttoptr i64 %t208 to ptr
   %t210 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t209, i32 0, i32 1
   %t211 = load i64, ptr %t210
-  %t212 = call i64 @kern_string_literal(ptr @.string.1493, i64 1)
+  %t212 = call i64 @kern_string_literal(ptr @.string.1510, i64 1)
   %t213 = call i64 @kern_string_compare(i64 %t211, i64 %t212)
   %t214 = icmp eq i64 %t213, 0
   %t215 = zext i1 %t214 to i64
@@ -25453,7 +25577,7 @@ then.218:
   %t230 = call i64 @"k.Parser.parse_type"(i64 %t229)
   store i64 %t230, ptr %slot231
   %t232 = load i64, ptr %slot1
-  %t233 = call i64 @kern_string_literal(ptr @.string.1494, i64 1)
+  %t233 = call i64 @kern_string_literal(ptr @.string.1511, i64 1)
   %t234 = call i64 @"k.Parser.expect_op"(i64 %t232, i64 %t233)
   %t235 = load i64, ptr %slot1
   %t236 = load i64, ptr %slot226
@@ -25479,7 +25603,7 @@ end.220:
   %t251 = inttoptr i64 %t250 to ptr
   %t252 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t251, i32 0, i32 0
   %t253 = load i64, ptr %t252
-  %t254 = call i64 @kern_string_literal(ptr @.string.1495, i64 8)
+  %t254 = call i64 @kern_string_literal(ptr @.string.1512, i64 8)
   %t255 = call i64 @kern_string_compare(i64 %t253, i64 %t254)
   %t256 = icmp eq i64 %t255, 0
   %t257 = zext i1 %t256 to i64
@@ -25491,7 +25615,7 @@ right.259:
   %t266 = inttoptr i64 %t265 to ptr
   %t267 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t266, i32 0, i32 1
   %t268 = load i64, ptr %t267
-  %t269 = call i64 @kern_string_literal(ptr @.string.1496, i64 1)
+  %t269 = call i64 @kern_string_literal(ptr @.string.1513, i64 1)
   %t270 = call i64 @kern_string_compare(i64 %t268, i64 %t269)
   %t271 = icmp eq i64 %t270, 0
   %t272 = zext i1 %t271 to i64
@@ -25503,7 +25627,7 @@ right.274:
   %t277 = inttoptr i64 %t276 to ptr
   %t278 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t277, i32 0, i32 1
   %t279 = load i64, ptr %t278
-  %t280 = call i64 @kern_string_literal(ptr @.string.1497, i64 2)
+  %t280 = call i64 @kern_string_literal(ptr @.string.1514, i64 2)
   %t281 = call i64 @kern_string_compare(i64 %t279, i64 %t280)
   %t282 = icmp eq i64 %t281, 0
   %t283 = zext i1 %t282 to i64
@@ -25519,7 +25643,7 @@ right.286:
   %t289 = inttoptr i64 %t288 to ptr
   %t290 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t289, i32 0, i32 1
   %t291 = load i64, ptr %t290
-  %t292 = call i64 @kern_string_literal(ptr @.string.1498, i64 2)
+  %t292 = call i64 @kern_string_literal(ptr @.string.1515, i64 2)
   %t293 = call i64 @kern_string_compare(i64 %t291, i64 %t292)
   %t294 = icmp eq i64 %t293, 0
   %t295 = zext i1 %t294 to i64
@@ -25535,7 +25659,7 @@ right.298:
   %t301 = inttoptr i64 %t300 to ptr
   %t302 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t301, i32 0, i32 1
   %t303 = load i64, ptr %t302
-  %t304 = call i64 @kern_string_literal(ptr @.string.1499, i64 2)
+  %t304 = call i64 @kern_string_literal(ptr @.string.1516, i64 2)
   %t305 = call i64 @kern_string_compare(i64 %t303, i64 %t304)
   %t306 = icmp eq i64 %t305, 0
   %t307 = zext i1 %t306 to i64
@@ -25551,7 +25675,7 @@ right.310:
   %t313 = inttoptr i64 %t312 to ptr
   %t314 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t313, i32 0, i32 1
   %t315 = load i64, ptr %t314
-  %t316 = call i64 @kern_string_literal(ptr @.string.1500, i64 2)
+  %t316 = call i64 @kern_string_literal(ptr @.string.1517, i64 2)
   %t317 = call i64 @kern_string_compare(i64 %t315, i64 %t316)
   %t318 = icmp eq i64 %t317, 0
   %t319 = zext i1 %t318 to i64
@@ -25585,7 +25709,7 @@ case.335:
   %t343 = inttoptr i64 %t342 to ptr
   %t344 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t343, i32 0, i32 1
   %t345 = load i64, ptr %t344
-  %t346 = call i64 @kern_string_literal(ptr @.string.1501, i64 1)
+  %t346 = call i64 @kern_string_literal(ptr @.string.1518, i64 1)
   %t347 = call i64 @kern_string_compare(i64 %t345, i64 %t346)
   %t348 = icmp eq i64 %t347, 0
   %t349 = zext i1 %t348 to i64
@@ -25609,7 +25733,7 @@ next.336:
 case.360:
   br label %matched.332
 next.361:
-  %t362 = call i64 @kern_string_literal(ptr @.string.1502, i64 15)
+  %t362 = call i64 @kern_string_literal(ptr @.string.1519, i64 15)
   call void @kern_panic(i64 %t362)
   unreachable
 matched.332:
@@ -25682,12 +25806,12 @@ entry:
   %t4 = call i64 @"k.Parser.parse_expr"(i64 %t3)
   store i64 %t4, ptr %slot5
   %t6 = load i64, ptr %slot1
-  %t7 = call i64 @kern_string_literal(ptr @.string.1503, i64 1)
+  %t7 = call i64 @kern_string_literal(ptr @.string.1520, i64 1)
   %t8 = call i64 @"k.Parser.expect_op"(i64 %t6, i64 %t7)
   %t9 = load i64, ptr %slot1
   %t10 = call i64 @"k.Parser.expect_newline"(i64 %t9)
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1504, i64 14)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1521, i64 14)
   %t13 = call i64 @"k.Parser.expect_indent"(i64 %t11, i64 %t12)
   %t14 = call i64 @kern_list_new()
   store i64 %t14, ptr %slot15
@@ -25710,7 +25834,7 @@ else.26:
   br label %end.27
 end.27:
   %t30 = load i64, ptr %slot1
-  %t31 = call i64 @kern_string_literal(ptr @.string.1505, i64 4)
+  %t31 = call i64 @kern_string_literal(ptr @.string.1522, i64 4)
   %t32 = call i64 @"k.Parser.expect_keyword"(i64 %t30, i64 %t31)
   %t33 = call i64 @kern_list_new()
   %t34 = load i64, ptr %slot1
@@ -25720,7 +25844,7 @@ end.27:
   br label %while.37
 while.37:
   %t40 = load i64, ptr %slot1
-  %t41 = call i64 @kern_string_literal(ptr @.string.1506, i64 1)
+  %t41 = call i64 @kern_string_literal(ptr @.string.1523, i64 1)
   %t42 = call i64 @"k.Parser.accept_op"(i64 %t40, i64 %t41)
   %t43 = icmp ne i64 %t42, 0
   br i1 %t43, label %body.38, label %done.39
@@ -25732,7 +25856,7 @@ body.38:
   br label %while.37
 done.39:
   %t47 = load i64, ptr %slot1
-  %t48 = call i64 @kern_string_literal(ptr @.string.1507, i64 1)
+  %t48 = call i64 @kern_string_literal(ptr @.string.1524, i64 1)
   %t49 = call i64 @"k.Parser.expect_op"(i64 %t47, i64 %t48)
   %t50 = load i64, ptr %slot15
   %t51 = load i64, ptr %slot36
@@ -25776,13 +25900,13 @@ entry:
   %t3 = call i64 @"k.Parser.line"(i64 %t2)
   store i64 %t3, ptr %slot4
   %t5 = load i64, ptr %slot1
-  %t6 = call i64 @kern_string_literal(ptr @.string.1508, i64 2)
+  %t6 = call i64 @kern_string_literal(ptr @.string.1525, i64 2)
   %t7 = call i64 @"k.Parser.expect_keyword"(i64 %t5, i64 %t6)
   %t8 = load i64, ptr %slot1
   %t9 = call i64 @"k.Parser.parse_expr"(i64 %t8)
   store i64 %t9, ptr %slot10
   %t11 = load i64, ptr %slot1
-  %t12 = call i64 @kern_string_literal(ptr @.string.1509, i64 1)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1526, i64 1)
   %t13 = call i64 @"k.Parser.expect_op"(i64 %t11, i64 %t12)
   %t14 = load i64, ptr %slot1
   %t15 = call i64 @"k.Parser.parse_block"(i64 %t14)
@@ -25796,7 +25920,7 @@ while.18:
   %t24 = inttoptr i64 %t23 to ptr
   %t25 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t24, i32 0, i32 0
   %t26 = load i64, ptr %t25
-  %t27 = call i64 @kern_string_literal(ptr @.string.1510, i64 7)
+  %t27 = call i64 @kern_string_literal(ptr @.string.1527, i64 7)
   %t28 = call i64 @kern_string_compare(i64 %t26, i64 %t27)
   %t29 = icmp eq i64 %t28, 0
   %t30 = zext i1 %t29 to i64
@@ -25816,7 +25940,7 @@ done.20:
   %t40 = inttoptr i64 %t39 to ptr
   %t41 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t40, i32 0, i32 0
   %t42 = load i64, ptr %t41
-  %t43 = call i64 @kern_string_literal(ptr @.string.1511, i64 7)
+  %t43 = call i64 @kern_string_literal(ptr @.string.1528, i64 7)
   %t44 = call i64 @kern_string_compare(i64 %t42, i64 %t43)
   %t45 = icmp eq i64 %t44, 0
   %t46 = zext i1 %t45 to i64
@@ -25828,7 +25952,7 @@ right.48:
   %t51 = inttoptr i64 %t50 to ptr
   %t52 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t51, i32 0, i32 1
   %t53 = load i64, ptr %t52
-  %t54 = call i64 @kern_string_literal(ptr @.string.1512, i64 4)
+  %t54 = call i64 @kern_string_literal(ptr @.string.1529, i64 4)
   %t55 = call i64 @kern_string_compare(i64 %t53, i64 %t54)
   %t56 = icmp eq i64 %t55, 0
   %t57 = zext i1 %t56 to i64
@@ -25853,13 +25977,13 @@ end.62:
   %t69 = call i64 @kern_list_new()
   store i64 %t69, ptr %slot70
   %t71 = load i64, ptr %slot1
-  %t72 = call i64 @kern_string_literal(ptr @.string.1513, i64 4)
+  %t72 = call i64 @kern_string_literal(ptr @.string.1530, i64 4)
   %t73 = call i64 @"k.Parser.accept_keyword"(i64 %t71, i64 %t72)
   %t74 = icmp ne i64 %t73, 0
   br i1 %t74, label %then.75, label %else.76
 then.75:
   %t78 = load i64, ptr %slot1
-  %t79 = call i64 @kern_string_literal(ptr @.string.1514, i64 2)
+  %t79 = call i64 @kern_string_literal(ptr @.string.1531, i64 2)
   %t80 = call i64 @"k.Parser.is_keyword"(i64 %t78, i64 %t79)
   %t81 = icmp ne i64 %t80, 0
   br i1 %t81, label %then.82, label %else.83
@@ -25871,7 +25995,7 @@ then.82:
   br label %end.84
 else.83:
   %t88 = load i64, ptr %slot1
-  %t89 = call i64 @kern_string_literal(ptr @.string.1515, i64 1)
+  %t89 = call i64 @kern_string_literal(ptr @.string.1532, i64 1)
   %t90 = call i64 @"k.Parser.expect_op"(i64 %t88, i64 %t89)
   %t91 = load i64, ptr %slot1
   %t92 = call i64 @"k.Parser.parse_block"(i64 %t91)
@@ -25913,7 +26037,7 @@ entry:
   %t7 = inttoptr i64 %t6 to ptr
   %t8 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t7, i32 0, i32 0
   %t9 = load i64, ptr %t8
-  %t10 = call i64 @kern_string_literal(ptr @.string.1516, i64 10)
+  %t10 = call i64 @kern_string_literal(ptr @.string.1533, i64 10)
   %t11 = call i64 @kern_string_compare(i64 %t9, i64 %t10)
   %t12 = icmp eq i64 %t11, 0
   %t13 = zext i1 %t12 to i64
@@ -25925,7 +26049,7 @@ right.15:
   %t18 = inttoptr i64 %t17 to ptr
   %t19 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t18, i32 0, i32 1
   %t20 = load i64, ptr %t19
-  %t21 = call i64 @kern_string_literal(ptr @.string.1517, i64 1)
+  %t21 = call i64 @kern_string_literal(ptr @.string.1534, i64 1)
   %t22 = call i64 @kern_string_compare(i64 %t20, i64 %t21)
   %t23 = icmp eq i64 %t22, 0
   %t24 = zext i1 %t23 to i64
@@ -25949,7 +26073,7 @@ end.29:
   %t35 = inttoptr i64 %t34 to ptr
   %t36 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t35, i32 0, i32 0
   %t37 = load i64, ptr %t36
-  %t38 = call i64 @kern_string_literal(ptr @.string.1518, i64 10)
+  %t38 = call i64 @kern_string_literal(ptr @.string.1535, i64 10)
   %t39 = call i64 @kern_string_compare(i64 %t37, i64 %t38)
   %t40 = icmp eq i64 %t39, 0
   %t41 = zext i1 %t40 to i64
@@ -25961,13 +26085,13 @@ then.43:
   %t48 = call i64 @kern_list_new()
   store i64 %t48, ptr %slot49
   %t50 = load i64, ptr %slot1
-  %t51 = call i64 @kern_string_literal(ptr @.string.1519, i64 1)
+  %t51 = call i64 @kern_string_literal(ptr @.string.1536, i64 1)
   %t52 = call i64 @"k.Parser.accept_op"(i64 %t50, i64 %t51)
   %t53 = icmp ne i64 %t52, 0
   br i1 %t53, label %then.54, label %else.55
 then.54:
   %t57 = load i64, ptr %slot1
-  %t58 = call i64 @kern_string_literal(ptr @.string.1520, i64 1)
+  %t58 = call i64 @kern_string_literal(ptr @.string.1537, i64 1)
   %t59 = call i64 @"k.Parser.is_op"(i64 %t57, i64 %t58)
   %t60 = xor i64 %t59, 1
   %t61 = icmp ne i64 %t60, 0
@@ -25983,7 +26107,7 @@ body.66:
   %t71 = call i64 @"k.Parser.expect_ident"(i64 %t70)
   call void @kern_list_append(i64 %t69, i64 %t71)
   %t72 = load i64, ptr %slot1
-  %t73 = call i64 @kern_string_literal(ptr @.string.1521, i64 1)
+  %t73 = call i64 @kern_string_literal(ptr @.string.1538, i64 1)
   %t74 = call i64 @"k.Parser.accept_op"(i64 %t72, i64 %t73)
   %t75 = xor i64 %t74, 1
   %t76 = icmp ne i64 %t75, 0
@@ -26000,7 +26124,7 @@ else.63:
   br label %end.64
 end.64:
   %t80 = load i64, ptr %slot1
-  %t81 = call i64 @kern_string_literal(ptr @.string.1522, i64 1)
+  %t81 = call i64 @kern_string_literal(ptr @.string.1539, i64 1)
   %t82 = call i64 @"k.Parser.expect_op"(i64 %t80, i64 %t81)
   br label %end.56
 else.55:
@@ -26053,7 +26177,7 @@ entry:
   br label %while.5
 while.5:
   %t8 = load i64, ptr %slot1
-  %t9 = call i64 @kern_string_literal(ptr @.string.1523, i64 2)
+  %t9 = call i64 @kern_string_literal(ptr @.string.1540, i64 2)
   %t10 = call i64 @"k.Parser.is_keyword"(i64 %t8, i64 %t9)
   %t11 = icmp ne i64 %t10, 0
   br i1 %t11, label %body.6, label %done.7
@@ -26063,7 +26187,7 @@ body.6:
   store i64 %t13, ptr %slot14
   %t15 = load i64, ptr %slot1
   %t16 = call i64 @"k.Parser.advance"(i64 %t15)
-  %t17 = call i64 @kern_string_literal(ptr @.string.1524, i64 2)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1541, i64 2)
   %t18 = load i64, ptr %slot4
   %t19 = load i64, ptr %slot1
   %t20 = call i64 @"k.Parser.parse_and"(i64 %t19)
@@ -26097,7 +26221,7 @@ entry:
   br label %while.5
 while.5:
   %t8 = load i64, ptr %slot1
-  %t9 = call i64 @kern_string_literal(ptr @.string.1525, i64 3)
+  %t9 = call i64 @kern_string_literal(ptr @.string.1542, i64 3)
   %t10 = call i64 @"k.Parser.is_keyword"(i64 %t8, i64 %t9)
   %t11 = icmp ne i64 %t10, 0
   br i1 %t11, label %body.6, label %done.7
@@ -26107,7 +26231,7 @@ body.6:
   store i64 %t13, ptr %slot14
   %t15 = load i64, ptr %slot1
   %t16 = call i64 @"k.Parser.advance"(i64 %t15)
-  %t17 = call i64 @kern_string_literal(ptr @.string.1526, i64 3)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1543, i64 3)
   %t18 = load i64, ptr %slot4
   %t19 = load i64, ptr %slot1
   %t20 = call i64 @"k.Parser.parse_not"(i64 %t19)
@@ -26135,7 +26259,7 @@ entry:
   %slot11 = alloca i64
   store i64 %p0, ptr %slot1
   %t2 = load i64, ptr %slot1
-  %t3 = call i64 @kern_string_literal(ptr @.string.1527, i64 3)
+  %t3 = call i64 @kern_string_literal(ptr @.string.1544, i64 3)
   %t4 = call i64 @"k.Parser.is_keyword"(i64 %t2, i64 %t3)
   %t5 = icmp ne i64 %t4, 0
   br i1 %t5, label %then.6, label %else.7
@@ -26145,7 +26269,7 @@ then.6:
   store i64 %t10, ptr %slot11
   %t12 = load i64, ptr %slot1
   %t13 = call i64 @"k.Parser.advance"(i64 %t12)
-  %t14 = call i64 @kern_string_literal(ptr @.string.1528, i64 3)
+  %t14 = call i64 @kern_string_literal(ptr @.string.1545, i64 3)
   %t15 = load i64, ptr %slot1
   %t16 = call i64 @"k.Parser.parse_not"(i64 %t15)
   %t17 = call i64 @kern_allocate(i64 24)
@@ -26189,7 +26313,7 @@ entry:
   %t9 = inttoptr i64 %t8 to ptr
   %t10 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t9, i32 0, i32 0
   %t11 = load i64, ptr %t10
-  %t12 = call i64 @kern_string_literal(ptr @.string.1529, i64 8)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1546, i64 8)
   %t13 = call i64 @kern_string_compare(i64 %t11, i64 %t12)
   %t14 = icmp ne i64 %t13, 0
   %t15 = zext i1 %t14 to i64
@@ -26207,7 +26331,7 @@ end.19:
   %t24 = load i64, ptr %t23
   store i64 %t24, ptr %slot25
   %t31 = load i64, ptr %slot25
-  %t32 = call i64 @kern_string_literal(ptr @.string.1530, i64 2)
+  %t32 = call i64 @kern_string_literal(ptr @.string.1547, i64 2)
   %t33 = call i64 @kern_string_compare(i64 %t31, i64 %t32)
   %t34 = icmp eq i64 %t33, 0
   %t35 = zext i1 %t34 to i64
@@ -26216,7 +26340,7 @@ end.19:
   br i1 %t36, label %logic.38, label %right.37
 right.37:
   %t39 = load i64, ptr %slot25
-  %t40 = call i64 @kern_string_literal(ptr @.string.1531, i64 2)
+  %t40 = call i64 @kern_string_literal(ptr @.string.1548, i64 2)
   %t41 = call i64 @kern_string_compare(i64 %t39, i64 %t40)
   %t42 = icmp eq i64 %t41, 0
   %t43 = zext i1 %t42 to i64
@@ -26229,7 +26353,7 @@ logic.38:
   br i1 %t45, label %logic.47, label %right.46
 right.46:
   %t48 = load i64, ptr %slot25
-  %t49 = call i64 @kern_string_literal(ptr @.string.1532, i64 1)
+  %t49 = call i64 @kern_string_literal(ptr @.string.1549, i64 1)
   %t50 = call i64 @kern_string_compare(i64 %t48, i64 %t49)
   %t51 = icmp eq i64 %t50, 0
   %t52 = zext i1 %t51 to i64
@@ -26242,7 +26366,7 @@ logic.47:
   br i1 %t54, label %logic.56, label %right.55
 right.55:
   %t57 = load i64, ptr %slot25
-  %t58 = call i64 @kern_string_literal(ptr @.string.1533, i64 2)
+  %t58 = call i64 @kern_string_literal(ptr @.string.1550, i64 2)
   %t59 = call i64 @kern_string_compare(i64 %t57, i64 %t58)
   %t60 = icmp eq i64 %t59, 0
   %t61 = zext i1 %t60 to i64
@@ -26255,7 +26379,7 @@ logic.56:
   br i1 %t63, label %logic.65, label %right.64
 right.64:
   %t66 = load i64, ptr %slot25
-  %t67 = call i64 @kern_string_literal(ptr @.string.1534, i64 1)
+  %t67 = call i64 @kern_string_literal(ptr @.string.1551, i64 1)
   %t68 = call i64 @kern_string_compare(i64 %t66, i64 %t67)
   %t69 = icmp eq i64 %t68, 0
   %t70 = zext i1 %t69 to i64
@@ -26268,7 +26392,7 @@ logic.65:
   br i1 %t72, label %logic.74, label %right.73
 right.73:
   %t75 = load i64, ptr %slot25
-  %t76 = call i64 @kern_string_literal(ptr @.string.1535, i64 2)
+  %t76 = call i64 @kern_string_literal(ptr @.string.1552, i64 2)
   %t77 = call i64 @kern_string_compare(i64 %t75, i64 %t76)
   %t78 = icmp eq i64 %t77, 0
   %t79 = zext i1 %t78 to i64
@@ -26319,7 +26443,7 @@ entry:
   store i64 %t3, ptr %slot4
   store i64 0, ptr %slot5
   %t6 = load i64, ptr %slot1
-  %t7 = call i64 @kern_string_literal(ptr @.string.1536, i64 7)
+  %t7 = call i64 @kern_string_literal(ptr @.string.1553, i64 7)
   %t8 = call i64 @"k.Parser.is_keyword"(i64 %t6, i64 %t7)
   %t9 = icmp ne i64 %t8, 0
   br i1 %t9, label %then.10, label %else.11
@@ -26328,7 +26452,7 @@ then.10:
   br label %end.12
 else.11:
   %t13 = load i64, ptr %slot1
-  %t14 = call i64 @kern_string_literal(ptr @.string.1537, i64 5)
+  %t14 = call i64 @kern_string_literal(ptr @.string.1554, i64 5)
   %t15 = call i64 @"k.Parser.is_keyword"(i64 %t13, i64 %t14)
   %t16 = xor i64 %t15, 1
   %t17 = icmp ne i64 %t16, 0
@@ -26378,14 +26502,14 @@ entry:
   br label %while.5
 while.5:
   %t9 = load i64, ptr %slot1
-  %t10 = call i64 @kern_string_literal(ptr @.string.1538, i64 1)
+  %t10 = call i64 @kern_string_literal(ptr @.string.1555, i64 1)
   %t11 = call i64 @"k.Parser.is_op"(i64 %t9, i64 %t10)
   store i64 %t11, ptr %slot8
   %t12 = icmp ne i64 %t11, 0
   br i1 %t12, label %logic.14, label %right.13
 right.13:
   %t15 = load i64, ptr %slot1
-  %t16 = call i64 @kern_string_literal(ptr @.string.1539, i64 1)
+  %t16 = call i64 @kern_string_literal(ptr @.string.1556, i64 1)
   %t17 = call i64 @"k.Parser.is_op"(i64 %t15, i64 %t16)
   store i64 %t17, ptr %slot8
   br label %logic.14
@@ -26440,14 +26564,14 @@ entry:
   br label %while.5
 while.5:
   %t10 = load i64, ptr %slot1
-  %t11 = call i64 @kern_string_literal(ptr @.string.1540, i64 1)
+  %t11 = call i64 @kern_string_literal(ptr @.string.1557, i64 1)
   %t12 = call i64 @"k.Parser.is_op"(i64 %t10, i64 %t11)
   store i64 %t12, ptr %slot9
   %t13 = icmp ne i64 %t12, 0
   br i1 %t13, label %logic.15, label %right.14
 right.14:
   %t16 = load i64, ptr %slot1
-  %t17 = call i64 @kern_string_literal(ptr @.string.1541, i64 1)
+  %t17 = call i64 @kern_string_literal(ptr @.string.1558, i64 1)
   %t18 = call i64 @"k.Parser.is_op"(i64 %t16, i64 %t17)
   store i64 %t18, ptr %slot9
   br label %logic.15
@@ -26458,7 +26582,7 @@ logic.15:
   br i1 %t20, label %logic.22, label %right.21
 right.21:
   %t23 = load i64, ptr %slot1
-  %t24 = call i64 @kern_string_literal(ptr @.string.1542, i64 1)
+  %t24 = call i64 @kern_string_literal(ptr @.string.1559, i64 1)
   %t25 = call i64 @"k.Parser.is_op"(i64 %t23, i64 %t24)
   store i64 %t25, ptr %slot8
   br label %logic.22
@@ -26504,7 +26628,7 @@ entry:
   %slot11 = alloca i64
   store i64 %p0, ptr %slot1
   %t2 = load i64, ptr %slot1
-  %t3 = call i64 @kern_string_literal(ptr @.string.1543, i64 1)
+  %t3 = call i64 @kern_string_literal(ptr @.string.1560, i64 1)
   %t4 = call i64 @"k.Parser.is_op"(i64 %t2, i64 %t3)
   %t5 = icmp ne i64 %t4, 0
   br i1 %t5, label %then.6, label %else.7
@@ -26514,7 +26638,7 @@ then.6:
   store i64 %t10, ptr %slot11
   %t12 = load i64, ptr %slot1
   %t13 = call i64 @"k.Parser.advance"(i64 %t12)
-  %t14 = call i64 @kern_string_literal(ptr @.string.1544, i64 1)
+  %t14 = call i64 @kern_string_literal(ptr @.string.1561, i64 1)
   %t15 = load i64, ptr %slot1
   %t16 = call i64 @"k.Parser.parse_unary"(i64 %t15)
   %t17 = call i64 @kern_allocate(i64 24)
@@ -26547,7 +26671,7 @@ entry:
   %t2 = call i64 @kern_list_new()
   store i64 %t2, ptr %slot3
   %t4 = load i64, ptr %slot1
-  %t5 = call i64 @kern_string_literal(ptr @.string.1545, i64 1)
+  %t5 = call i64 @kern_string_literal(ptr @.string.1562, i64 1)
   %t6 = call i64 @"k.Parser.is_op"(i64 %t4, i64 %t5)
   %t7 = xor i64 %t6, 1
   %t8 = icmp ne i64 %t7, 0
@@ -26566,7 +26690,7 @@ body.13:
   %t20 = call i64 @"k.Parser.peek_at"(i64 %t19, i64 1)
   store i64 %t20, ptr %slot21
   %t24 = load i64, ptr %slot1
-  %t25 = call i64 @kern_string_literal(ptr @.string.1546, i64 10)
+  %t25 = call i64 @kern_string_literal(ptr @.string.1563, i64 10)
   %t26 = call i64 @"k.Parser.is_kind"(i64 %t24, i64 %t25)
   store i64 %t26, ptr %slot23
   %t27 = icmp ne i64 %t26, 0
@@ -26576,7 +26700,7 @@ right.28:
   %t31 = inttoptr i64 %t30 to ptr
   %t32 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t31, i32 0, i32 0
   %t33 = load i64, ptr %t32
-  %t34 = call i64 @kern_string_literal(ptr @.string.1547, i64 8)
+  %t34 = call i64 @kern_string_literal(ptr @.string.1564, i64 8)
   %t35 = call i64 @kern_string_compare(i64 %t33, i64 %t34)
   %t36 = icmp eq i64 %t35, 0
   %t37 = zext i1 %t36 to i64
@@ -26592,7 +26716,7 @@ right.40:
   %t43 = inttoptr i64 %t42 to ptr
   %t44 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t43, i32 0, i32 1
   %t45 = load i64, ptr %t44
-  %t46 = call i64 @kern_string_literal(ptr @.string.1548, i64 1)
+  %t46 = call i64 @kern_string_literal(ptr @.string.1565, i64 1)
   %t47 = call i64 @kern_string_compare(i64 %t45, i64 %t46)
   %t48 = icmp eq i64 %t47, 0
   %t49 = zext i1 %t48 to i64
@@ -26621,7 +26745,7 @@ else.53:
   br label %end.54
 end.54:
   %t65 = load i64, ptr %slot1
-  %t66 = call i64 @kern_string_literal(ptr @.string.1549, i64 7)
+  %t66 = call i64 @kern_string_literal(ptr @.string.1566, i64 7)
   %t67 = call i64 @"k.Parser.accept_keyword"(i64 %t65, i64 %t66)
   %t68 = load i64, ptr %slot3
   %t69 = load i64, ptr %slot18
@@ -26635,7 +26759,7 @@ end.54:
   store i64 %t71, ptr %t75
   call void @kern_list_append(i64 %t68, i64 %t72)
   %t76 = load i64, ptr %slot1
-  %t77 = call i64 @kern_string_literal(ptr @.string.1550, i64 1)
+  %t77 = call i64 @kern_string_literal(ptr @.string.1567, i64 1)
   %t78 = call i64 @"k.Parser.accept_op"(i64 %t76, i64 %t77)
   %t79 = xor i64 %t78, 1
   %t80 = icmp ne i64 %t79, 0
@@ -26652,7 +26776,7 @@ else.10:
   br label %end.11
 end.11:
   %t84 = load i64, ptr %slot1
-  %t85 = call i64 @kern_string_literal(ptr @.string.1551, i64 1)
+  %t85 = call i64 @kern_string_literal(ptr @.string.1568, i64 1)
   %t86 = call i64 @"k.Parser.expect_op"(i64 %t84, i64 %t85)
   %t87 = load i64, ptr %slot3
   ret i64 %t87
@@ -26682,7 +26806,7 @@ body.6:
   %t10 = call i64 @"k.Parser.line"(i64 %t9)
   store i64 %t10, ptr %slot11
   %t12 = load i64, ptr %slot1
-  %t13 = call i64 @kern_string_literal(ptr @.string.1552, i64 1)
+  %t13 = call i64 @kern_string_literal(ptr @.string.1569, i64 1)
   %t14 = call i64 @"k.Parser.accept_op"(i64 %t12, i64 %t13)
   %t15 = icmp ne i64 %t14, 0
   br i1 %t15, label %then.16, label %else.17
@@ -26703,7 +26827,7 @@ then.16:
   br label %end.18
 else.17:
   %t28 = load i64, ptr %slot1
-  %t29 = call i64 @kern_string_literal(ptr @.string.1553, i64 1)
+  %t29 = call i64 @kern_string_literal(ptr @.string.1570, i64 1)
   %t30 = call i64 @"k.Parser.accept_op"(i64 %t28, i64 %t29)
   %t31 = icmp ne i64 %t30, 0
   br i1 %t31, label %then.32, label %else.33
@@ -26724,7 +26848,7 @@ then.32:
   br label %end.34
 else.33:
   %t44 = load i64, ptr %slot1
-  %t45 = call i64 @kern_string_literal(ptr @.string.1554, i64 1)
+  %t45 = call i64 @kern_string_literal(ptr @.string.1571, i64 1)
   %t46 = call i64 @"k.Parser.is_op"(i64 %t44, i64 %t45)
   %t47 = icmp ne i64 %t46, 0
   br i1 %t47, label %then.48, label %else.49
@@ -26767,7 +26891,7 @@ next.60:
 case.80:
   br label %matched.56
 next.81:
-  %t82 = call i64 @kern_string_literal(ptr @.string.1555, i64 15)
+  %t82 = call i64 @kern_string_literal(ptr @.string.1572, i64 15)
   call void @kern_panic(i64 %t82)
   unreachable
 matched.56:
@@ -26785,7 +26909,7 @@ then.87:
   br label %while.94
 while.94:
   %t97 = load i64, ptr %slot1
-  %t98 = call i64 @kern_string_literal(ptr @.string.1556, i64 1)
+  %t98 = call i64 @kern_string_literal(ptr @.string.1573, i64 1)
   %t99 = call i64 @"k.Parser.accept_op"(i64 %t97, i64 %t98)
   %t100 = icmp ne i64 %t99, 0
   br i1 %t100, label %body.95, label %done.96
@@ -26797,7 +26921,7 @@ body.95:
   br label %while.94
 done.96:
   %t104 = load i64, ptr %slot1
-  %t105 = call i64 @kern_string_literal(ptr @.string.1557, i64 1)
+  %t105 = call i64 @kern_string_literal(ptr @.string.1574, i64 1)
   %t106 = call i64 @"k.Parser.expect_op"(i64 %t104, i64 %t105)
   %t107 = load i64, ptr %slot4
   %t108 = load i64, ptr %slot93
@@ -26817,7 +26941,7 @@ else.88:
   %t116 = call i64 @"k.Parser.parse_expr"(i64 %t115)
   store i64 %t116, ptr %slot117
   %t118 = load i64, ptr %slot1
-  %t119 = call i64 @kern_string_literal(ptr @.string.1558, i64 1)
+  %t119 = call i64 @kern_string_literal(ptr @.string.1575, i64 1)
   %t120 = call i64 @"k.Parser.expect_op"(i64 %t118, i64 %t119)
   %t121 = load i64, ptr %slot4
   %t122 = load i64, ptr %slot117
@@ -26872,7 +26996,7 @@ entry:
   %t9 = inttoptr i64 %t8 to ptr
   %t10 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t9, i32 0, i32 0
   %t11 = load i64, ptr %t10
-  %t12 = call i64 @kern_string_literal(ptr @.string.1559, i64 7)
+  %t12 = call i64 @kern_string_literal(ptr @.string.1576, i64 7)
   %t13 = call i64 @kern_string_compare(i64 %t11, i64 %t12)
   %t14 = icmp eq i64 %t13, 0
   %t15 = zext i1 %t14 to i64
@@ -26898,7 +27022,7 @@ end.19:
   %t30 = inttoptr i64 %t29 to ptr
   %t31 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t30, i32 0, i32 0
   %t32 = load i64, ptr %t31
-  %t33 = call i64 @kern_string_literal(ptr @.string.1560, i64 5)
+  %t33 = call i64 @kern_string_literal(ptr @.string.1577, i64 5)
   %t34 = call i64 @kern_string_compare(i64 %t32, i64 %t33)
   %t35 = icmp eq i64 %t34, 0
   %t36 = zext i1 %t35 to i64
@@ -26930,7 +27054,7 @@ end.40:
   %t56 = inttoptr i64 %t55 to ptr
   %t57 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t56, i32 0, i32 0
   %t58 = load i64, ptr %t57
-  %t59 = call i64 @kern_string_literal(ptr @.string.1561, i64 4)
+  %t59 = call i64 @kern_string_literal(ptr @.string.1578, i64 4)
   %t60 = call i64 @kern_string_compare(i64 %t58, i64 %t59)
   %t61 = icmp eq i64 %t60, 0
   %t62 = zext i1 %t61 to i64
@@ -26956,7 +27080,7 @@ end.66:
   %t80 = inttoptr i64 %t79 to ptr
   %t81 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t80, i32 0, i32 0
   %t82 = load i64, ptr %t81
-  %t83 = call i64 @kern_string_literal(ptr @.string.1562, i64 10)
+  %t83 = call i64 @kern_string_literal(ptr @.string.1579, i64 10)
   %t84 = call i64 @kern_string_compare(i64 %t82, i64 %t83)
   %t85 = icmp eq i64 %t84, 0
   %t86 = zext i1 %t85 to i64
@@ -26968,7 +27092,7 @@ right.88:
   %t91 = inttoptr i64 %t90 to ptr
   %t92 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t91, i32 0, i32 1
   %t93 = load i64, ptr %t92
-  %t94 = call i64 @kern_string_literal(ptr @.string.1563, i64 8)
+  %t94 = call i64 @kern_string_literal(ptr @.string.1580, i64 8)
   %t95 = call i64 @kern_string_compare(i64 %t93, i64 %t94)
   %t96 = icmp eq i64 %t95, 0
   %t97 = zext i1 %t96 to i64
@@ -26981,7 +27105,7 @@ logic.89:
   br i1 %t99, label %right.100, label %logic.101
 right.100:
   %t102 = load i64, ptr %slot1
-  %t103 = call i64 @kern_string_literal(ptr @.string.1564, i64 10)
+  %t103 = call i64 @kern_string_literal(ptr @.string.1581, i64 10)
   %t104 = call i64 @"k.Parser.is_kind"(i64 %t102, i64 %t103)
   store i64 %t104, ptr %slot77
   br label %logic.101
@@ -26996,7 +27120,7 @@ right.107:
   %t111 = inttoptr i64 %t110 to ptr
   %t112 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t111, i32 0, i32 1
   %t113 = load i64, ptr %t112
-  %t114 = call i64 @kern_string_literal(ptr @.string.1565, i64 2)
+  %t114 = call i64 @kern_string_literal(ptr @.string.1582, i64 2)
   %t115 = call i64 @kern_string_compare(i64 %t113, i64 %t114)
   %t116 = icmp eq i64 %t115, 0
   %t117 = zext i1 %t116 to i64
@@ -27013,11 +27137,11 @@ then.120:
   %t126 = call i64 @"k.Parser.parse_postfix"(i64 %t125)
   store i64 %t126, ptr %slot127
   %t128 = load i64, ptr %slot1
-  %t129 = call i64 @kern_string_literal(ptr @.string.1566, i64 4)
+  %t129 = call i64 @kern_string_literal(ptr @.string.1583, i64 4)
   %t130 = call i64 @"k.Parser.expect_keyword"(i64 %t128, i64 %t129)
   %t131 = load i64, ptr %slot1
   %t132 = call i64 @"k.Parser.expect_ident"(i64 %t131)
-  %t133 = call i64 @kern_string_literal(ptr @.string.1567, i64 7)
+  %t133 = call i64 @kern_string_literal(ptr @.string.1584, i64 7)
   %t134 = call i64 @kern_string_compare(i64 %t132, i64 %t133)
   %t135 = icmp ne i64 %t134, 0
   %t136 = zext i1 %t135 to i64
@@ -27025,7 +27149,7 @@ then.120:
   br i1 %t137, label %then.138, label %else.139
 then.138:
   %t141 = load i64, ptr %slot1
-  %t142 = call i64 @kern_string_literal(ptr @.string.1568, i64 26)
+  %t142 = call i64 @kern_string_literal(ptr @.string.1585, i64 26)
   %t143 = call i64 @"k.Parser.fail"(i64 %t141, i64 %t142)
   br label %end.140
 else.139:
@@ -27033,7 +27157,7 @@ else.139:
 end.140:
   %t144 = load i64, ptr %slot1
   %t145 = call i64 @"k.Parser.expect_ident"(i64 %t144)
-  %t146 = call i64 @kern_string_literal(ptr @.string.1569, i64 2)
+  %t146 = call i64 @kern_string_literal(ptr @.string.1586, i64 2)
   %t147 = call i64 @kern_string_compare(i64 %t145, i64 %t146)
   %t148 = icmp ne i64 %t147, 0
   %t149 = zext i1 %t148 to i64
@@ -27041,7 +27165,7 @@ end.140:
   br i1 %t150, label %then.151, label %else.152
 then.151:
   %t154 = load i64, ptr %slot1
-  %t155 = call i64 @kern_string_literal(ptr @.string.1570, i64 26)
+  %t155 = call i64 @kern_string_literal(ptr @.string.1587, i64 26)
   %t156 = call i64 @"k.Parser.fail"(i64 %t154, i64 %t155)
   br label %end.153
 else.152:
@@ -27067,7 +27191,7 @@ end.122:
   %t167 = inttoptr i64 %t166 to ptr
   %t168 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t167, i32 0, i32 0
   %t169 = load i64, ptr %t168
-  %t170 = call i64 @kern_string_literal(ptr @.string.1571, i64 10)
+  %t170 = call i64 @kern_string_literal(ptr @.string.1588, i64 10)
   %t171 = call i64 @kern_string_compare(i64 %t169, i64 %t170)
   %t172 = icmp eq i64 %t171, 0
   %t173 = zext i1 %t172 to i64
@@ -27093,7 +27217,7 @@ end.177:
   %t189 = inttoptr i64 %t188 to ptr
   %t190 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t189, i32 0, i32 0
   %t191 = load i64, ptr %t190
-  %t192 = call i64 @kern_string_literal(ptr @.string.1572, i64 7)
+  %t192 = call i64 @kern_string_literal(ptr @.string.1589, i64 7)
   %t193 = call i64 @kern_string_compare(i64 %t191, i64 %t192)
   %t194 = icmp eq i64 %t193, 0
   %t195 = zext i1 %t194 to i64
@@ -27105,7 +27229,7 @@ right.197:
   %t200 = inttoptr i64 %t199 to ptr
   %t201 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t200, i32 0, i32 1
   %t202 = load i64, ptr %t201
-  %t203 = call i64 @kern_string_literal(ptr @.string.1573, i64 4)
+  %t203 = call i64 @kern_string_literal(ptr @.string.1590, i64 4)
   %t204 = call i64 @kern_string_compare(i64 %t202, i64 %t203)
   %t205 = icmp eq i64 %t204, 0
   %t206 = zext i1 %t205 to i64
@@ -27131,7 +27255,7 @@ end.211:
   %t219 = inttoptr i64 %t218 to ptr
   %t220 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t219, i32 0, i32 0
   %t221 = load i64, ptr %t220
-  %t222 = call i64 @kern_string_literal(ptr @.string.1574, i64 7)
+  %t222 = call i64 @kern_string_literal(ptr @.string.1591, i64 7)
   %t223 = call i64 @kern_string_compare(i64 %t221, i64 %t222)
   %t224 = icmp eq i64 %t223, 0
   %t225 = zext i1 %t224 to i64
@@ -27143,7 +27267,7 @@ right.227:
   %t230 = inttoptr i64 %t229 to ptr
   %t231 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t230, i32 0, i32 1
   %t232 = load i64, ptr %t231
-  %t233 = call i64 @kern_string_literal(ptr @.string.1575, i64 5)
+  %t233 = call i64 @kern_string_literal(ptr @.string.1592, i64 5)
   %t234 = call i64 @kern_string_compare(i64 %t232, i64 %t233)
   %t235 = icmp eq i64 %t234, 0
   %t236 = zext i1 %t235 to i64
@@ -27169,7 +27293,7 @@ end.241:
   %t249 = inttoptr i64 %t248 to ptr
   %t250 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t249, i32 0, i32 0
   %t251 = load i64, ptr %t250
-  %t252 = call i64 @kern_string_literal(ptr @.string.1576, i64 8)
+  %t252 = call i64 @kern_string_literal(ptr @.string.1593, i64 8)
   %t253 = call i64 @kern_string_compare(i64 %t251, i64 %t252)
   %t254 = icmp eq i64 %t253, 0
   %t255 = zext i1 %t254 to i64
@@ -27181,7 +27305,7 @@ right.257:
   %t260 = inttoptr i64 %t259 to ptr
   %t261 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t260, i32 0, i32 1
   %t262 = load i64, ptr %t261
-  %t263 = call i64 @kern_string_literal(ptr @.string.1577, i64 1)
+  %t263 = call i64 @kern_string_literal(ptr @.string.1594, i64 1)
   %t264 = call i64 @kern_string_compare(i64 %t262, i64 %t263)
   %t265 = icmp eq i64 %t264, 0
   %t266 = zext i1 %t265 to i64
@@ -27196,7 +27320,7 @@ then.269:
   %t273 = call i64 @"k.Parser.parse_expr"(i64 %t272)
   store i64 %t273, ptr %slot274
   %t275 = load i64, ptr %slot1
-  %t276 = call i64 @kern_string_literal(ptr @.string.1578, i64 1)
+  %t276 = call i64 @kern_string_literal(ptr @.string.1595, i64 1)
   %t277 = call i64 @"k.Parser.expect_op"(i64 %t275, i64 %t276)
   %t278 = load i64, ptr %slot274
   ret i64 %t278
@@ -27210,7 +27334,7 @@ end.271:
   %t283 = sub i64 %t282, 1
   store i64 %t283, ptr %t281
   %t284 = load i64, ptr %slot1
-  %t285 = call i64 @kern_string_literal(ptr @.string.1579, i64 22)
+  %t285 = call i64 @kern_string_literal(ptr @.string.1596, i64 22)
   %t286 = call i64 @"k.Parser.fail"(i64 %t284, i64 %t285)
   %t287 = call i64 @kern_allocate(i64 16)
   %t288 = inttoptr i64 %t287 to ptr
@@ -27412,7 +27536,7 @@ entry:
   %t5 = inttoptr i64 %t4 to ptr
   %t6 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t5, i32 0, i32 1
   %t7 = load i64, ptr %t6
-  %t8 = call i64 @kern_string_literal(ptr @.string.1580, i64 1)
+  %t8 = call i64 @kern_string_literal(ptr @.string.1597, i64 1)
   %t9 = call i64 @kern_string_concat(i64 %t7, i64 %t8)
   %t10 = load i64, ptr %slot1
   %t11 = inttoptr i64 %t10 to ptr
@@ -27420,12 +27544,12 @@ entry:
   %t13 = load i64, ptr %t12
   %t14 = call i64 @kern_string_from_int(i64 %t13)
   %t15 = call i64 @kern_string_concat(i64 %t9, i64 %t14)
-  %t16 = call i64 @kern_string_literal(ptr @.string.1581, i64 1)
+  %t16 = call i64 @kern_string_literal(ptr @.string.1598, i64 1)
   %t17 = call i64 @kern_string_concat(i64 %t15, i64 %t16)
   %t18 = load i64, ptr %slot2
   %t19 = call i64 @kern_string_from_int(i64 %t18)
   %t20 = call i64 @kern_string_concat(i64 %t17, i64 %t19)
-  %t21 = call i64 @kern_string_literal(ptr @.string.1582, i64 2)
+  %t21 = call i64 @kern_string_literal(ptr @.string.1599, i64 2)
   %t22 = call i64 @kern_string_concat(i64 %t20, i64 %t21)
   %t23 = load i64, ptr %slot3
   %t24 = call i64 @kern_string_concat(i64 %t22, i64 %t23)
@@ -27447,7 +27571,7 @@ entry:
   %t6 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t5, i32 0, i32 2
   %t7 = load i64, ptr %t6
   %t8 = load i64, ptr %slot2
-  %t9 = call i64 @kern_string_literal(ptr @.string.1583, i64 0)
+  %t9 = call i64 @kern_string_literal(ptr @.string.1600, i64 0)
   %t10 = load i64, ptr %slot1
   %t11 = inttoptr i64 %t10 to ptr
   %t12 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t11, i32 0, i32 6
@@ -27485,7 +27609,7 @@ entry:
   %t9 = icmp ne i64 %t8, 0
   br i1 %t9, label %then.10, label %else.11
 then.10:
-  %t13 = call i64 @kern_string_literal(ptr @.string.1584, i64 0)
+  %t13 = call i64 @kern_string_literal(ptr @.string.1601, i64 0)
   ret i64 %t13
 else.11:
   br label %end.12
@@ -27543,7 +27667,7 @@ end.12:
   %t27 = inttoptr i64 %t26 to ptr
   %t28 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t27, i32 0, i32 0
   %t29 = load i64, ptr %t28
-  %t30 = call i64 @kern_string_literal(ptr @.string.1585, i64 8)
+  %t30 = call i64 @kern_string_literal(ptr @.string.1602, i64 8)
   %t31 = call i64 @kern_string_compare(i64 %t29, i64 %t30)
   %t32 = icmp eq i64 %t31, 0
   %t33 = zext i1 %t32 to i64
@@ -27555,7 +27679,7 @@ right.35:
   %t38 = inttoptr i64 %t37 to ptr
   %t39 = getelementptr { i64, i64, i64, i64, i64, i64 }, ptr %t38, i32 0, i32 1
   %t40 = load i64, ptr %t39
-  %t41 = call i64 @kern_string_literal(ptr @.string.1586, i64 1)
+  %t41 = call i64 @kern_string_literal(ptr @.string.1603, i64 1)
   %t42 = call i64 @kern_string_compare(i64 %t40, i64 %t41)
   %t43 = icmp eq i64 %t42, 0
   %t44 = zext i1 %t43 to i64
@@ -27688,7 +27812,7 @@ then.54:
   %t62 = load i64, ptr %t61
   %t63 = sub i64 %t58, %t62
   %t64 = add i64 %t63, 1
-  %t65 = call i64 @kern_string_literal(ptr @.string.1587, i64 36)
+  %t65 = call i64 @kern_string_literal(ptr @.string.1604, i64 36)
   %t66 = call i64 @"k.Lexer.fail"(i64 %t57, i64 %t64, i64 %t65)
   br label %end.56
 else.55:
@@ -27869,8 +27993,8 @@ then.201:
   %t210 = inttoptr i64 %t209 to ptr
   %t211 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t210, i32 0, i32 2
   %t212 = load i64, ptr %t211
-  %t213 = call i64 @kern_string_literal(ptr @.string.1588, i64 7)
-  %t214 = call i64 @kern_string_literal(ptr @.string.1589, i64 0)
+  %t213 = call i64 @kern_string_literal(ptr @.string.1605, i64 7)
+  %t214 = call i64 @kern_string_literal(ptr @.string.1606, i64 0)
   %t215 = load i64, ptr %slot1
   %t216 = inttoptr i64 %t215 to ptr
   %t217 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t216, i32 0, i32 6
@@ -27891,7 +28015,7 @@ then.201:
   store i64 1, ptr %t226
   call void @kern_list_append(i64 %t212, i64 %t219)
   %t227 = load i64, ptr %slot1
-  %t228 = call i64 @kern_string_literal(ptr @.string.1590, i64 6)
+  %t228 = call i64 @kern_string_literal(ptr @.string.1607, i64 6)
   %t229 = load i64, ptr %slot189
   %t230 = call i64 @"k.Lexer.add"(i64 %t227, i64 %t228, i64 %t229)
   br label %end.203
@@ -27915,7 +28039,7 @@ else.196:
   br i1 %t244, label %right.245, label %logic.246
 right.245:
   %t247 = load i64, ptr %slot233
-  %t248 = call i64 @kern_string_literal(ptr @.string.1591, i64 7)
+  %t248 = call i64 @kern_string_literal(ptr @.string.1608, i64 7)
   %t249 = call i64 @kern_string_compare(i64 %t247, i64 %t248)
   %t250 = icmp ne i64 %t249, 0
   %t251 = zext i1 %t250 to i64
@@ -27928,7 +28052,7 @@ logic.246:
   br i1 %t253, label %right.254, label %logic.255
 right.254:
   %t256 = load i64, ptr %slot233
-  %t257 = call i64 @kern_string_literal(ptr @.string.1592, i64 6)
+  %t257 = call i64 @kern_string_literal(ptr @.string.1609, i64 6)
   %t258 = call i64 @kern_string_compare(i64 %t256, i64 %t257)
   %t259 = icmp ne i64 %t258, 0
   %t260 = zext i1 %t259 to i64
@@ -27941,7 +28065,7 @@ logic.255:
   br i1 %t262, label %right.263, label %logic.264
 right.263:
   %t265 = load i64, ptr %slot233
-  %t266 = call i64 @kern_string_literal(ptr @.string.1593, i64 6)
+  %t266 = call i64 @kern_string_literal(ptr @.string.1610, i64 6)
   %t267 = call i64 @kern_string_compare(i64 %t265, i64 %t266)
   %t268 = icmp ne i64 %t267, 0
   %t269 = zext i1 %t268 to i64
@@ -27956,8 +28080,8 @@ then.272:
   %t276 = inttoptr i64 %t275 to ptr
   %t277 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t276, i32 0, i32 2
   %t278 = load i64, ptr %t277
-  %t279 = call i64 @kern_string_literal(ptr @.string.1594, i64 7)
-  %t280 = call i64 @kern_string_literal(ptr @.string.1595, i64 0)
+  %t279 = call i64 @kern_string_literal(ptr @.string.1611, i64 7)
+  %t280 = call i64 @kern_string_literal(ptr @.string.1612, i64 0)
   %t281 = load i64, ptr %slot1
   %t282 = inttoptr i64 %t281 to ptr
   %t283 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t282, i32 0, i32 6
@@ -28006,7 +28130,7 @@ body.294:
   %t314 = load i64, ptr %t313
   %t315 = call i64 @kern_list_pop(i64 %t314)
   %t316 = load i64, ptr %slot1
-  %t317 = call i64 @kern_string_literal(ptr @.string.1596, i64 6)
+  %t317 = call i64 @kern_string_literal(ptr @.string.1613, i64 6)
   %t318 = load i64, ptr %slot189
   %t319 = call i64 @"k.Lexer.add"(i64 %t316, i64 %t317, i64 %t318)
   br label %while.293
@@ -28030,7 +28154,7 @@ done.295:
 then.335:
   %t338 = load i64, ptr %slot1
   %t339 = load i64, ptr %slot189
-  %t340 = call i64 @kern_string_literal(ptr @.string.1597, i64 46)
+  %t340 = call i64 @kern_string_literal(ptr @.string.1614, i64 46)
   %t341 = call i64 @"k.Lexer.fail"(i64 %t338, i64 %t339, i64 %t340)
   br label %end.337
 else.336:
@@ -28114,7 +28238,7 @@ logic.28:
 then.42:
   %t45 = load i64, ptr %slot1
   %t46 = load i64, ptr %slot2
-  %t47 = call i64 @kern_string_literal(ptr @.string.1598, i64 19)
+  %t47 = call i64 @kern_string_literal(ptr @.string.1615, i64 19)
   %t48 = call i64 @"k.Lexer.fail"(i64 %t45, i64 %t46, i64 %t47)
   br label %end.44
 else.43:
@@ -28194,7 +28318,7 @@ else.104:
   br i1 %t111, label %then.112, label %else.113
 then.112:
   %t115 = load i64, ptr %slot4
-  %t116 = call i64 @kern_string_literal(ptr @.string.1599, i64 1)
+  %t116 = call i64 @kern_string_literal(ptr @.string.1616, i64 1)
   call void @kern_list_append(i64 %t115, i64 %t116)
   br label %end.114
 else.113:
@@ -28205,7 +28329,7 @@ else.113:
   br i1 %t120, label %then.121, label %else.122
 then.121:
   %t124 = load i64, ptr %slot4
-  %t125 = call i64 @kern_string_literal(ptr @.string.1600, i64 1)
+  %t125 = call i64 @kern_string_literal(ptr @.string.1617, i64 1)
   call void @kern_list_append(i64 %t124, i64 %t125)
   br label %end.123
 else.122:
@@ -28231,7 +28355,7 @@ else.131:
   %t143 = load i64, ptr %t142
   %t144 = sub i64 %t139, %t143
   %t145 = add i64 %t144, 1
-  %t146 = call i64 @kern_string_literal(ptr @.string.1601, i64 14)
+  %t146 = call i64 @kern_string_literal(ptr @.string.1618, i64 14)
   %t147 = call i64 @"k.Lexer.fail"(i64 %t135, i64 %t145, i64 %t146)
   br label %end.132
 end.132:
@@ -28263,9 +28387,9 @@ done.12:
   %t157 = inttoptr i64 %t156 to ptr
   %t158 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t157, i32 0, i32 2
   %t159 = load i64, ptr %t158
-  %t160 = call i64 @kern_string_literal(ptr @.string.1602, i64 4)
+  %t160 = call i64 @kern_string_literal(ptr @.string.1619, i64 4)
   %t161 = load i64, ptr %slot4
-  %t162 = call i64 @kern_string_literal(ptr @.string.1603, i64 0)
+  %t162 = call i64 @kern_string_literal(ptr @.string.1620, i64 0)
   %t163 = call i64 @kern_string_join(i64 %t161, i64 %t162)
   %t164 = load i64, ptr %slot1
   %t165 = inttoptr i64 %t164 to ptr
@@ -28502,7 +28626,7 @@ logic.148:
 then.153:
   store i64 1, ptr %slot62
   %t156 = load i64, ptr %slot64
-  %t157 = call i64 @kern_string_literal(ptr @.string.1604, i64 1)
+  %t157 = call i64 @kern_string_literal(ptr @.string.1621, i64 1)
   call void @kern_list_append(i64 %t156, i64 %t157)
   %t158 = load i64, ptr %slot1
   %t159 = inttoptr i64 %t158 to ptr
@@ -28574,7 +28698,7 @@ logic.185:
 then.206:
   store i64 1, ptr %slot62
   %t209 = load i64, ptr %slot64
-  %t210 = call i64 @kern_string_literal(ptr @.string.1605, i64 1)
+  %t210 = call i64 @kern_string_literal(ptr @.string.1622, i64 1)
   call void @kern_list_append(i64 %t209, i64 %t210)
   %t211 = load i64, ptr %slot64
   %t212 = load i64, ptr %slot97
@@ -28599,7 +28723,7 @@ end.104:
   br label %while.65
 done.67:
   %t219 = load i64, ptr %slot64
-  %t220 = call i64 @kern_string_literal(ptr @.string.1606, i64 0)
+  %t220 = call i64 @kern_string_literal(ptr @.string.1623, i64 0)
   %t221 = call i64 @kern_string_join(i64 %t219, i64 %t220)
   store i64 %t221, ptr %slot222
   %t223 = load i64, ptr %slot62
@@ -28610,7 +28734,7 @@ then.225:
   %t229 = inttoptr i64 %t228 to ptr
   %t230 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t229, i32 0, i32 2
   %t231 = load i64, ptr %t230
-  %t232 = call i64 @kern_string_literal(ptr @.string.1607, i64 5)
+  %t232 = call i64 @kern_string_literal(ptr @.string.1624, i64 5)
   %t233 = load i64, ptr %slot222
   %t234 = load i64, ptr %slot222
   %t235 = call i64 @kern_parse_float(i64 %t234)
@@ -28669,8 +28793,8 @@ done.256:
   %t271 = inttoptr i64 %t270 to ptr
   %t272 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t271, i32 0, i32 2
   %t273 = load i64, ptr %t272
-  %t274 = call i64 @kern_string_literal(ptr @.string.1608, i64 7)
-  %t275 = call i64 @kern_string_literal(ptr @.string.1609, i64 0)
+  %t274 = call i64 @kern_string_literal(ptr @.string.1625, i64 7)
+  %t275 = call i64 @kern_string_literal(ptr @.string.1626, i64 0)
   %t276 = load i64, ptr %slot249
   %t277 = load i64, ptr %slot1
   %t278 = inttoptr i64 %t277 to ptr
@@ -28778,7 +28902,7 @@ done.10:
   %t60 = load i64, ptr %t59
   %t61 = call i64 @kern_string_slice(i64 %t55, i64 %t56, i64 %t60)
   store i64 %t61, ptr %slot62
-  %t63 = call i64 @kern_string_literal(ptr @.string.1610, i64 10)
+  %t63 = call i64 @kern_string_literal(ptr @.string.1627, i64 10)
   store i64 %t63, ptr %slot64
   %t66 = load i64, ptr @"constant.keywords"
   store i64 0, ptr %slot65
@@ -28799,7 +28923,7 @@ body.69:
   %t81 = icmp ne i64 %t80, 0
   br i1 %t81, label %then.82, label %else.83
 then.82:
-  %t85 = call i64 @kern_string_literal(ptr @.string.1611, i64 7)
+  %t85 = call i64 @kern_string_literal(ptr @.string.1628, i64 7)
   store i64 %t85, ptr %slot64
   br label %end.84
 else.83:
@@ -28907,7 +29031,7 @@ logic.33:
   br i1 %t49, label %then.50, label %else.51
 then.50:
   %t54 = load i64, ptr %slot13
-  %t55 = call i64 @kern_string_literal(ptr @.string.1612, i64 1)
+  %t55 = call i64 @kern_string_literal(ptr @.string.1629, i64 1)
   %t56 = call i64 @kern_string_compare(i64 %t54, i64 %t55)
   %t57 = icmp eq i64 %t56, 0
   %t58 = zext i1 %t57 to i64
@@ -28916,7 +29040,7 @@ then.50:
   br i1 %t59, label %logic.61, label %right.60
 right.60:
   %t62 = load i64, ptr %slot13
-  %t63 = call i64 @kern_string_literal(ptr @.string.1613, i64 1)
+  %t63 = call i64 @kern_string_literal(ptr @.string.1630, i64 1)
   %t64 = call i64 @kern_string_compare(i64 %t62, i64 %t63)
   %t65 = icmp eq i64 %t64, 0
   %t66 = zext i1 %t65 to i64
@@ -28938,7 +29062,7 @@ else.70:
   br label %end.71
 end.71:
   %t79 = load i64, ptr %slot13
-  %t80 = call i64 @kern_string_literal(ptr @.string.1614, i64 1)
+  %t80 = call i64 @kern_string_literal(ptr @.string.1631, i64 1)
   %t81 = call i64 @kern_string_compare(i64 %t79, i64 %t80)
   %t82 = icmp eq i64 %t81, 0
   %t83 = zext i1 %t82 to i64
@@ -28947,7 +29071,7 @@ end.71:
   br i1 %t84, label %logic.86, label %right.85
 right.85:
   %t87 = load i64, ptr %slot13
-  %t88 = call i64 @kern_string_literal(ptr @.string.1615, i64 1)
+  %t88 = call i64 @kern_string_literal(ptr @.string.1632, i64 1)
   %t89 = call i64 @kern_string_compare(i64 %t87, i64 %t88)
   %t90 = icmp eq i64 %t89, 0
   %t91 = zext i1 %t90 to i64
@@ -28986,7 +29110,7 @@ end.106:
   %t113 = inttoptr i64 %t112 to ptr
   %t114 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t113, i32 0, i32 2
   %t115 = load i64, ptr %t114
-  %t116 = call i64 @kern_string_literal(ptr @.string.1616, i64 8)
+  %t116 = call i64 @kern_string_literal(ptr @.string.1633, i64 8)
   %t117 = load i64, ptr %slot13
   %t118 = load i64, ptr %slot1
   %t119 = inttoptr i64 %t118 to ptr
@@ -29027,7 +29151,7 @@ step.8:
 done.9:
   %t138 = load i64, ptr %slot1
   %t139 = load i64, ptr %slot2
-  %t140 = call i64 @kern_string_literal(ptr @.string.1617, i64 22)
+  %t140 = call i64 @kern_string_literal(ptr @.string.1634, i64 22)
   %t141 = load i64, ptr %slot1
   %t142 = inttoptr i64 %t141 to ptr
   %t143 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t142, i32 0, i32 0
@@ -29039,7 +29163,7 @@ done.9:
   %t149 = call i64 @kern_string_byte(i64 %t144, i64 %t148)
   %t150 = call i64 @kern_character(i64 %t149)
   %t151 = call i64 @kern_string_concat(i64 %t140, i64 %t150)
-  %t152 = call i64 @kern_string_literal(ptr @.string.1618, i64 1)
+  %t152 = call i64 @kern_string_literal(ptr @.string.1635, i64 1)
   %t153 = call i64 @kern_string_concat(i64 %t151, i64 %t152)
   %t154 = call i64 @"k.Lexer.fail"(i64 %t138, i64 %t139, i64 %t153)
   ret i64 0
@@ -29320,7 +29444,7 @@ done.4:
   br i1 %t214, label %right.215, label %logic.216
 right.215:
   %t217 = load i64, ptr %slot204
-  %t218 = call i64 @kern_string_literal(ptr @.string.1619, i64 7)
+  %t218 = call i64 @kern_string_literal(ptr @.string.1636, i64 7)
   %t219 = call i64 @kern_string_compare(i64 %t217, i64 %t218)
   %t220 = icmp ne i64 %t219, 0
   %t221 = zext i1 %t220 to i64
@@ -29333,7 +29457,7 @@ logic.216:
   br i1 %t223, label %right.224, label %logic.225
 right.224:
   %t226 = load i64, ptr %slot204
-  %t227 = call i64 @kern_string_literal(ptr @.string.1620, i64 6)
+  %t227 = call i64 @kern_string_literal(ptr @.string.1637, i64 6)
   %t228 = call i64 @kern_string_compare(i64 %t226, i64 %t227)
   %t229 = icmp ne i64 %t228, 0
   %t230 = zext i1 %t229 to i64
@@ -29348,8 +29472,8 @@ then.233:
   %t237 = inttoptr i64 %t236 to ptr
   %t238 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t237, i32 0, i32 2
   %t239 = load i64, ptr %t238
-  %t240 = call i64 @kern_string_literal(ptr @.string.1621, i64 7)
-  %t241 = call i64 @kern_string_literal(ptr @.string.1622, i64 0)
+  %t240 = call i64 @kern_string_literal(ptr @.string.1638, i64 7)
+  %t241 = call i64 @kern_string_literal(ptr @.string.1639, i64 0)
   %t242 = load i64, ptr %slot1
   %t243 = inttoptr i64 %t242 to ptr
   %t244 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t243, i32 0, i32 6
@@ -29391,12 +29515,12 @@ body.255:
   %t268 = load i64, ptr %t267
   %t269 = call i64 @kern_list_pop(i64 %t268)
   %t270 = load i64, ptr %slot1
-  %t271 = call i64 @kern_string_literal(ptr @.string.1623, i64 6)
+  %t271 = call i64 @kern_string_literal(ptr @.string.1640, i64 6)
   %t272 = call i64 @"k.Lexer.add"(i64 %t270, i64 %t271, i64 1)
   br label %while.254
 done.256:
   %t273 = load i64, ptr %slot1
-  %t274 = call i64 @kern_string_literal(ptr @.string.1624, i64 3)
+  %t274 = call i64 @kern_string_literal(ptr @.string.1641, i64 3)
   %t275 = call i64 @"k.Lexer.add"(i64 %t273, i64 %t274, i64 1)
   ret i64 0
 }

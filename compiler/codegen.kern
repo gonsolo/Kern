@@ -1498,6 +1498,18 @@ struct Generator:
             return Value(operand: self.from_double(self.emit("fpext float " + self.single(value.operand) + " to double")), ty: "Float")
         for operation in bits_operations:
             if operation.name == name: return self.bits_operation(operation, arguments)
+        # Raw 32-bit memory access, for device programs that exchange data with a driver.
+        if name == "load_word":
+            address = self.single_argument(name, arguments, "Int")
+            pointer = self.emit("inttoptr i64 " + address.operand + " to ptr")
+            word = self.emit("load volatile i32, ptr " + pointer)
+            return Value(operand: self.emit("zext i32 " + word + " to i64"), ty: "Int")
+        if name == "store_word":
+            operands = self.integer_operands(name, arguments)
+            pointer = self.emit("inttoptr i64 " + operands[0] + " to ptr")
+            narrow = self.emit("trunc i64 " + operands[1] + " to i32")
+            self.out("  store volatile i32 " + narrow + ", ptr " + pointer)
+            return Value(operand: "0", ty: "Unit")
         if name == "detach":
             if arguments.length != 1: self.fail("detach takes 1 argument")
             return self.detach_value(self.expression(arguments[0].value))
