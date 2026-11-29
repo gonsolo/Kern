@@ -1,0 +1,15 @@
+# Must be rejected: this roulette forgets to scale up the surviving values, so it is biased.
+
+from library.random import Random
+
+function roulette(value: Float, survival: Float, mutable random: Random) -> Float:
+    if random.uniform() < survival: return value
+    return 0.0
+
+theorem roulette_is_unbiased:
+    for all value: Float, survival: Float with value >= 0.0 and survival > 0.0 and survival <= 1.0:
+        expected(roulette(value, survival, random)) = value
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

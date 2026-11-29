@@ -72,6 +72,9 @@ function copy_types(types: Map[String]) -> Map[String]:
 struct Prover:
     path: String
     functions: Map[Function]
+    draws: List[String]
+    mutable random_name: String = ""
+    mutable draw_count: Int = 0
 
     function fail(self, message: String):
         print_error(self.path + ": " + message)
@@ -81,8 +84,8 @@ struct Prover:
         match name:
             case present(type_name):
                 n = type_name.name
-                if n == "Int" or n == "Bool" or n == "Float": return n
-                self.fail("proofs support Int, Bool and Float, not " + n)
+                if n == "Int" or n == "Bool" or n == "Float" or n == "Random": return n
+                self.fail("proofs support Int, Bool, Float and Random, not " + n)
             case missing: self.fail("missing type")
         return ""
 
@@ -107,11 +110,27 @@ struct Prover:
             case call(callee, arguments):
                 match callee.kind:
                     case name(value):
+                        if value == "expected": return "Float"
                         if self.functions.contains(value): return self.kern_type(self.functions[value].result)
+                    case field(object, field_name):
+                        if field_name == "uniform": return "Float"
                     case _: pass
                 self.fail("only plain function calls are supported in proofs")
             case _: self.fail("this expression is not supported in proofs")
         return ""
+
+    function is_random(self, function_ast: Function) -> Bool:
+        for parameter in function_ast.parameters:
+            if self.kern_type(parameter.ty) == "Random": return true
+        return false
+
+    function is_expectation(self, expr: Expr) -> Bool:
+        match expr.kind:
+            case call(callee, arguments):
+                match callee.kind:
+                    case name(value): return value == "expected"
+                    case _: return false
+            case _: return false
 
     # As a Lean term; comparisons become Bool through decide, unless `as_prop` asks for a Prop.
     function expression(self, expr: Expr, types: Map[String], used: List[String], as_prop: Bool) -> String:
@@ -142,7 +161,9 @@ struct Prover:
                     if operand_type == "Float": return "(" + a + " / " + b + ")"
                     return "(Int.tdiv " + a + " " + b + ")"
                 if operator == "%": return "(Int.tmod " + a + " " + b + ")"
-                if operator == "=": return "(" + a + " = " + b + ")"
+                if operator == "=":
+                    if self.is_expectation(left): return "(" + a + " = ENNReal.ofReal " + b + ")"
+                    return "(" + a + " = " + b + ")"
                 if as_prop:
                     if operator == "and": return "(" + a + " ∧ " + b + ")"
                     if operator == "or": return "(" + a + " ∨ " + b + ")"
@@ -157,17 +178,34 @@ struct Prover:
             case _: self.fail("this expression is not supported in proofs")
         return ""
 
-    function call(self, callee: Expr, arguments: List[Argument], types: Map[String], used: List[String]) -> String:
+    function call(mutable self, callee: Expr, arguments: List[Argument], types: Map[String], used: List[String]) -> String:
         mutable name = ""
         match callee.kind:
             case name(value): name = value
+            case field(object, field_name):
+                match object.kind:
+                    case name(receiver):
+                        # A uniform draw inside a random function becomes a bound variable u.
+                        if field_name == "uniform" and receiver == self.random_name:
+                            draw = "u" + string(self.draw_count)
+                            self.draw_count += 1
+                            self.draws.append(draw)
+                            return draw
+                    case _: pass
+                self.fail("only plain function calls and random.uniform() are supported in proofs")
             case _: self.fail("only plain function calls are supported in proofs")
+        if name == "expected":
+            if arguments.length != 1: self.fail("expected takes one call of a random function")
+            return "(Prog.E " + self.expression(arguments[0].value, types, used, false) + " ENNReal.ofReal)"
         if not self.functions.contains(name): self.fail("unknown function " + name)
         function_ast = self.functions[name]
         add_unique(used, name)
         mutable ordered = List[String]()
         for parameter in function_ast.parameters:
             ordered.append("")
+        mutable skipped = List[Bool]()
+        for parameter in function_ast.parameters:
+            skipped.append(self.kern_type(parameter.ty) == "Random")
         for i in 0 until arguments.length:
             argument = arguments[i]
             mutable index = i
@@ -178,9 +216,10 @@ struct Prover:
                         if function_ast.parameters[j].name == label: index = j
                     if index < 0: self.fail(name + " has no parameter " + label)
                 case missing: pass
-            ordered[index] = self.expression(argument.value, types, used, false)
+            if not skipped[index]: ordered[index] = self.expression(argument.value, types, used, false)
         mutable parts = List(name)
         for i in 0 until ordered.length:
+            if skipped[i]: continue
             if ordered[i] != "":
                 parts.append(ordered[i])
             else:
@@ -216,26 +255,78 @@ struct Prover:
             case nothing: return self.body(followed_by(List[Stmt](), statements, 1), types, used)
             case _: return self.unsupported(first.line)
 
+    # A random function's body as a program: each uniform draw in a statement binds a variable
+    # around the rest, in evaluation order.
+    function program(mutable self, statements: List[Stmt], types: Map[String], used: List[String]) -> String:
+        if statements.length == 0: self.fail("a random function must return a value on every path")
+        first = statements[0]
+        match first.kind:
+            case return_value(value):
+                returned = value
+                    otherwise return self.unsupported(first.line)
+                start = self.draws.length
+                text = self.expression(returned, types, used, false)
+                return self.wrap_draws(start, ".pure " + text)
+            case bind(name, is_mutable, ty, value, fallback):
+                if is_mutable or fallback.is_present: return self.unsupported(first.line)
+                start = self.draws.length
+                bound = self.expression(value, types, used, false)
+                inner = copy_types(types)
+                inner[name] = self.type_of(value, types)
+                rest = self.program(followed_by(List[Stmt](), statements, 1), inner, used)
+                return self.wrap_draws(start, "(let " + name + " := " + bound + "; " + rest + ")")
+            case branch(condition, then, else_body):
+                start = self.draws.length
+                test = self.expression(condition, types, used, true)
+                mutable count = self.draws.length - start
+                mutable names = List[String]()
+                for i in 0 until count:
+                    names.append(self.draws.pop())
+                yes = self.program(followed_by(then, statements, 1), types, used)
+                no = self.program(followed_by(else_body, statements, 1), types, used)
+                mutable text = "(if " + test + " then " + yes + " else " + no + ")"
+                for draw in names:
+                    text = "(.uniform fun " + draw + " => " + text + ")"
+                return text
+            case nothing: return self.program(followed_by(List[Stmt](), statements, 1), types, used)
+            case _: return self.unsupported(first.line)
+
+    function wrap_draws(mutable self, start: Int, inner: String) -> String:
+        mutable text = inner
+        while self.draws.length > start:
+            text = "(.uniform fun " + self.draws.pop() + " => " + text + ")"
+        return text
+
     function unsupported(self, line: Int) -> String:
         self.fail("line " + string(line) + ": only bindings, if and return are supported in proofs")
         return ""
 
     function uses_float(self, function_ast: Function) -> Bool:
         if self.kern_type(function_ast.result) == "Float": return true
+        if self.is_random(function_ast): return true
         for parameter in function_ast.parameters:
             if self.kern_type(parameter.ty) == "Float": return true
         return false
 
-    function definition(self, function_ast: Function, used: List[String]) -> String:
+    function definition(mutable self, function_ast: Function, used: List[String]) -> String:
         mutable header = "def " + function_ast.name
         if self.uses_float(function_ast): header = "noncomputable def " + function_ast.name
         types = Map[String]()
+        self.random_name = ""
         for parameter in function_ast.parameters:
             kern = self.kern_type(parameter.ty)
             types[parameter.name] = kern
-            header = header + " (" + parameter.name + " : " + self.lean_type(kern) + ")"
-        result = self.lean_type(self.kern_type(function_ast.result))
-        text = self.body(function_ast.body, types, used)
+            if kern == "Random": self.random_name = parameter.name
+            else: header = header + " (" + parameter.name + " : " + self.lean_type(kern) + ")"
+        mutable result = self.lean_type(self.kern_type(function_ast.result))
+        mutable text = ""
+        if self.random_name != "":
+            if result != "ℝ": self.fail(function_ast.name + ": random functions must return Float")
+            result = "Prog ℝ ℝ"
+            text = self.program(function_ast.body, types, used)
+        else:
+            text = self.body(function_ast.body, types, used)
+        self.random_name = ""
         if list_contains(used, function_ast.name):
             self.fail(function_ast.name + " is recursive; recursion in proofs needs a decreasing measure")
         return header + " : " + result + " :=\n  " + text + "\n"
@@ -267,7 +358,8 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
         match item:
             case function_item(value): functions[value.name] = value
             case _: pass
-    prover = Prover(path: path, functions: functions)
+    prover = Prover(path: path, functions: functions, draws: List[String]())
+    mutable expectations = false
     mutable definitions = List[String]()
     defined = Map[Bool]()
     mutable theorems = List[String]()
@@ -310,6 +402,7 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     definitions.append(order[i])
                     i -= 1
                 if real: mathlib = true
+                if contains_expectation(prover, theorem_ast.claim): expectations = true
                 unfold = join(used, ", ")
                 mutable tactic = ""
                 if not real:
@@ -324,6 +417,7 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
             case _: pass
     mutable header = ""
     if mathlib: header = "import Mathlib\n\n"
+    if expectations: header = "import KernProofs.Expectation\nopen KernProofs MeasureTheory ENNReal\n\n"
     return Translation(lean: header + join(definitions, "\n") + "\n" + join(theorems, "\n"), names: names, mathlib: mathlib)
 
 # Real-number theorems: introduce the variables and the assumption as h, unfold the definitions,
@@ -345,6 +439,15 @@ function real_tactic(prover: Prover, theorem_ast: Theorem, types: Map[String], u
     # Alternatives must fail when they do not close the goal: ring1, not ring, which falls back to
     # ring_nf and succeeds with the goal still open.
     step = "first | rfl | ring1 | (simp [" + known + "]; done) | (field_simp [" + known + "]; ring1) | (field_simp [" + known + "]; done) | linarith | nlinarith [" + hints + "] | (simp; ring1)"
+    if contains_expectation(prover, theorem_ast.claim):
+        match theorem_ast.assumption:
+            case present(assumption):
+                mutable counter = List[String]()
+                lines.append("rcases h with " + conjunction_pattern(assumption, counter))
+            case missing: pass
+        lines.append("simp only [" + unfold + ", E_uniform, apply_ite (fun p : Prog ℝ ℝ => p.E ENNReal.ofReal), E_pure, ENNReal.ofReal_zero]")
+        lines.append("first | (rw [lintegral_below (by linarith) (by linarith), ← ENNReal.ofReal_mul (by linarith)]; congr 1; field_simp) | simp")
+        return join(lines, "\n  ")
     if theorem_ast.automatic:
         lines.append("first | ring1 | (field_simp; ring1) | (field_simp; done) | linarith | nlinarith [" + hints + "] | positivity")
         return join(lines, "\n  ")
@@ -371,6 +474,21 @@ function real_tactic(prover: Prover, theorem_ast: Theorem, types: Map[String], u
         lines.append("  _ = " + prover.expression(theorem_ast.steps[i], types, used, false) + " := by " + step)
     lines.append("  _ = " + claim_right + " := by " + step)
     return join(lines, "\n  ")
+
+function contains_expectation(prover: Prover, claim: Expr) -> Bool:
+    match claim.kind:
+        case binary(operator, left, right): return prover.is_expectation(left)
+        case _: return false
+
+# An rcases pattern for a conjunction tree: (a and b) and c gives ⟨⟨h0, h1⟩, h2⟩.
+function conjunction_pattern(expr: Expr, names: List[String]) -> String:
+    match expr.kind:
+        case binary(operator, left, right):
+            if operator == "and": return "⟨" + conjunction_pattern(left, names) + ", " + conjunction_pattern(right, names) + "⟩"
+        case _: pass
+    name = "h" + string(names.length)
+    names.append(name)
+    return name
 
 function typed_list(theorem_ast: Theorem, types: Map[String]) -> List[String]:
     mutable result = List[String]()

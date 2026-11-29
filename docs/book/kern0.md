@@ -94,4 +94,9 @@ definitions, normalise, split every `if`, then `omega`.
   proved by automation (`ring1`, `simp`, `field_simp`, `nlinarith` and others).
 - Division and remainder map to `Int.tdiv` and `Int.tmod`, which round toward zero like the
   generated code.
-- Not yet: recursion (needs `decreasing`), randomness, other types.
+- A function with a `Random` parameter becomes a program in the free monad of the mis-lean
+  project (`proofs/KernProofs/Prog.lean`): each `random.uniform()` binds a uniform number in
+  [0, 1]. `expected(f(…)) = y` states that the expectation, a Lebesgue integral, equals y.
+  `library/sampling.kern` proves Russian roulette unbiased this way. The automation for
+  expectations handles uniform thresholds (`lintegral_below` in `proofs/KernProofs`).
+- Not yet: recursion (needs `decreasing`), loops in random functions, other types.

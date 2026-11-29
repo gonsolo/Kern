@@ -36,3 +36,5 @@ path = "/home/gonsolo/work/mis-lean/.lake/packages/proofwidgets"
 name = "Cli"
 path = "/home/gonsolo/work/mis-lean/.lake/packages/Cli"
 
+[[lean_lib]]
+name = "KernProofs"

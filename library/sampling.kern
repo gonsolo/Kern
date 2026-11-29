@@ -1,4 +1,7 @@
-# Multiple importance sampling weights, with the proof that they sum to one.
+# Multiple importance sampling weights and Russian roulette, with proofs: the weights sum to one,
+# and roulette does not change the expected value.
+
+from library.random import Random
 
 function power_heuristic(a: Float, b: Float) -> Float:
     return a * a / (a * a + b * b)
@@ -21,3 +24,14 @@ proof:
     a / (a + b) + b / (a + b)
         = (a + b) / (a + b)
         = 1.0                                       since a + b > 0.0
+
+# Russian roulette: keep the value with probability `survival`, scaled up to make up for the
+# paths that stop.
+function roulette(value: Float, survival: Float, mutable random: Random) -> Float:
+    if random.uniform() < survival: return value / survival
+    return 0.0
+
+theorem roulette_is_unbiased:
+    for all value: Float, survival: Float with value >= 0.0 and survival > 0.0 and survival <= 1.0:
+        expected(roulette(value, survival, random)) = value
+proof by automation
