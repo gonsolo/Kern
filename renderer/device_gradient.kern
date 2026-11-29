@@ -1,0 +1,45 @@
+# On a simulated core: the gradient of the sum over its rows of weight · image with respect to the
+# walls, one tape per sample, printed as 15 float32 bit patterns. Arguments: SIZE SAMPLES FIRST_ROW
+# STEP SEED, the 15 wall values, then three weights per pixel of its rows.
+
+from library.text import parse_int
+from library.vector import Color
+from library.random import seeded
+from library.tape import Real
+from renderer.scene import camera_ray
+from renderer.cornell_scene import cornell_box
+from renderer.path_tracer import weighted_radiance, add_walls
+from renderer.walls_list import from_list
+
+function main(arguments: List[String]) -> Int:
+    size = parse_int(arguments[0])
+    samples = parse_int(arguments[1])
+    first_row = parse_int(arguments[2])
+    step = parse_int(arguments[3])
+    seed = parse_int(arguments[4])
+    mutable values = List[Float]()
+    for i in 0 until 15:
+        values.append(from_bits(parse_int(arguments[5 + i])))
+    walls = from_list(values)
+    scene = cornell_box()
+    mutable total = List(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    mutable index = 20
+    mutable y = first_row
+    while y < size:
+        for x in 0 until size:
+            weight = Color(red: from_bits(parse_int(arguments[index])), green: from_bits(parse_int(arguments[index + 1])),
+                           blue: from_bits(parse_int(arguments[index + 2]))).scaled(1.0 / float(samples))
+            index += 3
+            mutable random = seeded(seed * 1000003 + y * size + x)
+            for s in 0 until samples:
+                u = (float(x) + random.uniform()) / float(size)
+                v = 1.0 - (float(y) + random.uniform()) / float(size)
+                ray = camera_ray(scene.view, u, v)
+                g = gradient of weighted_radiance(scene, walls, weight, ray, random) with respect to walls
+                add_walls(total, g)
+        y += step
+    mutable lines = List[String]()
+    for value in total:
+        lines.append(string(bits(value)))
+    write_file("/dev/stdout", join(lines, " ") + "\n")
+    return 0

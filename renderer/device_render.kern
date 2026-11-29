@@ -1,0 +1,20 @@
+# On a simulated core: renders every STEP-th row from FIRST_ROW and prints each pixel as the float32
+# bits of red, green and blue. Arguments: SIZE SAMPLES FIRST_ROW STEP SEED, then the 15 wall values.
+
+from library.text import parse_int
+from renderer.cornell_scene import cornell_box
+from renderer.path_tracer import render_rows
+from renderer.walls_list import from_list
+
+function main(arguments: List[String]) -> Int:
+    size = parse_int(arguments[0])
+    mutable walls = List[Float]()
+    for i in 0 until 15:
+        walls.append(from_bits(parse_int(arguments[5 + i])))
+    pixels = render_rows(cornell_box(), from_list(walls), size, size, parse_int(arguments[1]), parse_int(arguments[4]),
+                         parse_int(arguments[2]), parse_int(arguments[3]))
+    mutable lines = List[String]()
+    for p in pixels:
+        lines.append(string(bits(p.red)) + " " + string(bits(p.green)) + " " + string(bits(p.blue)))
+    write_file("/dev/stdout", join(lines, "\n") + "\n")
+    return 0

@@ -5,20 +5,10 @@ from library.math import absolute, maximum
 from library.vector import Color
 from library.optimize import Adam, adam
 from renderer.scene import Scene, Walls
+from renderer.walls_list import to_list, from_list
 from renderer.cornell_scene import cornell_box, standard_walls
 from renderer.path_tracer import render, render_gradient
 from renderer.image import write_ppm
-
-function to_list(w: Walls) -> List[Float]:
-    return List(w.left.red, w.left.green, w.left.blue, w.right.red, w.right.green, w.right.blue,
-                w.floor.red, w.floor.green, w.floor.blue, w.ceiling.red, w.ceiling.green, w.ceiling.blue,
-                w.back.red, w.back.green, w.back.blue)
-
-function color_at(p: List[Float], i: Int) -> Color:
-    return Color(red: p[3 * i], green: p[3 * i + 1], blue: p[3 * i + 2])
-
-function from_list(p: List[Float]) -> Walls:
-    return Walls(left: color_at(p, 0), right: color_at(p, 1), floor: color_at(p, 2), ceiling: color_at(p, 3), back: color_at(p, 4))
 
 function format(p: List[Float], i: Int) -> String:
     return string(int(p[3 * i] * 1000.0 + 0.5)) + " " + string(int(p[3 * i + 1] * 1000.0 + 0.5)) + " " + string(int(p[3 * i + 2] * 1000.0 + 0.5))

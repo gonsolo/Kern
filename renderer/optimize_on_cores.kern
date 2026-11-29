@@ -1,0 +1,116 @@
+# Inverse rendering on the simulated hardware: every forward render and every gradient render runs
+# on 24 simulated cores of the Kern-generated processor; this host program only runs Adam. Built with
+# --float32, so that values cross between host and device bit for bit.
+# Arguments: SIZE SAMPLES STEPS.
+
+from library.math import absolute, maximum
+from library.text import parse_int, parse_numbers
+from library.vector import Color
+from library.optimize import adam
+from renderer.scene import Walls
+from renderer.cornell_scene import cornell_box, standard_walls
+from renderer.path_tracer import render
+from renderer.image import write_ppm
+from renderer.walls_list import to_list, from_list
+
+cores = 24
+directory = "build/on_cores"
+
+function wall_arguments(parameters: List[Float]) -> String:
+    mutable parts = List[String]()
+    for p in parameters:
+        parts.append(string(bits(p)))
+    return join(parts, " ")
+
+# Runs PROGRAM on every core with the argument file of that core, all in parallel.
+function run_cores(program: String) -> Bool:
+    command = "seq 0 " + string(cores - 1) + " | xargs -P " + string(cores) + " -I{} sh -c '" + directory +
+              "/simulator " + directory + "/" + program + ".bin $(cat " + directory + "/arguments-{}) > " + directory +
+              "/output-{} 2> /dev/null'"
+    return run(command) == 0
+
+function output_numbers(core: Int) -> List[Int]:
+    text = read_file(directory + "/output-" + string(core))
+        otherwise return List[Int]()
+    return parse_numbers(text)
+
+function format(p: List[Float], i: Int) -> String:
+    return string(int(p[3 * i] * 1000.0 + 0.5)) + " " + string(int(p[3 * i + 1] * 1000.0 + 0.5)) + " " + string(int(p[3 * i + 2] * 1000.0 + 0.5))
+
+function main(arguments: List[String]) -> Int:
+    size = parse_int(arguments[0])
+    samples = parse_int(arguments[1])
+    steps = parse_int(arguments[2])
+    scene = cornell_box()
+    base = standard_walls()
+    target_walls = Walls(left: Color(red: 0.05, green: 0.10, blue: 0.60), right: base.right, floor: base.floor,
+                         ceiling: base.ceiling, back: base.back)
+    target = render(scene, target_walls, size, size, 256, 7)
+    write_ppm(directory + "/target.ppm", target, size, size)
+    pixel_count = float(size * size)
+
+    mutable parameters = to_list(standard_walls())
+    mutable optimizer = adam(15, 0.03, 0.99)
+    mutable averaged_steps = steps / 4
+    if averaged_steps < 1: averaged_steps = 1
+    mutable average = List[Float]()
+    for i in 0 until 15:
+        average.append(0.0)
+    for step in 0 until steps:
+        walls = wall_arguments(parameters)
+        common = string(size) + " " + string(samples) + " "
+        for k in 0 until cores:
+            write_file(directory + "/arguments-" + string(k), common + string(k) + " " + string(cores) + " " + string(2 * step + 100) + " " + walls)
+        if not run_cores("device_render"): return 1
+        mutable image = List[Color]()
+        for i in 0 until size * size:
+            image.append(Color(red: 0.0, green: 0.0, blue: 0.0))
+        for k in 0 until cores:
+            numbers = output_numbers(k)
+            mutable n = 0
+            mutable y = k
+            while y < size:
+                for x in 0 until size:
+                    image[y * size + x] = Color(red: from_bits(numbers[n]), green: from_bits(numbers[n + 1]), blue: from_bits(numbers[n + 2]))
+                    n += 3
+                y += cores
+        mutable residual = List[Color]()
+        mutable loss = 0.0
+        for i in 0 until image.length:
+            d = Color(red: image[i].red - target[i].red, green: image[i].green - target[i].green, blue: image[i].blue - target[i].blue)
+            loss = loss + (d.red * d.red + d.green * d.green + d.blue * d.blue) / pixel_count
+            residual.append(d.scaled(2.0 / pixel_count))
+        for k in 0 until cores:
+            mutable parts = List(common + string(k) + " " + string(cores) + " " + string(2 * step + 101) + " " + walls)
+            mutable y = k
+            while y < size:
+                for x in 0 until size:
+                    r = residual[y * size + x]
+                    parts.append(string(bits(r.red)) + " " + string(bits(r.green)) + " " + string(bits(r.blue)))
+                y += cores
+            write_file(directory + "/arguments-" + string(k), join(parts, " "))
+        if not run_cores("device_gradient"): return 1
+        mutable gradient = List[Float]()
+        for i in 0 until 15:
+            gradient.append(0.0)
+        for k in 0 until cores:
+            numbers = output_numbers(k)
+            for i in 0 until 15:
+                gradient[i] += from_bits(numbers[i])
+        optimizer.step(parameters, gradient)
+        for i in 0 until 15:
+            if parameters[i] < 0.001: parameters[i] = 0.001
+            if parameters[i] > 1.0: parameters[i] = 1.0
+            if step >= steps - averaged_steps: average[i] += parameters[i] / float(averaged_steps)
+        if step % 10 == 0 or step == steps - 1:
+            print("step " + string(step) + "  loss " + string(int(loss * 1000000.0)) + "e-6  left " + format(parameters, 0) + "  ceiling " + format(parameters, 3))
+    expected = to_list(target_walls)
+    mutable worst = 0.0
+    for i in 0 until 15:
+        worst = maximum(worst, absolute(average[i] - expected[i]))
+    names = List("left", "right", "floor", "ceiling", "back")
+    for i in 0 until 5:
+        print(names[i] + ": recovered " + format(average, i) + "  target " + format(expected, i) + "  (×1000)")
+    write_ppm(directory + "/recovered.ppm", render(scene, from_list(average), size, size, 256, 7), size, size)
+    print("largest error: " + string(int(worst * 1000.0 + 0.5)) + "/1000")
+    return 0

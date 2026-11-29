@@ -1,0 +1,15 @@
+# The five wall colours as a flat list of 15 numbers, for optimisers and for passing to devices.
+
+from library.vector import Color
+from renderer.scene import Walls
+
+function to_list(w: Walls) -> List[Float]:
+    return List(w.left.red, w.left.green, w.left.blue, w.right.red, w.right.green, w.right.blue,
+                w.floor.red, w.floor.green, w.floor.blue, w.ceiling.red, w.ceiling.green, w.ceiling.blue,
+                w.back.red, w.back.green, w.back.blue)
+
+function color_at(p: List[Float], i: Int) -> Color:
+    return Color(red: p[3 * i], green: p[3 * i + 1], blue: p[3 * i + 2])
+
+function from_list(p: List[Float]) -> Walls:
+    return Walls(left: color_at(p, 0), right: color_at(p, 1), floor: color_at(p, 2), ceiling: color_at(p, 3), back: color_at(p, 4))
