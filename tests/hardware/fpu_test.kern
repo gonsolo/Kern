@@ -1,0 +1,84 @@
+# Generates the FPU test circuit and test vectors; the expected results come from the host CPU.
+
+from library.hardware import Circuit, Signal, circuit
+from library.random import Random, seeded
+from hardware.fpu import fused_multiply_add, from_integer, to_integer
+
+specials = List(0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000001, 0x80000001, 0x007FFFFF, 0x00800000, 0x7F7FFFFF, 0xFF7FFFFF, 0x7F800000, 0xFF800000, 0x7FC00000, 0x33800000, 0x3F800001, 0x4B000000, 0x4F000000, 0xCF000000, 0x4F800000, 0x3EFFFFFF)
+
+function is_nan(x: Int) -> Bool:
+    return bit_and(x, 0x7F800000) == 0x7F800000 and bit_and(x, 0x7FFFFF) != 0
+
+function moderate(mutable random: Random) -> Int:
+    exponent = 100 + int(random.uniform() * 54.0)
+    sign = shift_left(int(random.uniform() * 2.0), 31)
+    return bit_or(bit_or(sign, shift_left(exponent, 23)), bit_and(random.next(), 0x7FFFFF))
+
+function operand(mutable random: Random) -> Int:
+    kind = int(random.uniform() * 3.0)
+    if kind == 0: return bit_and(random.next(), 0xFFFFFFFF)
+    if kind == 1: return moderate(random)
+    return specials[int(random.uniform() * float(specials.length))]
+
+function to_int_expected(x: Int, signed: Bool) -> Int:
+    if is_nan(x):
+        if signed: return 0x7FFFFFFF
+        return 0xFFFFFFFF
+    if signed: return f32_to_int32(x)
+    return f32_to_uint32(x)
+
+function expected(operation: Int, a: Int, b: Int, c: Int) -> Int:
+    if operation == 0: return f32_multiply_add(a, b, c)
+    if operation == 1: return f32_add(a, b)
+    if operation == 2: return f32_subtract(a, b)
+    if operation == 3: return f32_multiply(a, b)
+    if operation == 4: return f32_from_int32(a)
+    if operation == 5: return f32_from_uint32(a)
+    if operation == 6: return to_int_expected(a, true)
+    return to_int_expected(a, false)
+
+function hex(x: Int) -> String:
+    digits = "0123456789abcdef"
+    mutable parts = List[String]()
+    mutable i = 7
+    while i >= 0:
+        d = bit_and(shift_right(x, 4 * i), 15)
+        parts.append(digits.slice(d, d + 1))
+        i -= 1
+    return join(parts, "")
+
+function main(arguments: List[String]) -> Int:
+    mutable c = circuit("fpu_test")
+    operation = c.input("operation", 3)
+    a = c.input("a", 32)
+    b = c.input("b", 32)
+    addend = c.input("addend", 32)
+    one = c.constant(0x3F800000, 32)
+    sign = c.constant(0x80000000, 32)
+    no = c.constant(0, 1)
+    yes = c.constant(1, 1)
+    results = List(fused_multiply_add(c, a, b, addend, no), fused_multiply_add(c, a, one, b, no),
+                   fused_multiply_add(c, a, one, c.bit_xor(b, sign), no), fused_multiply_add(c, a, b, sign, no),
+                   from_integer(c, a, yes), from_integer(c, a, no), to_integer(c, a, yes), to_integer(c, a, no))
+    mutable result = results[7]
+    for i in 0 until 7:
+        result = c.mux(c.equal(operation, c.constant(6 - i, 3)), results[6 - i], result)
+    c.output("result", result)
+    write_file("fpu_test.v", c.verilog())
+
+    mutable random = seeded(42)
+    mutable lines = List[String]()
+    for i in 0 until 100000:
+        op = int(random.uniform() * 8.0)
+        x = operand(random)
+        y = operand(random)
+        z = operand(random)
+        lines.append(string(op) + " " + hex(x) + " " + hex(y) + " " + hex(z) + " " + hex(expected(op, x, y, z)))
+    # Halfway cases for addition: 1.x + 2^-24 and its neighbours.
+    for i in 0 until 2000:
+        x = bit_or(0x3F800000, bit_and(random.next(), 0x7FFFFF))
+        for y in List(0x33800000, 0xB3800000, 0x34400000, 0xB4400000):
+            lines.append("1 " + hex(x) + " " + hex(y) + " 00000000 " + hex(f32_add(x, y)))
+    write_file("fpu_vectors.txt", join(lines, "\n") + "\n")
+    print(string(lines.length) + " vectors")
+    return 0

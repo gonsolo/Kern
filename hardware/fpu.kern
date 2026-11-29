@@ -1,0 +1,156 @@
+# Single-precision floating point in hardware, bit-exact with IEEE 754 round-to-nearest-even and
+# the RISC-V rules. The fused multiply-add follows Borg's three-stage design (BorgFma.scala):
+# unpack and multiply, align and add, normalize and round; here as combinational logic, with an
+# exact signed-zero rule. Exponents are 16-bit two's complement.
+
+from library.hardware import Circuit, Signal
+
+field_width = 66        # alignment field: 2 × 24 + 18
+magnitude_width = 68    # field + sticky bit + one bit of headroom
+amount_width = 7        # shift amounts up to 127
+
+struct Unpacked:
+    sign: Signal
+    significand: Signal     # 24 bits with the implicit one
+    exponent: Signal        # value = significand × 2^(exponent - 23)
+    zero: Signal
+    infinite: Signal
+    nan: Signal
+
+function unpack(mutable c: Circuit, x: Signal) -> Unpacked:
+    exponent_field = c.bits(x, 30, 23)
+    fraction = c.bits(x, 22, 0)
+    exponent_zero = c.is_zero(exponent_field)
+    exponent_all = c.equal(exponent_field, c.constant(255, 8))
+    fraction_zero = c.is_zero(fraction)
+    raw = c.mux(exponent_zero, c.constant(1, 16), c.zero_extend(exponent_field, 16))
+    return Unpacked(sign: c.bits(x, 31, 31), significand: c.concat(List(c.bit_not(exponent_zero), fraction)),
+                    exponent: c.subtract(raw, c.constant(127, 16)), zero: c.bit_and(exponent_zero, fraction_zero),
+                    infinite: c.bit_and(exponent_all, fraction_zero), nan: c.bit_and(exponent_all, c.bit_not(fraction_zero)))
+
+function signed_maximum(mutable c: Circuit, a: Signal, b: Signal) -> Signal:
+    return c.mux(c.less_signed(a, b), b, a)
+
+# An amount from a 16-bit signed value, clamped to [0, high].
+function clamp_amount(mutable c: Circuit, value: Signal, high: Int) -> Signal:
+    negative = c.less_signed(value, c.constant(0, 16))
+    too_big = c.less_signed(c.constant(high, 16), value)
+    return c.mux(negative, c.constant(0, amount_width), c.mux(too_big, c.constant(high, amount_width), c.bits(value, amount_width - 1, 0)))
+
+struct Placed:
+    field: Signal
+    sticky: Signal
+
+# The significand placed at the top of the alignment field, then shifted down.
+function place(mutable c: Circuit, significand: Signal, down: Signal) -> Placed:
+    top = c.concat(List(significand, c.constant(0, field_width - significand.width)))
+    amount = clamp_amount(c, down, field_width)
+    shifted = c.shift_right(top, amount)
+    mask = c.subtract(c.shift_left(c.constant(1, field_width), amount), c.constant(1, field_width))
+    return Placed(field: shifted, sticky: c.or_reduce(c.bit_and(top, mask)))
+
+struct Special:
+    use: Signal
+    nan: Signal
+    sign: Signal
+
+# Normalize, round to nearest even and pack: value = magnitude × 2^(top - field_width).
+function round_and_pack(mutable c: Circuit, sign: Signal, magnitude: Signal, top: Signal, special: Special, zero_sign: Signal) -> Signal:
+    position = c.highest_bit(magnitude, amount_width)
+    biased = c.add(c.add(c.zero_extend(position, 16), top), c.signed_constant(127 - field_width, 16))
+    subnormal = c.less_signed(biased, c.constant(1, 16))
+    effective = c.mux(subnormal, c.constant(1, 16), biased)
+    drop = clamp_amount(c, c.subtract(c.add(effective, c.constant(field_width, 16)), c.add(top, c.constant(150, 16))), 127)
+    keep = c.shift_right(magnitude, drop)
+    one = c.constant(1, magnitude_width)
+    drop_zero = c.is_zero(drop)
+    below = c.shift_left(one, c.subtract(drop, c.constant(1, amount_width)))
+    guard_mask = c.mux(drop_zero, c.constant(0, magnitude_width), below)
+    sticky_mask = c.mux(c.less(drop, c.constant(2, amount_width)), c.constant(0, magnitude_width), c.subtract(below, one))
+    guard = c.or_reduce(c.bit_and(magnitude, guard_mask))
+    sticky = c.or_reduce(c.bit_and(magnitude, sticky_mask))
+    round_up = c.bit_and(guard, c.bit_or(sticky, c.bits(keep, 0, 0)))
+    rounded = c.add(c.zero_extend(c.bits(keep, 23, 0), 25), c.zero_extend(round_up, 25))
+    carry = c.bits(rounded, 24, 24)
+    became_normal = c.bit_and(subnormal, c.bits(rounded, 23, 23))
+    base = c.mux(subnormal, c.constant(0, 16), biased)
+    final_exponent = c.mux(carry, c.add(base, c.constant(1, 16)), c.mux(became_normal, c.constant(1, 16), base))
+    final_fraction = c.mux(carry, c.constant(0, 23), c.bits(rounded, 22, 0))
+    overflow = c.bit_not(c.less_signed(final_exponent, c.constant(255, 16)))
+    exponent_field = c.mux(overflow, c.constant(255, 8), c.mux(c.less_signed(final_exponent, c.constant(0, 16)), c.constant(0, 8), c.bits(final_exponent, 7, 0)))
+    fraction_field = c.mux(overflow, c.constant(0, 23), final_fraction)
+    normal = c.concat(List(sign, exponent_field, fraction_field))
+    zero = c.concat(List(zero_sign, c.constant(0, 31)))
+    infinity = c.concat(List(special.sign, c.constant(255, 8), c.constant(0, 23)))
+    special_value = c.mux(special.nan, c.constant(0x7FC00000, 32), infinity)
+    return c.mux(special.use, special_value, c.mux(c.is_zero(magnitude), zero, normal))
+
+function no_special(mutable c: Circuit) -> Special:
+    zero = c.constant(0, 1)
+    return Special(use: zero, nan: zero, sign: zero)
+
+# round((negate ? -(a × b) : a × b) + addend), with one rounding.
+function fused_multiply_add(mutable c: Circuit, a: Signal, b: Signal, addend: Signal, negate: Signal) -> Signal:
+    ua = unpack(c, a)
+    ub = unpack(c, b)
+    uc = unpack(c, addend)
+    product_sign = c.bit_xor(c.bit_xor(ua.sign, ub.sign), negate)
+    product_zero = c.bit_or(ua.zero, ub.zero)
+    product = c.multiply(c.zero_extend(ua.significand, 48), c.zero_extend(ub.significand, 48))
+    product_low = c.subtract(c.add(ua.exponent, ub.exponent), c.constant(46, 16))
+    addend_low = c.subtract(uc.exponent, c.constant(23, 16))
+    any_nan = c.bit_or(c.bit_or(ua.nan, ub.nan), uc.nan)
+    infinity_times_zero = c.bit_or(c.bit_and(ua.infinite, ub.zero), c.bit_and(ua.zero, ub.infinite))
+    product_infinite = c.bit_and(c.bit_or(ua.infinite, ub.infinite), c.bit_not(infinity_times_zero))
+    infinity_minus_infinity = c.bit_and(c.bit_and(product_infinite, uc.infinite), c.bit_xor(product_sign, uc.sign))
+    special_nan = c.bit_or(c.bit_or(any_nan, infinity_times_zero), infinity_minus_infinity)
+    special_infinite = c.bit_and(c.bit_not(special_nan), c.bit_or(product_infinite, uc.infinite))
+    special = Special(use: c.bit_or(special_nan, special_infinite), nan: special_nan,
+                      sign: c.mux(product_infinite, product_sign, uc.sign))
+
+    lowest = c.signed_constant(-128, 16)
+    product_top = c.mux(product_zero, lowest, c.add(product_low, c.constant(47, 16)))
+    addend_top = c.mux(uc.zero, lowest, c.add(addend_low, c.constant(23, 16)))
+    top = c.add(signed_maximum(c, product_top, addend_top), c.constant(2, 16))
+    product_placed = place(c, product, c.subtract(top, c.add(product_low, c.constant(47, 16))))
+    addend_placed = place(c, uc.significand, c.subtract(top, c.add(addend_low, c.constant(23, 16))))
+    zero_field = c.constant(0, field_width)
+    no = c.constant(0, 1)
+    product_extended = c.concat(List(c.mux(product_zero, zero_field, product_placed.field), c.mux(product_zero, no, product_placed.sticky)))
+    addend_extended = c.concat(List(c.mux(uc.zero, zero_field, addend_placed.field), c.mux(uc.zero, no, addend_placed.sticky)))
+    p = c.zero_extend(product_extended, 69)
+    q = c.zero_extend(addend_extended, 69)
+    sum = c.add(c.mux(product_sign, c.negate(p), p), c.mux(uc.sign, c.negate(q), q))
+    sign = c.bits(sum, 68, 68)
+    magnitude = c.bits(c.mux(sign, c.negate(sum), sum), 67, 0)
+    # An exact zero is -0 only when both addends are zero and negative.
+    zero_sign = c.bit_and(c.bit_and(product_zero, uc.zero), c.bit_and(product_sign, uc.sign))
+    return round_and_pack(c, sign, magnitude, top, special, zero_sign)
+
+# Integer to float. The packer only shifts right, so the integer goes to the top of the field:
+# value = (magnitude << 34) × 2^-34.
+function from_integer(mutable c: Circuit, x: Signal, signed: Signal) -> Signal:
+    negative = c.bit_and(signed, c.bits(x, 31, 31))
+    magnitude = c.mux(negative, c.negate(x), x)
+    placed = c.zero_extend(c.concat(List(magnitude, c.constant(0, field_width - 32))), magnitude_width)
+    return round_and_pack(c, negative, placed, c.constant(32, 16), no_special(c), c.constant(0, 1))
+
+# Float to integer, rounding toward zero and saturating (NaN gives the largest value).
+function to_integer(mutable c: Circuit, x: Signal, signed: Signal) -> Signal:
+    u = unpack(c, x)
+    shift_up = c.less_signed(c.constant(23, 16), u.exponent)
+    up_amount = clamp_amount(c, c.subtract(u.exponent, c.constant(23, 16)), 40)
+    down_amount = clamp_amount(c, c.subtract(c.constant(23, 16), u.exponent), 40)
+    wide = c.zero_extend(u.significand, 64)
+    magnitude = c.mux(shift_up, c.shift_left(wide, up_amount), c.shift_right(wide, down_amount))
+    large = c.bit_not(c.less_signed(u.exponent, c.constant(32, 16)))
+    low32 = c.bits(magnitude, 31, 0)
+    negative_value = c.negate(low32)
+    signed_limit = c.mux(u.sign, c.constant(0x80000000, 32), c.constant(0x7FFFFFFF, 32))
+    signed_overflow = c.bit_or(large, c.bit_and(c.bit_not(c.is_zero(c.bits(magnitude, 63, 31))),
+                                                c.bit_not(c.bit_and(u.sign, c.equal(c.bits(magnitude, 63, 0), c.constant(0x80000000, 64))))))
+    signed_result = c.mux(c.bit_or(u.nan, signed_overflow), c.mux(u.nan, c.constant(0x7FFFFFFF, 32), signed_limit), c.mux(u.sign, negative_value, low32))
+    unsigned_overflow = c.bit_or(large, c.bit_not(c.is_zero(c.bits(magnitude, 63, 32))))
+    unsigned_negative = c.bit_and(u.sign, c.bit_not(c.is_zero(low32)))
+    unsigned_result = c.mux(c.bit_or(u.nan, c.bit_and(c.bit_not(u.sign), unsigned_overflow)), c.constant(0xFFFFFFFF, 32), c.mux(c.bit_or(unsigned_negative, u.sign), c.constant(0, 32), low32))
+    return c.mux(signed, signed_result, unsigned_result)

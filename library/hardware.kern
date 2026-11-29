@@ -36,7 +36,7 @@ struct Circuit:
         exit(1)
 
     function add_node(mutable self, kind: String, width: Int, operands: List[Int], value: Int) -> Signal:
-        if width < 1 or width > 64: self.fail(kind + " has width " + string(width))
+        if width < 1 or width > 256: self.fail(kind + " has width " + string(width))
         self.nodes.append(Node(kind: kind, width: width, operands: operands, value: value))
         return Signal(node: self.nodes.length - 1, width: width)
 
@@ -53,8 +53,31 @@ struct Circuit:
         self.outputs.append(name)
         self.output_nodes.append(signal.node)
 
+    # Constants are given as non-negative Ints; wider ones are zero-extended.
     function constant(mutable self, value: Int, width: Int) -> Signal:
+        if value < 0: self.fail("negative constant " + string(value))
         return self.add_node("constant", width, List[Int](), value)
+
+    # A signed constant as two's complement in `width` bits, for width up to 62.
+    function signed_constant(mutable self, value: Int, width: Int) -> Signal:
+        if value >= 0: return self.constant(value, width)
+        return self.constant(value + shift_left(1, width), width)
+
+    function negate(mutable self, a: Signal) -> Signal:
+        return self.subtract(self.constant(0, a.width), a)
+
+    function or_reduce(mutable self, a: Signal) -> Signal:
+        return self.add_node("or_reduce", 1, List(a.node), 0)
+
+    function is_zero(mutable self, a: Signal) -> Signal:
+        return self.equal(a, self.constant(0, a.width))
+
+    # The position of the highest set bit (0 when no bit is set), as a priority chain.
+    function highest_bit(mutable self, a: Signal, width: Int) -> Signal:
+        mutable position = self.constant(0, width)
+        for i in 1 until a.width:
+            position = self.mux(self.bits(a, i, i), self.constant(i, width), position)
+        return position
 
     function binary(mutable self, kind: String, a: Signal, b: Signal) -> Signal:
         self.same_width(kind, a, b)
@@ -165,6 +188,7 @@ struct Circuit:
         if k == "constant": return string(n.width) + "'d" + string(n.value)
         o = n.operands
         if k == "~": return "~" + self.wire(o[0])
+        if k == "or_reduce": return "|" + self.wire(o[0])
         if k == ">>>": return "$signed(" + self.wire(o[0]) + ") >>> " + self.wire(o[1])
         if k == "<s": return "$signed(" + self.wire(o[0]) + ") < $signed(" + self.wire(o[1]) + ")"
         if k == "?": return self.wire(o[0]) + " ? " + self.wire(o[1]) + " : " + self.wire(o[2])
