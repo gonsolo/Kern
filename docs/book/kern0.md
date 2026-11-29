@@ -105,6 +105,7 @@ program's defined meaning.
 - A function with a `Random` parameter becomes a program in the free monad of the mis-lean project
   (`proofs/KernProofs/Prog.lean`): each `random.uniform()` binds a uniform number in [0, 1].
   `expected(f(…)) = y` states that its expectation, a Lebesgue integral, equals y.
-  `library/sampling.kern` proves Russian roulette unbiased this way. Random functions are not yet in
-  the evaluator.
+  `library/sampling.kern` proves Russian roulette unbiased this way. In the evaluator, a program's
+  meaning is itself such a random program (pure code gives `Prog.pure`), and a draw reaches the
+  program as `FloatOps.ofReal u`: the identity for ℝ, rounding for machine floats.
 - Not yet: structs, lists, loops, recursion (needs `decreasing`), effects as types.

@@ -431,12 +431,12 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
     body = join(definitions, "\n") + "\n" + meaning + "\n" + join(theorems, "\n")
     return Translation(lean: header + body + "\nend KernFile\n", names: names, mathlib: true)
 
-# Each non-random function as data for the evaluator, and a theorem that the evaluator computes
-# exactly the convenient form that the proofs above use.
+# Each function as data for the evaluator, and a theorem that the evaluator computes exactly the
+# convenient form that the proofs above use: a pure value, or for a random function, its program.
 function semantics(prover: Prover, defined: Map[Bool]) -> String:
     mutable names = List[String]()
     for name in defined.keys():
-        if not prover.is_random(prover.functions[name]): names.append(name)
+        names.append(name)
     if names.length == 0: return ""
     mutable lines = List[String]()
     mutable deep_names = List[String]()
@@ -444,7 +444,7 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
         lines.append("def deep_" + name + " : Kern.Function := " + deep_function(prover, prover.functions[name]))
         deep_names.append("deep_" + name)
     lines.append("def kern_program : List Kern.Function := [" + join(deep_names, ", ") + "]")
-    unfold = "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", Kern.evalBody, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral"
+    unfold = "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", Kern.evalBody, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
     for name in names:
         f = prover.functions[name]
         mutable binders = ""
@@ -452,11 +452,15 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
         mutable arguments = ""
         for parameter in f.parameters:
             kern = prover.kern_type(parameter.ty)
+            if kern == "Random": continue
             binders = binders + " (" + parameter.name + " : " + prover.lean_type(kern) + ")"
             values.append(value_constructor(kern) + " " + parameter.name)
             arguments = arguments + " " + parameter.name
         result = value_constructor(prover.kern_type(f.result))
-        lines.append("theorem " + name + "_agrees" + binders + " :\n    Kern.call (F := ℝ) kern_program 64 \"" + name + "\" [" + join(values, ", ") + "] = some (" + result + " (" + name + arguments + ")) := by\n  simp [" + unfold + "]\n  try (split <;> simp_all)\n  try norm_num")
+        call = "Kern.call (F := ℝ) kern_program 64 \"" + name + "\" [" + join(values, ", ") + "]"
+        mutable meaning = "Prog.pure (some (" + result + " (" + name + arguments + ")))"
+        if prover.is_random(f): meaning = "Kern.Prog.map (fun r => some (Kern.Value.float r)) (" + name + arguments + ")"
+        lines.append("theorem " + name + "_agrees" + binders + " :\n    " + call + " = " + meaning + " := by\n  simp [" + unfold + "]\n  try (funext u; split <;> simp_all)\n  try (split <;> simp_all)\n  try norm_num")
     return join(lines, "\n\n") + "\n"
 
 function value_constructor(kern: String) -> String:
@@ -467,7 +471,7 @@ function value_constructor(kern: String) -> String:
 function deep_function(prover: Prover, f: Function) -> String:
     mutable parameters = List[String]()
     for parameter in f.parameters:
-        parameters.append("\"" + parameter.name + "\"")
+        if prover.kern_type(parameter.ty) != "Random": parameters.append("\"" + parameter.name + "\"")
     return "{ name := \"" + f.name + "\", parameters := [" + join(parameters, ", ") + "], body := " + deep_statements(prover, f.body) + " }"
 
 function deep_statements(prover: Prover, statements: List[Stmt]) -> String:
@@ -498,6 +502,9 @@ function deep_expression(prover: Prover, expr: Expr) -> String:
             mutable name = ""
             match callee.kind:
                 case name(value): name = value
+                case field(object, field_name):
+                    if field_name == "uniform": return "Kern.Expr.uniform"
+                    prover.fail("only plain function calls and random.uniform() are supported in proofs")
                 case _: prover.fail("only plain function calls are supported in proofs")
             f = prover.functions[name]
             mutable ordered = List[String]()
@@ -510,13 +517,16 @@ function deep_expression(prover: Prover, expr: Expr) -> String:
                         for j in 0 until f.parameters.length:
                             if f.parameters[j].name == label: index = j
                     case missing: pass
-                ordered[index] = deep_expression(prover, arguments[i].value)
+                if prover.kern_type(f.parameters[index].ty) != "Random": ordered[index] = deep_expression(prover, arguments[i].value)
+            mutable kept = List[String]()
             for i in 0 until ordered.length:
+                if prover.kern_type(f.parameters[i].ty) == "Random": continue
                 if ordered[i] == "":
                     match f.parameters[i].default:
                         case present(default): ordered[i] = deep_expression(prover, default)
                         case missing: prover.fail(name + " needs " + f.parameters[i].name)
-            return "(Kern.Expr.call \"" + name + "\" [" + join(ordered, ", ") + "])"
+                kept.append(ordered[i])
+            return "(Kern.Expr.call \"" + name + "\" [" + join(kept, ", ") + "])"
         case _: prover.fail("this expression is not supported in proofs")
     return ""
 

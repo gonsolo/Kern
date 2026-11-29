@@ -1,14 +1,19 @@
 -- The meaning of Kern's core: programs as data, and an evaluator that defines what they compute.
 -- Int is 64-bit two's complement, as the compiled code behaves. Float is a parameter: any type with
--- the operations below, so that proofs can use ℝ while the machine uses IEEE floats.
-import Mathlib
+-- the operations below, so that proofs can use ℝ while the machine uses IEEE floats. A program's
+-- meaning is a random program (Prog): pure code gives Prog.pure, and random.uniform() draws a real
+-- number in [0, 1], which reaches the program as FloatOps.ofReal.
+import KernProofs.Prog
 
 namespace Kern
 
-/-- What a Float must provide. ℝ is an instance; the machine's IEEE type is another. -/
+open KernProofs
+
+/-- What a Float must provide. ℝ is an instance; the machine's IEEE type is another, where
+`ofReal` rounds the uniform draws. -/
 class FloatOps (F : Type) where
-  zero : F
   ofLiteral : ℚ → F
+  ofReal : ℝ → F
   add : F → F → F
   sub : F → F → F
   mul : F → F → F
@@ -19,8 +24,8 @@ class FloatOps (F : Type) where
   eq : F → F → Bool
 
 noncomputable instance : FloatOps ℝ where
-  zero := 0
   ofLiteral q := q
+  ofReal r := r
   add := (· + ·)
   sub := (· - ·)
   mul := (· * ·)
@@ -43,6 +48,7 @@ inductive Expr where
   | unary : String → Expr → Expr
   | binary : String → Expr → Expr → Expr
   | call : String → List Expr → Expr
+  | uniform : Expr
 
 inductive Stmt where
   | bind : String → Expr → Stmt
@@ -59,11 +65,39 @@ abbrev Env (F : Type) := String → Option (Value F)
 def Env.extend {F : Type} (env : Env F) (name : String) (v : Value F) : Env F :=
   fun n => if n = name then some v else env n
 
+/-- The meaning of a computation: a random program whose result is `none` when it went wrong. -/
+abbrev Meaning (β : Type) := Prog ℝ (Option β)
+
+/-- Sequencing: run `m`, then `k` on its value; a failure stops. -/
+def andThen {β γ : Type} : Meaning β → (β → Meaning γ) → Meaning γ
+  | .pure none, _ => .pure none
+  | .pure (some b), k => k b
+  | .uniform f, k => .uniform fun u => andThen (f u) k
+
+@[simp] theorem andThen_pure_some {β γ : Type} (b : β) (k : β → Meaning γ) :
+    andThen (.pure (some b)) k = k b := rfl
+@[simp] theorem andThen_pure_none {β γ : Type} (k : β → Meaning γ) :
+    andThen (.pure none) k = .pure none := rfl
+@[simp] theorem andThen_uniform {β γ : Type} (f : ℝ → Meaning β) (k : β → Meaning γ) :
+    andThen (.uniform f) k = .uniform fun u => andThen (f u) k := rfl
+
+def give {β : Type} (b : β) : Meaning β := .pure (some b)
+
+def fromOption {β : Type} : Option β → Meaning β := .pure
+
+/-- A random program's results as Kern values, for comparing with the evaluator. -/
+def Prog.map {β γ : Type} (g : β → γ) : Prog ℝ β → Prog ℝ γ
+  | .pure b => .pure (g b)
+  | .uniform f => .uniform fun u => Prog.map g (f u)
+
+@[simp] theorem map_pure {β γ : Type} (g : β → γ) (b : β) : Prog.map g (.pure b) = .pure (g b) := rfl
+@[simp] theorem map_uniform {β γ : Type} (g : β → γ) (f : ℝ → Prog ℝ β) :
+    Prog.map g (.uniform f) = .uniform fun u => Prog.map g (f u) := rfl
+
 section
 variable {F : Type} [FloatOps F]
 
-/-- Integer division and remainder of the compiled code: truncation toward zero, and a zero
-divisor gives 0, as `sdiv` and `srem` would not; Kern code must not divide by zero. -/
+/-- Integer division and remainder truncate toward zero, as in the compiled code. -/
 def intBinary (op : String) (a b : BitVec 64) : Option (Value F) :=
   match op with
   | "+" => some (.int (a + b))
@@ -112,60 +146,61 @@ def applyUnary (op : String) : Value F → Option (Value F)
   | .float a => if op = "-" then some (.float (FloatOps.neg a)) else none
   | .bool a => if op = "not" then some (.bool (!a)) else none
 
-mutual
-/-- Evaluation with fuel: every program has a meaning, and `none` means it ran out of fuel or
-went wrong (a type error, an unknown name). Functions are looked up in `program`. -/
-def evalExpr (program : List Function) : Nat → Env F → Expr → Option (Value F)
-  | 0, _, _ => none
-  | _ + 1, _, .int n => some (.int (BitVec.ofInt 64 n))
-  | _ + 1, _, .float q => some (.float (FloatOps.ofLiteral q))
-  | _ + 1, _, .bool b => some (.bool b)
-  | _ + 1, env, .var name => env name
-  | fuel + 1, env, .unary op e => do
-      let v ← evalExpr program fuel env e
-      applyUnary op v
-  | fuel + 1, env, .binary op l r => do
-      let a ← evalExpr program fuel env l
-      let b ← evalExpr program fuel env r
-      applyBinary op a b
-  | fuel + 1, env, .call name arguments => do
-      let f ← program.find? (·.name = name)
-      let values ← evalArgs program fuel env arguments
-      if values.length ≠ f.parameters.length then none else
-      let callee := (f.parameters.zip values).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)
-      evalBody program fuel callee f.body
+def asBool : Value F → Option Bool
+  | .bool b => some b
+  | _ => none
 
-def evalArgs (program : List Function) : Nat → Env F → List Expr → Option (List (Value F))
-  | 0, _, _ => none
-  | _ + 1, _, [] => some []
-  | fuel + 1, env, e :: rest => do
-      let v ← evalExpr program fuel env e
-      let vs ← evalArgs program fuel env rest
-      pure (v :: vs)
+mutual
+/-- Evaluation with fuel, so every program has a meaning; `none` means it ran out of fuel or went
+wrong (a type error, an unknown name). Functions are looked up in `program`. -/
+def evalExpr (program : List Function) : Nat → Env F → Expr → Meaning (Value F)
+  | 0, _, _ => .pure none
+  | _ + 1, _, .int n => give (.int (BitVec.ofInt 64 n))
+  | _ + 1, _, .float q => give (.float (FloatOps.ofLiteral q))
+  | _ + 1, _, .bool b => give (.bool b)
+  | _ + 1, env, .var name => fromOption (env name)
+  | _ + 1, _, .uniform => .uniform fun u => give (.float (FloatOps.ofReal u))
+  | fuel + 1, env, .unary op e =>
+      andThen (evalExpr program fuel env e) fun v => fromOption (applyUnary op v)
+  | fuel + 1, env, .binary op l r =>
+      andThen (evalExpr program fuel env l) fun a =>
+      andThen (evalExpr program fuel env r) fun b => fromOption (applyBinary op a b)
+  | fuel + 1, env, .call name arguments =>
+      match program.find? (·.name = name) with
+      | none => .pure none
+      | some f =>
+        andThen (evalArgs program fuel env arguments) fun values =>
+          if values.length ≠ f.parameters.length then .pure none else
+          evalBody program fuel ((f.parameters.zip values).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)) f.body
+
+def evalArgs (program : List Function) : Nat → Env F → List Expr → Meaning (List (Value F))
+  | 0, _, _ => .pure none
+  | _ + 1, _, [] => give []
+  | fuel + 1, env, e :: rest =>
+      andThen (evalExpr program fuel env e) fun v =>
+      andThen (evalArgs program fuel env rest) fun vs => give (v :: vs)
 
 /-- A body runs statements until a `return`. -/
-def evalBody (program : List Function) : Nat → Env F → List Stmt → Option (Value F)
-  | 0, _, _ => none
-  | _ + 1, _, [] => none
+def evalBody (program : List Function) : Nat → Env F → List Stmt → Meaning (Value F)
+  | 0, _, _ => .pure none
+  | _ + 1, _, [] => .pure none
   | fuel + 1, env, .ret e :: _ => evalExpr program fuel env e
-  | fuel + 1, env, .bind name e :: rest => do
-      let v ← evalExpr program fuel env e
-      evalBody program fuel (Env.extend env name v) rest
-  | fuel + 1, env, .branch c yes no :: rest => do
-      let v ← evalExpr program fuel env c
-      match v with
-      | .bool true => evalBody program fuel env (yes ++ rest)
-      | .bool false => evalBody program fuel env (no ++ rest)
-      | _ => none
+  | fuel + 1, env, .bind name e :: rest =>
+      andThen (evalExpr program fuel env e) fun v => evalBody program fuel (Env.extend env name v) rest
+  | fuel + 1, env, .branch c yes no :: rest =>
+      andThen (evalExpr program fuel env c) fun v =>
+      andThen (fromOption (asBool v)) fun b =>
+        if b = true then evalBody program fuel env (yes ++ rest) else evalBody program fuel env (no ++ rest)
 end
 
 /-- Calling a function by name with argument values. -/
 def call (program : List Function) (fuel : Nat) (name : String) (arguments : List (Value F)) :
-    Option (Value F) := do
-  let f ← program.find? (·.name = name)
-  if arguments.length ≠ f.parameters.length then none else
-  let env := (f.parameters.zip arguments).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)
-  evalBody program fuel env f.body
+    Meaning (Value F) :=
+  match program.find? (·.name = name) with
+  | none => .pure none
+  | some f =>
+    if arguments.length ≠ f.parameters.length then .pure none else
+    evalBody program fuel ((f.parameters.zip arguments).foldl (fun e (p, v) => Env.extend e p v) (fun _ => none)) f.body
 
 end
 
