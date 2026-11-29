@@ -8446,19 +8446,19 @@ entry:
   %slot77 = alloca i64
   %slot78 = alloca i64
   %slot91 = alloca i64
-  %slot116 = alloca i64
-  %slot117 = alloca i64
-  %slot127 = alloca i64
+  %slot123 = alloca i64
+  %slot124 = alloca i64
   %slot134 = alloca i64
-  %slot136 = alloca i64
-  %slot138 = alloca i64
-  %slot140 = alloca i64
   %slot141 = alloca i64
-  %slot154 = alloca i64
+  %slot143 = alloca i64
+  %slot145 = alloca i64
+  %slot147 = alloca i64
+  %slot148 = alloca i64
   %slot161 = alloca i64
-  %slot214 = alloca i64
-  %slot226 = alloca i64
-  %slot238 = alloca i64
+  %slot168 = alloca i64
+  %slot221 = alloca i64
+  %slot233 = alloca i64
+  %slot245 = alloca i64
   store i64 %p0, ptr %slot1
   store i64 %p1, ptr %slot2
   %t3 = call i64 @kern_list_new()
@@ -8567,225 +8567,235 @@ for.84:
 body.85:
   %t90 = call i64 @kern_list_get(i64 %t82, i64 %t88)
   store i64 %t90, ptr %slot91
-  %t92 = load i64, ptr %slot77
+  %t92 = load i64, ptr %slot1
   %t93 = load i64, ptr %slot91
-  %t94 = call i64 @kern_string_concat(i64 %t92, i64 %t93)
-  %t95 = call i64 @kern_string_literal(ptr @.string.536, i64 10)
-  %t96 = call i64 @kern_string_concat(i64 %t94, i64 %t95)
-  store i64 %t96, ptr %slot77
+  %t94 = call i64 @"k.translatable"(i64 %t92, i64 %t93)
+  %t95 = icmp ne i64 %t94, 0
+  br i1 %t95, label %then.96, label %else.97
+then.96:
+  %t99 = load i64, ptr %slot77
+  %t100 = load i64, ptr %slot91
+  %t101 = call i64 @kern_string_concat(i64 %t99, i64 %t100)
+  %t102 = call i64 @kern_string_literal(ptr @.string.536, i64 10)
+  %t103 = call i64 @kern_string_concat(i64 %t101, i64 %t102)
+  store i64 %t103, ptr %slot77
+  br label %end.98
+else.97:
+  br label %end.98
+end.98:
   br label %step.86
 step.86:
-  %t97 = load i64, ptr %slot78
-  %t98 = add i64 %t97, 1
-  store i64 %t98, ptr %slot78
+  %t104 = load i64, ptr %slot78
+  %t105 = add i64 %t104, 1
+  store i64 %t105, ptr %slot78
   br label %for.84
 done.87:
-  %t99 = call i64 @kern_string_literal(ptr @.string.537, i64 25)
-  %t100 = load i64, ptr %slot33
-  %t101 = call i64 @kern_string_literal(ptr @.string.538, i64 2)
-  %t102 = call i64 @kern_string_join(i64 %t100, i64 %t101)
-  %t103 = call i64 @kern_string_concat(i64 %t99, i64 %t102)
-  %t104 = call i64 @kern_string_literal(ptr @.string.539, i64 2)
-  %t105 = call i64 @kern_string_concat(i64 %t103, i64 %t104)
-  %t106 = load i64, ptr %slot4
-  %t107 = call i64 @kern_string_literal(ptr @.string.540, i64 2)
-  %t108 = call i64 @kern_string_join(i64 %t106, i64 %t107)
-  %t109 = call i64 @kern_string_concat(i64 %t105, i64 %t108)
-  %t110 = call i64 @kern_string_literal(ptr @.string.541, i64 2)
-  %t111 = call i64 @kern_string_concat(i64 %t109, i64 %t110)
-  %t112 = load i64, ptr %slot77
-  %t113 = call i64 @kern_string_concat(i64 %t111, i64 %t112)
-  %t114 = call i64 @kern_string_literal(ptr @.string.542, i64 397)
-  %t115 = call i64 @kern_string_concat(i64 %t113, i64 %t114)
-  store i64 %t115, ptr %slot116
-  %t118 = load i64, ptr %slot4
-  store i64 0, ptr %slot117
-  %t119 = call i64 @kern_list_length(i64 %t118)
-  br label %for.120
-for.120:
-  %t124 = load i64, ptr %slot117
-  %t125 = icmp slt i64 %t124, %t119
-  br i1 %t125, label %body.121, label %done.123
-body.121:
-  %t126 = call i64 @kern_list_get(i64 %t118, i64 %t124)
-  store i64 %t126, ptr %slot127
-  %t128 = load i64, ptr %slot1
-  %t129 = inttoptr i64 %t128 to ptr
-  %t130 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t129, i32 0, i32 1
-  %t131 = load i64, ptr %t130
-  %t132 = load i64, ptr %slot127
-  %t133 = call i64 @kern_map_get(i64 %t131, i64 %t132)
+  %t106 = call i64 @kern_string_literal(ptr @.string.537, i64 25)
+  %t107 = load i64, ptr %slot33
+  %t108 = call i64 @kern_string_literal(ptr @.string.538, i64 2)
+  %t109 = call i64 @kern_string_join(i64 %t107, i64 %t108)
+  %t110 = call i64 @kern_string_concat(i64 %t106, i64 %t109)
+  %t111 = call i64 @kern_string_literal(ptr @.string.539, i64 2)
+  %t112 = call i64 @kern_string_concat(i64 %t110, i64 %t111)
+  %t113 = load i64, ptr %slot4
+  %t114 = call i64 @kern_string_literal(ptr @.string.540, i64 2)
+  %t115 = call i64 @kern_string_join(i64 %t113, i64 %t114)
+  %t116 = call i64 @kern_string_concat(i64 %t112, i64 %t115)
+  %t117 = call i64 @kern_string_literal(ptr @.string.541, i64 2)
+  %t118 = call i64 @kern_string_concat(i64 %t116, i64 %t117)
+  %t119 = load i64, ptr %slot77
+  %t120 = call i64 @kern_string_concat(i64 %t118, i64 %t119)
+  %t121 = call i64 @kern_string_literal(ptr @.string.542, i64 397)
+  %t122 = call i64 @kern_string_concat(i64 %t120, i64 %t121)
+  store i64 %t122, ptr %slot123
+  %t125 = load i64, ptr %slot4
+  store i64 0, ptr %slot124
+  %t126 = call i64 @kern_list_length(i64 %t125)
+  br label %for.127
+for.127:
+  %t131 = load i64, ptr %slot124
+  %t132 = icmp slt i64 %t131, %t126
+  br i1 %t132, label %body.128, label %done.130
+body.128:
+  %t133 = call i64 @kern_list_get(i64 %t125, i64 %t131)
   store i64 %t133, ptr %slot134
-  %t135 = call i64 @kern_string_literal(ptr @.string.543, i64 0)
-  store i64 %t135, ptr %slot136
-  %t137 = call i64 @kern_list_new()
-  store i64 %t137, ptr %slot138
-  %t139 = call i64 @kern_string_literal(ptr @.string.544, i64 0)
-  store i64 %t139, ptr %slot140
-  %t142 = load i64, ptr %slot134
-  %t143 = inttoptr i64 %t142 to ptr
-  %t144 = getelementptr { i64, i64, i64, i64, i64 }, ptr %t143, i32 0, i32 1
-  %t145 = load i64, ptr %t144
-  store i64 0, ptr %slot141
-  %t146 = call i64 @kern_list_length(i64 %t145)
-  br label %for.147
-for.147:
-  %t151 = load i64, ptr %slot141
-  %t152 = icmp slt i64 %t151, %t146
-  br i1 %t152, label %body.148, label %done.150
-body.148:
-  %t153 = call i64 @kern_list_get(i64 %t145, i64 %t151)
-  store i64 %t153, ptr %slot154
-  %t155 = load i64, ptr %slot1
-  %t156 = load i64, ptr %slot154
-  %t157 = inttoptr i64 %t156 to ptr
-  %t158 = getelementptr { i64, i64, i64, i64 }, ptr %t157, i32 0, i32 1
-  %t159 = load i64, ptr %t158
-  %t160 = call i64 @"k.Prover.kern_type"(i64 %t155, i64 %t159)
+  %t135 = load i64, ptr %slot1
+  %t136 = inttoptr i64 %t135 to ptr
+  %t137 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t136, i32 0, i32 1
+  %t138 = load i64, ptr %t137
+  %t139 = load i64, ptr %slot134
+  %t140 = call i64 @kern_map_get(i64 %t138, i64 %t139)
+  store i64 %t140, ptr %slot141
+  %t142 = call i64 @kern_string_literal(ptr @.string.543, i64 0)
+  store i64 %t142, ptr %slot143
+  %t144 = call i64 @kern_list_new()
+  store i64 %t144, ptr %slot145
+  %t146 = call i64 @kern_string_literal(ptr @.string.544, i64 0)
+  store i64 %t146, ptr %slot147
+  %t149 = load i64, ptr %slot141
+  %t150 = inttoptr i64 %t149 to ptr
+  %t151 = getelementptr { i64, i64, i64, i64, i64 }, ptr %t150, i32 0, i32 1
+  %t152 = load i64, ptr %t151
+  store i64 0, ptr %slot148
+  %t153 = call i64 @kern_list_length(i64 %t152)
+  br label %for.154
+for.154:
+  %t158 = load i64, ptr %slot148
+  %t159 = icmp slt i64 %t158, %t153
+  br i1 %t159, label %body.155, label %done.157
+body.155:
+  %t160 = call i64 @kern_list_get(i64 %t152, i64 %t158)
   store i64 %t160, ptr %slot161
-  %t162 = load i64, ptr %slot161
-  %t163 = call i64 @kern_string_literal(ptr @.string.545, i64 6)
-  %t164 = call i64 @kern_string_compare(i64 %t162, i64 %t163)
-  %t165 = icmp eq i64 %t164, 0
-  %t166 = zext i1 %t165 to i64
-  %t167 = icmp ne i64 %t166, 0
-  br i1 %t167, label %then.168, label %else.169
-then.168:
-  br label %step.149
-else.169:
-  br label %end.170
-end.170:
-  %t171 = load i64, ptr %slot136
-  %t172 = call i64 @kern_string_literal(ptr @.string.546, i64 2)
-  %t173 = call i64 @kern_string_concat(i64 %t171, i64 %t172)
-  %t174 = load i64, ptr %slot154
-  %t175 = inttoptr i64 %t174 to ptr
-  %t176 = getelementptr { i64, i64, i64, i64 }, ptr %t175, i32 0, i32 0
-  %t177 = load i64, ptr %t176
-  %t178 = call i64 @kern_string_concat(i64 %t173, i64 %t177)
-  %t179 = call i64 @kern_string_literal(ptr @.string.547, i64 3)
+  %t162 = load i64, ptr %slot1
+  %t163 = load i64, ptr %slot161
+  %t164 = inttoptr i64 %t163 to ptr
+  %t165 = getelementptr { i64, i64, i64, i64 }, ptr %t164, i32 0, i32 1
+  %t166 = load i64, ptr %t165
+  %t167 = call i64 @"k.Prover.kern_type"(i64 %t162, i64 %t166)
+  store i64 %t167, ptr %slot168
+  %t169 = load i64, ptr %slot168
+  %t170 = call i64 @kern_string_literal(ptr @.string.545, i64 6)
+  %t171 = call i64 @kern_string_compare(i64 %t169, i64 %t170)
+  %t172 = icmp eq i64 %t171, 0
+  %t173 = zext i1 %t172 to i64
+  %t174 = icmp ne i64 %t173, 0
+  br i1 %t174, label %then.175, label %else.176
+then.175:
+  br label %step.156
+else.176:
+  br label %end.177
+end.177:
+  %t178 = load i64, ptr %slot143
+  %t179 = call i64 @kern_string_literal(ptr @.string.546, i64 2)
   %t180 = call i64 @kern_string_concat(i64 %t178, i64 %t179)
-  %t181 = load i64, ptr %slot1
-  %t182 = load i64, ptr %slot161
-  %t183 = call i64 @"k.Prover.lean_type"(i64 %t181, i64 %t182)
-  %t184 = call i64 @kern_string_concat(i64 %t180, i64 %t183)
-  %t185 = call i64 @kern_string_literal(ptr @.string.548, i64 1)
-  %t186 = call i64 @kern_string_concat(i64 %t184, i64 %t185)
-  store i64 %t186, ptr %slot136
-  %t187 = load i64, ptr %slot138
-  %t188 = load i64, ptr %slot161
-  %t189 = call i64 @"k.value_constructor"(i64 %t188)
-  %t190 = call i64 @kern_string_literal(ptr @.string.549, i64 1)
-  %t191 = call i64 @kern_string_concat(i64 %t189, i64 %t190)
-  %t192 = load i64, ptr %slot154
-  %t193 = inttoptr i64 %t192 to ptr
-  %t194 = getelementptr { i64, i64, i64, i64 }, ptr %t193, i32 0, i32 0
-  %t195 = load i64, ptr %t194
-  %t196 = call i64 @kern_string_concat(i64 %t191, i64 %t195)
-  call void @kern_list_append(i64 %t187, i64 %t196)
-  %t197 = load i64, ptr %slot140
-  %t198 = call i64 @kern_string_literal(ptr @.string.550, i64 1)
-  %t199 = call i64 @kern_string_concat(i64 %t197, i64 %t198)
-  %t200 = load i64, ptr %slot154
-  %t201 = inttoptr i64 %t200 to ptr
-  %t202 = getelementptr { i64, i64, i64, i64 }, ptr %t201, i32 0, i32 0
-  %t203 = load i64, ptr %t202
-  %t204 = call i64 @kern_string_concat(i64 %t199, i64 %t203)
-  store i64 %t204, ptr %slot140
-  br label %step.149
-step.149:
-  %t205 = load i64, ptr %slot141
-  %t206 = add i64 %t205, 1
-  store i64 %t206, ptr %slot141
-  br label %for.147
-done.150:
-  %t207 = load i64, ptr %slot1
-  %t208 = load i64, ptr %slot134
-  %t209 = inttoptr i64 %t208 to ptr
-  %t210 = getelementptr { i64, i64, i64, i64, i64 }, ptr %t209, i32 0, i32 2
-  %t211 = load i64, ptr %t210
-  %t212 = call i64 @"k.Prover.kern_type"(i64 %t207, i64 %t211)
-  %t213 = call i64 @"k.value_constructor"(i64 %t212)
-  store i64 %t213, ptr %slot214
-  %t215 = call i64 @kern_string_literal(ptr @.string.551, i64 38)
-  %t216 = load i64, ptr %slot127
-  %t217 = call i64 @kern_string_concat(i64 %t215, i64 %t216)
-  %t218 = call i64 @kern_string_literal(ptr @.string.552, i64 3)
-  %t219 = call i64 @kern_string_concat(i64 %t217, i64 %t218)
-  %t220 = load i64, ptr %slot138
-  %t221 = call i64 @kern_string_literal(ptr @.string.553, i64 2)
-  %t222 = call i64 @kern_string_join(i64 %t220, i64 %t221)
-  %t223 = call i64 @kern_string_concat(i64 %t219, i64 %t222)
-  %t224 = call i64 @kern_string_literal(ptr @.string.554, i64 1)
-  %t225 = call i64 @kern_string_concat(i64 %t223, i64 %t224)
-  store i64 %t225, ptr %slot226
-  %t227 = call i64 @kern_string_literal(ptr @.string.555, i64 17)
-  %t228 = load i64, ptr %slot214
-  %t229 = call i64 @kern_string_concat(i64 %t227, i64 %t228)
-  %t230 = call i64 @kern_string_literal(ptr @.string.556, i64 2)
-  %t231 = call i64 @kern_string_concat(i64 %t229, i64 %t230)
-  %t232 = load i64, ptr %slot127
-  %t233 = call i64 @kern_string_concat(i64 %t231, i64 %t232)
-  %t234 = load i64, ptr %slot140
-  %t235 = call i64 @kern_string_concat(i64 %t233, i64 %t234)
-  %t236 = call i64 @kern_string_literal(ptr @.string.557, i64 3)
-  %t237 = call i64 @kern_string_concat(i64 %t235, i64 %t236)
-  store i64 %t237, ptr %slot238
-  %t239 = load i64, ptr %slot1
-  %t240 = load i64, ptr %slot134
-  %t241 = call i64 @"k.Prover.is_random"(i64 %t239, i64 %t240)
-  %t242 = icmp ne i64 %t241, 0
-  br i1 %t242, label %then.243, label %else.244
-then.243:
-  %t246 = call i64 @kern_string_literal(ptr @.string.558, i64 52)
-  %t247 = load i64, ptr %slot127
-  %t248 = call i64 @kern_string_concat(i64 %t246, i64 %t247)
-  %t249 = load i64, ptr %slot140
-  %t250 = call i64 @kern_string_concat(i64 %t248, i64 %t249)
-  %t251 = call i64 @kern_string_literal(ptr @.string.559, i64 1)
-  %t252 = call i64 @kern_string_concat(i64 %t250, i64 %t251)
-  store i64 %t252, ptr %slot238
-  br label %end.245
-else.244:
-  br label %end.245
-end.245:
-  %t253 = load i64, ptr %slot31
-  %t254 = call i64 @kern_string_literal(ptr @.string.560, i64 8)
-  %t255 = load i64, ptr %slot127
-  %t256 = call i64 @"k.deep_name"(i64 %t255)
-  %t257 = call i64 @kern_string_concat(i64 %t254, i64 %t256)
-  %t258 = call i64 @kern_string_literal(ptr @.string.561, i64 7)
+  %t181 = load i64, ptr %slot161
+  %t182 = inttoptr i64 %t181 to ptr
+  %t183 = getelementptr { i64, i64, i64, i64 }, ptr %t182, i32 0, i32 0
+  %t184 = load i64, ptr %t183
+  %t185 = call i64 @kern_string_concat(i64 %t180, i64 %t184)
+  %t186 = call i64 @kern_string_literal(ptr @.string.547, i64 3)
+  %t187 = call i64 @kern_string_concat(i64 %t185, i64 %t186)
+  %t188 = load i64, ptr %slot1
+  %t189 = load i64, ptr %slot168
+  %t190 = call i64 @"k.Prover.lean_type"(i64 %t188, i64 %t189)
+  %t191 = call i64 @kern_string_concat(i64 %t187, i64 %t190)
+  %t192 = call i64 @kern_string_literal(ptr @.string.548, i64 1)
+  %t193 = call i64 @kern_string_concat(i64 %t191, i64 %t192)
+  store i64 %t193, ptr %slot143
+  %t194 = load i64, ptr %slot145
+  %t195 = load i64, ptr %slot168
+  %t196 = call i64 @"k.value_constructor"(i64 %t195)
+  %t197 = call i64 @kern_string_literal(ptr @.string.549, i64 1)
+  %t198 = call i64 @kern_string_concat(i64 %t196, i64 %t197)
+  %t199 = load i64, ptr %slot161
+  %t200 = inttoptr i64 %t199 to ptr
+  %t201 = getelementptr { i64, i64, i64, i64 }, ptr %t200, i32 0, i32 0
+  %t202 = load i64, ptr %t201
+  %t203 = call i64 @kern_string_concat(i64 %t198, i64 %t202)
+  call void @kern_list_append(i64 %t194, i64 %t203)
+  %t204 = load i64, ptr %slot147
+  %t205 = call i64 @kern_string_literal(ptr @.string.550, i64 1)
+  %t206 = call i64 @kern_string_concat(i64 %t204, i64 %t205)
+  %t207 = load i64, ptr %slot161
+  %t208 = inttoptr i64 %t207 to ptr
+  %t209 = getelementptr { i64, i64, i64, i64 }, ptr %t208, i32 0, i32 0
+  %t210 = load i64, ptr %t209
+  %t211 = call i64 @kern_string_concat(i64 %t206, i64 %t210)
+  store i64 %t211, ptr %slot147
+  br label %step.156
+step.156:
+  %t212 = load i64, ptr %slot148
+  %t213 = add i64 %t212, 1
+  store i64 %t213, ptr %slot148
+  br label %for.154
+done.157:
+  %t214 = load i64, ptr %slot1
+  %t215 = load i64, ptr %slot141
+  %t216 = inttoptr i64 %t215 to ptr
+  %t217 = getelementptr { i64, i64, i64, i64, i64 }, ptr %t216, i32 0, i32 2
+  %t218 = load i64, ptr %t217
+  %t219 = call i64 @"k.Prover.kern_type"(i64 %t214, i64 %t218)
+  %t220 = call i64 @"k.value_constructor"(i64 %t219)
+  store i64 %t220, ptr %slot221
+  %t222 = call i64 @kern_string_literal(ptr @.string.551, i64 38)
+  %t223 = load i64, ptr %slot134
+  %t224 = call i64 @kern_string_concat(i64 %t222, i64 %t223)
+  %t225 = call i64 @kern_string_literal(ptr @.string.552, i64 3)
+  %t226 = call i64 @kern_string_concat(i64 %t224, i64 %t225)
+  %t227 = load i64, ptr %slot145
+  %t228 = call i64 @kern_string_literal(ptr @.string.553, i64 2)
+  %t229 = call i64 @kern_string_join(i64 %t227, i64 %t228)
+  %t230 = call i64 @kern_string_concat(i64 %t226, i64 %t229)
+  %t231 = call i64 @kern_string_literal(ptr @.string.554, i64 1)
+  %t232 = call i64 @kern_string_concat(i64 %t230, i64 %t231)
+  store i64 %t232, ptr %slot233
+  %t234 = call i64 @kern_string_literal(ptr @.string.555, i64 17)
+  %t235 = load i64, ptr %slot221
+  %t236 = call i64 @kern_string_concat(i64 %t234, i64 %t235)
+  %t237 = call i64 @kern_string_literal(ptr @.string.556, i64 2)
+  %t238 = call i64 @kern_string_concat(i64 %t236, i64 %t237)
+  %t239 = load i64, ptr %slot134
+  %t240 = call i64 @kern_string_concat(i64 %t238, i64 %t239)
+  %t241 = load i64, ptr %slot147
+  %t242 = call i64 @kern_string_concat(i64 %t240, i64 %t241)
+  %t243 = call i64 @kern_string_literal(ptr @.string.557, i64 3)
+  %t244 = call i64 @kern_string_concat(i64 %t242, i64 %t243)
+  store i64 %t244, ptr %slot245
+  %t246 = load i64, ptr %slot1
+  %t247 = load i64, ptr %slot141
+  %t248 = call i64 @"k.Prover.is_random"(i64 %t246, i64 %t247)
+  %t249 = icmp ne i64 %t248, 0
+  br i1 %t249, label %then.250, label %else.251
+then.250:
+  %t253 = call i64 @kern_string_literal(ptr @.string.558, i64 52)
+  %t254 = load i64, ptr %slot134
+  %t255 = call i64 @kern_string_concat(i64 %t253, i64 %t254)
+  %t256 = load i64, ptr %slot147
+  %t257 = call i64 @kern_string_concat(i64 %t255, i64 %t256)
+  %t258 = call i64 @kern_string_literal(ptr @.string.559, i64 1)
   %t259 = call i64 @kern_string_concat(i64 %t257, i64 %t258)
-  %t260 = load i64, ptr %slot136
-  %t261 = call i64 @kern_string_concat(i64 %t259, i64 %t260)
-  %t262 = call i64 @kern_string_literal(ptr @.string.562, i64 7)
-  %t263 = call i64 @kern_string_concat(i64 %t261, i64 %t262)
-  %t264 = load i64, ptr %slot226
-  %t265 = call i64 @kern_string_concat(i64 %t263, i64 %t264)
-  %t266 = call i64 @kern_string_literal(ptr @.string.563, i64 3)
-  %t267 = call i64 @kern_string_concat(i64 %t265, i64 %t266)
-  %t268 = load i64, ptr %slot238
-  %t269 = call i64 @kern_string_concat(i64 %t267, i64 %t268)
-  %t270 = call i64 @kern_string_literal(ptr @.string.564, i64 15)
-  %t271 = call i64 @kern_string_concat(i64 %t269, i64 %t270)
-  %t272 = load i64, ptr %slot116
-  %t273 = call i64 @kern_string_concat(i64 %t271, i64 %t272)
-  %t274 = call i64 @kern_string_literal(ptr @.string.565, i64 80)
-  %t275 = call i64 @kern_string_concat(i64 %t273, i64 %t274)
-  call void @kern_list_append(i64 %t253, i64 %t275)
-  br label %step.122
-step.122:
-  %t276 = load i64, ptr %slot117
-  %t277 = add i64 %t276, 1
-  store i64 %t277, ptr %slot117
-  br label %for.120
-done.123:
-  %t278 = load i64, ptr %slot31
-  %t279 = call i64 @kern_string_literal(ptr @.string.566, i64 2)
-  %t280 = call i64 @kern_string_join(i64 %t278, i64 %t279)
-  %t281 = call i64 @kern_string_literal(ptr @.string.567, i64 1)
+  store i64 %t259, ptr %slot245
+  br label %end.252
+else.251:
+  br label %end.252
+end.252:
+  %t260 = load i64, ptr %slot31
+  %t261 = call i64 @kern_string_literal(ptr @.string.560, i64 8)
+  %t262 = load i64, ptr %slot134
+  %t263 = call i64 @"k.deep_name"(i64 %t262)
+  %t264 = call i64 @kern_string_concat(i64 %t261, i64 %t263)
+  %t265 = call i64 @kern_string_literal(ptr @.string.561, i64 7)
+  %t266 = call i64 @kern_string_concat(i64 %t264, i64 %t265)
+  %t267 = load i64, ptr %slot143
+  %t268 = call i64 @kern_string_concat(i64 %t266, i64 %t267)
+  %t269 = call i64 @kern_string_literal(ptr @.string.562, i64 7)
+  %t270 = call i64 @kern_string_concat(i64 %t268, i64 %t269)
+  %t271 = load i64, ptr %slot233
+  %t272 = call i64 @kern_string_concat(i64 %t270, i64 %t271)
+  %t273 = call i64 @kern_string_literal(ptr @.string.563, i64 3)
+  %t274 = call i64 @kern_string_concat(i64 %t272, i64 %t273)
+  %t275 = load i64, ptr %slot245
+  %t276 = call i64 @kern_string_concat(i64 %t274, i64 %t275)
+  %t277 = call i64 @kern_string_literal(ptr @.string.564, i64 15)
+  %t278 = call i64 @kern_string_concat(i64 %t276, i64 %t277)
+  %t279 = load i64, ptr %slot123
+  %t280 = call i64 @kern_string_concat(i64 %t278, i64 %t279)
+  %t281 = call i64 @kern_string_literal(ptr @.string.565, i64 80)
   %t282 = call i64 @kern_string_concat(i64 %t280, i64 %t281)
-  ret i64 %t282
+  call void @kern_list_append(i64 %t260, i64 %t282)
+  br label %step.129
+step.129:
+  %t283 = load i64, ptr %slot124
+  %t284 = add i64 %t283, 1
+  store i64 %t284, ptr %slot124
+  br label %for.127
+done.130:
+  %t285 = load i64, ptr %slot31
+  %t286 = call i64 @kern_string_literal(ptr @.string.566, i64 2)
+  %t287 = call i64 @kern_string_join(i64 %t285, i64 %t286)
+  %t288 = call i64 @kern_string_literal(ptr @.string.567, i64 1)
+  %t289 = call i64 @kern_string_concat(i64 %t287, i64 %t288)
+  ret i64 %t289
 }
 
 define internal i64 @"k.deep_name"(i64 %p0) {
@@ -8890,24 +8900,128 @@ end.30:
   ret i64 %t34
 }
 
+define internal i64 @"k.translatable"(i64 %p0, i64 %p1) {
+entry:
+  %slot1 = alloca i64
+  %slot2 = alloca i64
+  %slot3 = alloca i64
+  %slot18 = alloca i64
+  %slot26 = alloca i64
+  %slot27 = alloca i64
+  %slot28 = alloca i64
+  %slot29 = alloca i64
+  %slot56 = alloca i64
+  store i64 %p0, ptr %slot1
+  store i64 %p1, ptr %slot2
+  %t4 = load i64, ptr %slot1
+  %t5 = inttoptr i64 %t4 to ptr
+  %t6 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t5, i32 0, i32 3
+  %t7 = load i64, ptr %t6
+  %t8 = load i64, ptr %slot2
+  %t9 = call i64 @kern_map_get(i64 %t7, i64 %t8)
+  store i64 0, ptr %slot3
+  %t10 = call i64 @kern_list_length(i64 %t9)
+  br label %for.11
+for.11:
+  %t15 = load i64, ptr %slot3
+  %t16 = icmp slt i64 %t15, %t10
+  br i1 %t16, label %body.12, label %done.14
+body.12:
+  %t17 = call i64 @kern_list_get(i64 %t9, i64 %t15)
+  store i64 %t17, ptr %slot18
+  %t19 = load i64, ptr %slot18
+  %t20 = inttoptr i64 %t19 to ptr
+  %t21 = getelementptr { i64, i64, i64 }, ptr %t20, i32 0, i32 1
+  %t22 = load i64, ptr %t21
+  %t23 = inttoptr i64 %t22 to ptr
+  %t24 = getelementptr { i64, i64 }, ptr %t23, i32 0, i32 0
+  %t25 = load i64, ptr %t24
+  store i64 %t25, ptr %slot26
+  %t30 = load i64, ptr %slot26
+  %t31 = call i64 @kern_string_literal(ptr @.string.577, i64 3)
+  %t32 = call i64 @kern_string_compare(i64 %t30, i64 %t31)
+  %t33 = icmp eq i64 %t32, 0
+  %t34 = zext i1 %t33 to i64
+  store i64 %t34, ptr %slot29
+  %t35 = icmp ne i64 %t34, 0
+  br i1 %t35, label %logic.37, label %right.36
+right.36:
+  %t38 = load i64, ptr %slot26
+  %t39 = call i64 @kern_string_literal(ptr @.string.578, i64 5)
+  %t40 = call i64 @kern_string_compare(i64 %t38, i64 %t39)
+  %t41 = icmp eq i64 %t40, 0
+  %t42 = zext i1 %t41 to i64
+  store i64 %t42, ptr %slot29
+  br label %logic.37
+logic.37:
+  %t43 = load i64, ptr %slot29
+  store i64 %t43, ptr %slot28
+  %t44 = icmp ne i64 %t43, 0
+  br i1 %t44, label %logic.46, label %right.45
+right.45:
+  %t47 = load i64, ptr %slot26
+  %t48 = call i64 @kern_string_literal(ptr @.string.579, i64 4)
+  %t49 = call i64 @kern_string_compare(i64 %t47, i64 %t48)
+  %t50 = icmp eq i64 %t49, 0
+  %t51 = zext i1 %t50 to i64
+  store i64 %t51, ptr %slot28
+  br label %logic.46
+logic.46:
+  %t52 = load i64, ptr %slot28
+  store i64 %t52, ptr %slot27
+  %t53 = icmp ne i64 %t52, 0
+  br i1 %t53, label %logic.55, label %right.54
+right.54:
+  %t57 = load i64, ptr %slot1
+  %t58 = inttoptr i64 %t57 to ptr
+  %t59 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t58, i32 0, i32 3
+  %t60 = load i64, ptr %t59
+  %t61 = load i64, ptr %slot26
+  %t62 = call i64 @kern_map_contains(i64 %t60, i64 %t61)
+  store i64 %t62, ptr %slot56
+  %t63 = icmp ne i64 %t62, 0
+  br i1 %t63, label %right.64, label %logic.65
+right.64:
+  %t66 = load i64, ptr %slot1
+  %t67 = load i64, ptr %slot26
+  %t68 = call i64 @"k.translatable"(i64 %t66, i64 %t67)
+  store i64 %t68, ptr %slot56
+  br label %logic.65
+logic.65:
+  %t69 = load i64, ptr %slot56
+  store i64 %t69, ptr %slot27
+  br label %logic.55
+logic.55:
+  %t70 = load i64, ptr %slot27
+  %t71 = xor i64 %t70, 1
+  %t72 = icmp ne i64 %t71, 0
+  br i1 %t72, label %then.73, label %else.74
+then.73:
+  ret i64 0
+else.74:
+  br label %end.75
+end.75:
+  br label %step.13
+step.13:
+  %t76 = load i64, ptr %slot3
+  %t77 = add i64 %t76, 1
+  store i64 %t77, ptr %slot3
+  br label %for.11
+done.14:
+  ret i64 1
+}
+
 define internal i64 @"k.structures"(i64 %p0) {
 entry:
   %slot1 = alloca i64
   %slot3 = alloca i64
   %slot4 = alloca i64
   %slot17 = alloca i64
-  %slot18 = alloca i64
-  %slot19 = alloca i64
-  %slot34 = alloca i64
-  %slot42 = alloca i64
-  %slot43 = alloca i64
-  %slot44 = alloca i64
+  %slot27 = alloca i64
+  %slot29 = alloca i64
+  %slot30 = alloca i64
   %slot45 = alloca i64
-  %slot93 = alloca i64
-  %slot95 = alloca i64
-  %slot96 = alloca i64
-  %slot111 = alloca i64
-  %slot121 = alloca i64
+  %slot55 = alloca i64
   store i64 %p0, ptr %slot1
   %t2 = call i64 @kern_list_new()
   store i64 %t2, ptr %slot3
@@ -8925,208 +9039,124 @@ for.10:
 body.11:
   %t16 = call i64 @kern_list_get(i64 %t8, i64 %t14)
   store i64 %t16, ptr %slot17
-  store i64 1, ptr %slot18
-  %t20 = load i64, ptr %slot1
-  %t21 = inttoptr i64 %t20 to ptr
-  %t22 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t21, i32 0, i32 3
-  %t23 = load i64, ptr %t22
-  %t24 = load i64, ptr %slot17
-  %t25 = call i64 @kern_map_get(i64 %t23, i64 %t24)
-  store i64 0, ptr %slot19
-  %t26 = call i64 @kern_list_length(i64 %t25)
-  br label %for.27
-for.27:
-  %t31 = load i64, ptr %slot19
-  %t32 = icmp slt i64 %t31, %t26
-  br i1 %t32, label %body.28, label %done.30
-body.28:
-  %t33 = call i64 @kern_list_get(i64 %t25, i64 %t31)
-  store i64 %t33, ptr %slot34
-  %t35 = load i64, ptr %slot34
-  %t36 = inttoptr i64 %t35 to ptr
-  %t37 = getelementptr { i64, i64, i64 }, ptr %t36, i32 0, i32 1
-  %t38 = load i64, ptr %t37
-  %t39 = inttoptr i64 %t38 to ptr
-  %t40 = getelementptr { i64, i64 }, ptr %t39, i32 0, i32 0
-  %t41 = load i64, ptr %t40
-  store i64 %t41, ptr %slot42
-  %t46 = load i64, ptr %slot42
-  %t47 = call i64 @kern_string_literal(ptr @.string.577, i64 3)
-  %t48 = call i64 @kern_string_compare(i64 %t46, i64 %t47)
-  %t49 = icmp eq i64 %t48, 0
-  %t50 = zext i1 %t49 to i64
-  store i64 %t50, ptr %slot45
-  %t51 = icmp ne i64 %t50, 0
-  br i1 %t51, label %logic.53, label %right.52
-right.52:
-  %t54 = load i64, ptr %slot42
-  %t55 = call i64 @kern_string_literal(ptr @.string.578, i64 5)
-  %t56 = call i64 @kern_string_compare(i64 %t54, i64 %t55)
-  %t57 = icmp eq i64 %t56, 0
-  %t58 = zext i1 %t57 to i64
-  store i64 %t58, ptr %slot45
-  br label %logic.53
-logic.53:
-  %t59 = load i64, ptr %slot45
-  store i64 %t59, ptr %slot44
-  %t60 = icmp ne i64 %t59, 0
-  br i1 %t60, label %logic.62, label %right.61
-right.61:
-  %t63 = load i64, ptr %slot42
-  %t64 = call i64 @kern_string_literal(ptr @.string.579, i64 4)
-  %t65 = call i64 @kern_string_compare(i64 %t63, i64 %t64)
-  %t66 = icmp eq i64 %t65, 0
-  %t67 = zext i1 %t66 to i64
-  store i64 %t67, ptr %slot44
-  br label %logic.62
-logic.62:
-  %t68 = load i64, ptr %slot44
-  store i64 %t68, ptr %slot43
-  %t69 = icmp ne i64 %t68, 0
-  br i1 %t69, label %logic.71, label %right.70
-right.70:
-  %t72 = load i64, ptr %slot1
-  %t73 = inttoptr i64 %t72 to ptr
-  %t74 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t73, i32 0, i32 3
-  %t75 = load i64, ptr %t74
-  %t76 = load i64, ptr %slot42
-  %t77 = call i64 @kern_map_contains(i64 %t75, i64 %t76)
-  store i64 %t77, ptr %slot43
-  br label %logic.71
-logic.71:
-  %t78 = load i64, ptr %slot43
-  %t79 = xor i64 %t78, 1
-  %t80 = icmp ne i64 %t79, 0
-  br i1 %t80, label %then.81, label %else.82
-then.81:
-  store i64 0, ptr %slot18
-  br label %end.83
-else.82:
-  br label %end.83
-end.83:
-  br label %step.29
-step.29:
-  %t84 = load i64, ptr %slot19
-  %t85 = add i64 %t84, 1
-  store i64 %t85, ptr %slot19
-  br label %for.27
-done.30:
-  %t86 = load i64, ptr %slot18
-  %t87 = xor i64 %t86, 1
-  %t88 = icmp ne i64 %t87, 0
-  br i1 %t88, label %then.89, label %else.90
-then.89:
+  %t18 = load i64, ptr %slot1
+  %t19 = load i64, ptr %slot17
+  %t20 = call i64 @"k.translatable"(i64 %t18, i64 %t19)
+  %t21 = xor i64 %t20, 1
+  %t22 = icmp ne i64 %t21, 0
+  br i1 %t22, label %then.23, label %else.24
+then.23:
   br label %step.12
-else.90:
-  br label %end.91
-end.91:
-  %t92 = call i64 @kern_list_new()
-  store i64 %t92, ptr %slot93
-  %t94 = call i64 @kern_list_new()
-  store i64 %t94, ptr %slot95
-  %t97 = load i64, ptr %slot1
-  %t98 = inttoptr i64 %t97 to ptr
-  %t99 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t98, i32 0, i32 3
-  %t100 = load i64, ptr %t99
-  %t101 = load i64, ptr %slot17
-  %t102 = call i64 @kern_map_get(i64 %t100, i64 %t101)
-  store i64 0, ptr %slot96
-  %t103 = call i64 @kern_list_length(i64 %t102)
-  br label %for.104
-for.104:
-  %t108 = load i64, ptr %slot96
-  %t109 = icmp slt i64 %t108, %t103
-  br i1 %t109, label %body.105, label %done.107
-body.105:
-  %t110 = call i64 @kern_list_get(i64 %t102, i64 %t108)
-  store i64 %t110, ptr %slot111
-  %t112 = load i64, ptr %slot1
-  %t113 = load i64, ptr %slot111
-  %t114 = inttoptr i64 %t113 to ptr
-  %t115 = getelementptr { i64, i64, i64 }, ptr %t114, i32 0, i32 1
-  %t116 = load i64, ptr %t115
-  %t117 = call i64 @kern_allocate(i64 16)
-  %t118 = inttoptr i64 %t117 to ptr
-  store i64 1, ptr %t118
-  %t119 = getelementptr { i64, i64 }, ptr %t118, i32 0, i32 1
-  store i64 %t116, ptr %t119
-  %t120 = call i64 @"k.Prover.kern_type"(i64 %t112, i64 %t117)
-  store i64 %t120, ptr %slot121
-  %t122 = load i64, ptr %slot93
-  %t123 = call i64 @kern_string_literal(ptr @.string.580, i64 2)
-  %t124 = load i64, ptr %slot111
-  %t125 = inttoptr i64 %t124 to ptr
-  %t126 = getelementptr { i64, i64, i64 }, ptr %t125, i32 0, i32 0
-  %t127 = load i64, ptr %t126
-  %t128 = call i64 @kern_string_concat(i64 %t123, i64 %t127)
-  %t129 = call i64 @kern_string_literal(ptr @.string.581, i64 3)
-  %t130 = call i64 @kern_string_concat(i64 %t128, i64 %t129)
-  %t131 = load i64, ptr %slot1
-  %t132 = load i64, ptr %slot121
-  %t133 = call i64 @"k.Prover.lean_type"(i64 %t131, i64 %t132)
-  %t134 = call i64 @kern_string_concat(i64 %t130, i64 %t133)
-  call void @kern_list_append(i64 %t122, i64 %t134)
-  %t135 = load i64, ptr %slot95
-  %t136 = load i64, ptr %slot121
-  %t137 = call i64 @"k.value_constructor"(i64 %t136)
-  %t138 = call i64 @kern_string_literal(ptr @.string.582, i64 3)
-  %t139 = call i64 @kern_string_concat(i64 %t137, i64 %t138)
-  %t140 = load i64, ptr %slot111
-  %t141 = inttoptr i64 %t140 to ptr
-  %t142 = getelementptr { i64, i64, i64 }, ptr %t141, i32 0, i32 0
-  %t143 = load i64, ptr %t142
-  %t144 = call i64 @kern_string_concat(i64 %t139, i64 %t143)
-  call void @kern_list_append(i64 %t135, i64 %t144)
-  br label %step.106
-step.106:
-  %t145 = load i64, ptr %slot96
-  %t146 = add i64 %t145, 1
-  store i64 %t146, ptr %slot96
-  br label %for.104
-done.107:
-  %t147 = load i64, ptr %slot3
-  %t148 = call i64 @kern_string_literal(ptr @.string.583, i64 10)
-  %t149 = load i64, ptr %slot17
-  %t150 = call i64 @kern_string_concat(i64 %t148, i64 %t149)
-  %t151 = call i64 @kern_string_literal(ptr @.string.584, i64 7)
-  %t152 = call i64 @kern_string_concat(i64 %t150, i64 %t151)
-  %t153 = load i64, ptr %slot93
-  %t154 = call i64 @kern_string_literal(ptr @.string.585, i64 1)
-  %t155 = call i64 @kern_string_join(i64 %t153, i64 %t154)
-  %t156 = call i64 @kern_string_concat(i64 %t152, i64 %t155)
-  %t157 = call i64 @kern_string_literal(ptr @.string.586, i64 1)
-  %t158 = call i64 @kern_string_concat(i64 %t156, i64 %t157)
-  call void @kern_list_append(i64 %t147, i64 %t158)
-  %t159 = load i64, ptr %slot3
-  %t160 = call i64 @kern_string_literal(ptr @.string.587, i64 4)
-  %t161 = load i64, ptr %slot17
-  %t162 = call i64 @kern_string_concat(i64 %t160, i64 %t161)
-  %t163 = call i64 @kern_string_literal(ptr @.string.588, i64 14)
-  %t164 = call i64 @kern_string_concat(i64 %t162, i64 %t163)
-  %t165 = load i64, ptr %slot17
-  %t166 = call i64 @kern_string_concat(i64 %t164, i64 %t165)
-  %t167 = call i64 @kern_string_literal(ptr @.string.589, i64 41)
-  %t168 = call i64 @kern_string_concat(i64 %t166, i64 %t167)
-  %t169 = load i64, ptr %slot95
-  %t170 = call i64 @kern_string_literal(ptr @.string.590, i64 2)
-  %t171 = call i64 @kern_string_join(i64 %t169, i64 %t170)
-  %t172 = call i64 @kern_string_concat(i64 %t168, i64 %t171)
-  %t173 = call i64 @kern_string_literal(ptr @.string.591, i64 2)
-  %t174 = call i64 @kern_string_concat(i64 %t172, i64 %t173)
-  call void @kern_list_append(i64 %t159, i64 %t174)
+else.24:
+  br label %end.25
+end.25:
+  %t26 = call i64 @kern_list_new()
+  store i64 %t26, ptr %slot27
+  %t28 = call i64 @kern_list_new()
+  store i64 %t28, ptr %slot29
+  %t31 = load i64, ptr %slot1
+  %t32 = inttoptr i64 %t31 to ptr
+  %t33 = getelementptr { i64, i64, i64, i64, i64, i64, i64, i64 }, ptr %t32, i32 0, i32 3
+  %t34 = load i64, ptr %t33
+  %t35 = load i64, ptr %slot17
+  %t36 = call i64 @kern_map_get(i64 %t34, i64 %t35)
+  store i64 0, ptr %slot30
+  %t37 = call i64 @kern_list_length(i64 %t36)
+  br label %for.38
+for.38:
+  %t42 = load i64, ptr %slot30
+  %t43 = icmp slt i64 %t42, %t37
+  br i1 %t43, label %body.39, label %done.41
+body.39:
+  %t44 = call i64 @kern_list_get(i64 %t36, i64 %t42)
+  store i64 %t44, ptr %slot45
+  %t46 = load i64, ptr %slot1
+  %t47 = load i64, ptr %slot45
+  %t48 = inttoptr i64 %t47 to ptr
+  %t49 = getelementptr { i64, i64, i64 }, ptr %t48, i32 0, i32 1
+  %t50 = load i64, ptr %t49
+  %t51 = call i64 @kern_allocate(i64 16)
+  %t52 = inttoptr i64 %t51 to ptr
+  store i64 1, ptr %t52
+  %t53 = getelementptr { i64, i64 }, ptr %t52, i32 0, i32 1
+  store i64 %t50, ptr %t53
+  %t54 = call i64 @"k.Prover.kern_type"(i64 %t46, i64 %t51)
+  store i64 %t54, ptr %slot55
+  %t56 = load i64, ptr %slot27
+  %t57 = call i64 @kern_string_literal(ptr @.string.580, i64 2)
+  %t58 = load i64, ptr %slot45
+  %t59 = inttoptr i64 %t58 to ptr
+  %t60 = getelementptr { i64, i64, i64 }, ptr %t59, i32 0, i32 0
+  %t61 = load i64, ptr %t60
+  %t62 = call i64 @kern_string_concat(i64 %t57, i64 %t61)
+  %t63 = call i64 @kern_string_literal(ptr @.string.581, i64 3)
+  %t64 = call i64 @kern_string_concat(i64 %t62, i64 %t63)
+  %t65 = load i64, ptr %slot1
+  %t66 = load i64, ptr %slot55
+  %t67 = call i64 @"k.Prover.lean_type"(i64 %t65, i64 %t66)
+  %t68 = call i64 @kern_string_concat(i64 %t64, i64 %t67)
+  call void @kern_list_append(i64 %t56, i64 %t68)
+  %t69 = load i64, ptr %slot29
+  %t70 = load i64, ptr %slot55
+  %t71 = call i64 @"k.value_constructor"(i64 %t70)
+  %t72 = call i64 @kern_string_literal(ptr @.string.582, i64 3)
+  %t73 = call i64 @kern_string_concat(i64 %t71, i64 %t72)
+  %t74 = load i64, ptr %slot45
+  %t75 = inttoptr i64 %t74 to ptr
+  %t76 = getelementptr { i64, i64, i64 }, ptr %t75, i32 0, i32 0
+  %t77 = load i64, ptr %t76
+  %t78 = call i64 @kern_string_concat(i64 %t73, i64 %t77)
+  call void @kern_list_append(i64 %t69, i64 %t78)
+  br label %step.40
+step.40:
+  %t79 = load i64, ptr %slot30
+  %t80 = add i64 %t79, 1
+  store i64 %t80, ptr %slot30
+  br label %for.38
+done.41:
+  %t81 = load i64, ptr %slot3
+  %t82 = call i64 @kern_string_literal(ptr @.string.583, i64 10)
+  %t83 = load i64, ptr %slot17
+  %t84 = call i64 @kern_string_concat(i64 %t82, i64 %t83)
+  %t85 = call i64 @kern_string_literal(ptr @.string.584, i64 7)
+  %t86 = call i64 @kern_string_concat(i64 %t84, i64 %t85)
+  %t87 = load i64, ptr %slot27
+  %t88 = call i64 @kern_string_literal(ptr @.string.585, i64 1)
+  %t89 = call i64 @kern_string_join(i64 %t87, i64 %t88)
+  %t90 = call i64 @kern_string_concat(i64 %t86, i64 %t89)
+  %t91 = call i64 @kern_string_literal(ptr @.string.586, i64 1)
+  %t92 = call i64 @kern_string_concat(i64 %t90, i64 %t91)
+  call void @kern_list_append(i64 %t81, i64 %t92)
+  %t93 = load i64, ptr %slot3
+  %t94 = call i64 @kern_string_literal(ptr @.string.587, i64 4)
+  %t95 = load i64, ptr %slot17
+  %t96 = call i64 @kern_string_concat(i64 %t94, i64 %t95)
+  %t97 = call i64 @kern_string_literal(ptr @.string.588, i64 14)
+  %t98 = call i64 @kern_string_concat(i64 %t96, i64 %t97)
+  %t99 = load i64, ptr %slot17
+  %t100 = call i64 @kern_string_concat(i64 %t98, i64 %t99)
+  %t101 = call i64 @kern_string_literal(ptr @.string.589, i64 41)
+  %t102 = call i64 @kern_string_concat(i64 %t100, i64 %t101)
+  %t103 = load i64, ptr %slot29
+  %t104 = call i64 @kern_string_literal(ptr @.string.590, i64 2)
+  %t105 = call i64 @kern_string_join(i64 %t103, i64 %t104)
+  %t106 = call i64 @kern_string_concat(i64 %t102, i64 %t105)
+  %t107 = call i64 @kern_string_literal(ptr @.string.591, i64 2)
+  %t108 = call i64 @kern_string_concat(i64 %t106, i64 %t107)
+  call void @kern_list_append(i64 %t93, i64 %t108)
   br label %step.12
 step.12:
-  %t175 = load i64, ptr %slot4
-  %t176 = add i64 %t175, 1
-  store i64 %t176, ptr %slot4
+  %t109 = load i64, ptr %slot4
+  %t110 = add i64 %t109, 1
+  store i64 %t110, ptr %slot4
   br label %for.10
 done.13:
-  %t177 = load i64, ptr %slot3
-  %t178 = call i64 @kern_string_literal(ptr @.string.592, i64 1)
-  %t179 = call i64 @kern_string_join(i64 %t177, i64 %t178)
-  %t180 = call i64 @kern_string_literal(ptr @.string.593, i64 1)
-  %t181 = call i64 @kern_string_concat(i64 %t179, i64 %t180)
-  ret i64 %t181
+  %t111 = load i64, ptr %slot3
+  %t112 = call i64 @kern_string_literal(ptr @.string.592, i64 1)
+  %t113 = call i64 @kern_string_join(i64 %t111, i64 %t112)
+  %t114 = call i64 @kern_string_literal(ptr @.string.593, i64 1)
+  %t115 = call i64 @kern_string_concat(i64 %t113, i64 %t114)
+  ret i64 %t115
 }
 
 define internal i64 @"k.deep_function"(i64 %p0, i64 %p1) {

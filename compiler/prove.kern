@@ -532,7 +532,7 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
     lines.append("def kern_program : List Kern.Function := [" + join(deep_names, ", ") + "]")
     mutable conversions = ""
     for struct_name in prover.struct_order:
-        conversions = conversions + struct_name + ".toValue, "
+        if translatable(prover, struct_name): conversions = conversions + struct_name + ".toValue, "
     unfold = "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", " + conversions + "Kern.fieldOf, Kern.evalBody, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
     for name in names:
         f = prover.functions[name]
@@ -566,15 +566,18 @@ function value_constructor(kern: String) -> String:
     if kern == "Bool": return "Kern.Value.bool"
     return kern + ".toValue"
 
+# Structs made of numbers, booleans and such structs can be translated; others are left out.
+function translatable(prover: Prover, name: String) -> Bool:
+    for field in prover.structs[name]:
+        n = field.ty.name
+        if not (n == "Int" or n == "Float" or n == "Bool" or (prover.structs.contains(n) and translatable(prover, n))): return false
+    return true
+
 # Every struct as a Lean structure, with its value in the evaluator.
 function structures(prover: Prover) -> String:
     mutable lines = List[String]()
     for name in prover.struct_order:
-        mutable translatable = true
-        for field in prover.structs[name]:
-            n = field.ty.name
-            if not (n == "Int" or n == "Float" or n == "Bool" or prover.structs.contains(n)): translatable = false
-        if not translatable: continue
+        if not translatable(prover, name): continue
         mutable fields = List[String]()
         mutable values = List[String]()
         for field in prover.structs[name]:
