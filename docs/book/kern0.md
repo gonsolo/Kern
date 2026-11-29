@@ -117,5 +117,9 @@ program's defined meaning.
   over a tuple of those variables. The general lemma `loopMeaning_foldl` relates the two, so each
   agreement proof is one rewrite per loop. Automation proves facts about a fold with
   `foldl_invariant`: true at the start and kept by every step (`tests/kern0/loop_proofs.kern`).
-- Not yet: indexing, nested loops, `while`, `break`, recursion (needs `decreasing`), loop
-  invariants written in the source, effects as types.
+- `invariant condition` as the first line of a loop body is ghost code: erased when compiling,
+  and in proofs the loop becomes a function of its own with a lemma that the condition survives
+  it, proved from one step. Theorems use the lemma wherever the loop appears; a condition the
+  loop does not keep is rejected (`tests/kern0/false_invariant.kern`).
+- Not yet: indexing, nested loops, `while`, `break`, recursion (needs `decreasing`), effects as
+  types.

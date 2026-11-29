@@ -83,8 +83,14 @@ struct Prover:
     structs: Map[List[Field]]
     struct_order: List[String]
     loop_rewrites: Map[List[String]]
+    invariant_uses: Map[List[String]]
+    loop_names: Map[List[String]]
     mutable variable_types: Map[String]
     mutable current_rewrites: List[String]
+    mutable current_uses: List[String]
+    mutable loop_definitions: List[String]
+    mutable loop_functions: List[String]
+    mutable function_name: String = ""
     mutable loop_count: Int = 0
     mutable random_name: String = ""
     mutable draw_count: Int = 0
@@ -383,8 +389,45 @@ struct Prover:
                 holes.append("_")
             placeholders = " (s := (" + join(holes, ", ") + "))"
         self.current_rewrites.append("rw [Kern.loopMeaning_foldl (encode := " + encode + ") (element := " + value_constructor(element) + ") (g := " + step + ")" + placeholders + "]")
+        mutable fold = "List.foldl " + step + " " + tuple_text(state) + " " + source
+        mutable invariants = List[String]()
+        for statement_ast in loop_body:
+            match statement_ast.kind:
+                case loop_invariant(condition): invariants.append(self.expression(condition, inner, used, true))
+                case _: pass
+        if invariants.length > 0:
+            fold = self.invariant_loop(tuple_name, tuple_type, name, element, state, loop_body, step, invariants, types, used) + " " + tuple_text(state) + " " + source
         after = self.body(rest, types, used)
-        return "(let " + tuple_name + " := List.foldl " + step + " " + tuple_text(state) + " " + source + "; " + unpack(tuple_name, state) + after + ")"
+        return "(let " + tuple_name + " := " + fold + "; " + unpack(tuple_name, state) + after + ")"
+
+    # A loop with an invariant becomes a function of the variables it reads, with a lemma that the
+    # invariant survives it, proved from the step. Theorems use the lemma wherever the loop appears.
+    function invariant_loop(mutable self, tuple_name: String, tuple_type: String, name: String, element: String, state: List[String],
+                            loop_body: List[Stmt], step: String, invariants: List[String], types: Map[String], used: List[String]) -> String:
+        mutable read = List[String]()
+        collect_statement_names(loop_body, read)
+        mutable free = List[String]()
+        mutable binders = ""
+        mutable arguments = ""
+        mutable hints = List("mul_self_nonneg " + name)
+        for n in read:
+            if types.contains(n) and not list_contains(state, n) and n != name:
+                free.append(n)
+                binders = binders + " (" + n + " : " + self.lean_type(types[n]) + ")"
+                arguments = arguments + " " + n
+                if types[n] == "Float": hints.append("mul_self_nonneg " + n)
+        function_name = self.function_name + "_loop" + string(self.loop_functions.length)
+        self.loop_functions.append(function_name)
+        holds = function_name + "_holds"
+        self.loop_definitions.append("noncomputable def " + function_name + binders + " (" + tuple_name + " : " + tuple_type + ") (elements : List " + self.lean_type(element) + ") : " + tuple_type + " :=\n  List.foldl " + step + " " + tuple_name + " elements\n")
+        self.loop_definitions.append("def " + holds + binders + " (" + tuple_name + " : " + tuple_type + ") : Prop :=\n  " + unpack(tuple_name, state) + join(invariants, " ∧ ") + "\n")
+        self.loop_definitions.append("theorem " + function_name + "_invariant" + binders + " (" + tuple_name + " : " + tuple_type + ") (elements : List " + self.lean_type(element) + ")\n    (h : " + holds + arguments + " " + tuple_name + ") : " + holds + arguments + " (" + function_name + arguments + " " + tuple_name + " elements) :=\n  Kern.foldl_invariant (P := " + holds + arguments + ") h (by\n    intro " + tuple_name + " " + name + " h\n    simp only [" + holds + "] at *\n    (try split) <;> (try simp only [decide_eq_true_eq, decide_eq_false_iff_not, not_lt] at *) <;> (try (casesm* _ ∧ _)) <;> (try (constructorm* _ ∧ _)) <;> first | linarith | nlinarith [" + join(hints, ", ") + "] | positivity)\n")
+        mutable holes = ""
+        for n in free:
+            holes = holes + " _"
+        k = string(self.loop_functions.length - 1)
+        self.current_uses.append("try (generalize loop_result" + k + " : " + function_name + holes + " _ _ = loop_value" + k + "; have invariant" + k + " := loop_result" + k + " ▸ " + function_name + "_invariant" + holes + " _ _ (by simp only [" + holds + "]; first | norm_num | linarith | (constructorm* _ ∧ _ <;> norm_num)); simp only [" + holds + "] at invariant" + k + "; (try (casesm* _ ∧ _)))")
+        return "(" + function_name + arguments + ")"
 
     # A loop body ends with the updated state.
     function loop_step(mutable self, statements: List[Stmt], state: List[String], types: Map[String], used: List[String]) -> String:
@@ -410,6 +453,7 @@ struct Prover:
                 no = self.loop_step(followed_by(else_body, statements, 1), state, types, used)
                 return "(if " + test + " then " + yes + " else " + no + ")"
             case nothing: return self.loop_step(rest, state, types, used)
+            case loop_invariant(condition): return self.loop_step(rest, state, types, used)
             case _: self.fail("line " + string(first.line) + ": loops in proofs may bind, assign and branch, but not return, nest or break")
         return ""
 
@@ -474,6 +518,10 @@ struct Prover:
         types = Map[String]()
         self.random_name = ""
         self.current_rewrites = List[String]()
+        self.current_uses = List[String]()
+        self.loop_definitions = List[String]()
+        self.loop_functions = List[String]()
+        self.function_name = function_ast.name
         for parameter in function_ast.parameters:
             kern = self.kern_type(parameter.ty)
             types[parameter.name] = kern
@@ -489,9 +537,11 @@ struct Prover:
             text = self.body(function_ast.body, types, used)
         self.random_name = ""
         self.loop_rewrites[function_ast.name] = self.current_rewrites
+        self.invariant_uses[function_ast.name] = self.current_uses
+        self.loop_names[function_ast.name] = self.loop_functions
         if list_contains(used, function_ast.name):
             self.fail(function_ast.name + " is recursive; recursion in proofs needs a decreasing measure")
-        return header + " : " + result + " :=\n  " + text + "\n"
+        return join(self.loop_definitions, "\n") + "\n" + header + " : " + result + " :=\n  " + text + "\n"
 
     function proposition(self, expr: Expr, types: Map[String], used: List[String], real: Bool) -> String:
         if real: return self.expression(expr, types, used, true)
@@ -503,8 +553,15 @@ struct Prover:
         return "(" + text + " = true)"
 
 # Unfold the definitions, split every `if`, then decide the 64-bit goal by bit-blasting.
-function integer_tactic(unfold: String) -> String:
-    return "intros\n  simp only [" + unfold + "] at *\n  first\n    | bv_decide\n    | ((repeat' split) <;> bv_decide)\n    | rfl\n    | decide\n    | (simp at *; done)"
+function invariant_lines(prover: Prover, used: List[String]) -> String:
+    mutable text = ""
+    for name in used:
+        for line in prover.invariant_uses[name]:
+            text = text + "\n  " + line
+    return text
+
+function integer_tactic(unfold: String, invariants: String) -> String:
+    return "intros\n  simp only [" + unfold + "] at *" + invariants + "\n  first\n    | bv_decide\n    | ((repeat' split) <;> bv_decide)\n    | rfl\n    | decide\n    | (simp at *; done)"
 
 function is_list_type(kern: String) -> Bool:
     return kern.length > 6 and kern.slice(0, 5) == "List["
@@ -529,6 +586,49 @@ function collect_assigned(statements: List[Stmt], names: List[String]):
                 collect_assigned(else_body, names)
             case repeat_for(name, iterable, loop_body): collect_assigned(loop_body, names)
             case _: pass
+
+function collect_statement_names(statements: List[Stmt], names: List[String]):
+    for statement_ast in statements:
+        match statement_ast.kind:
+            case bind(name, is_mutable, ty, value, fallback): collect_names(value, names)
+            case assign(target, operator, value):
+                collect_names(target, names)
+                collect_names(value, names)
+            case branch(condition, then, else_body):
+                collect_names(condition, names)
+                collect_statement_names(then, names)
+                collect_statement_names(else_body, names)
+            case loop_invariant(condition): collect_names(condition, names)
+            case return_value(value):
+                match value:
+                    case present(returned): collect_names(returned, names)
+                    case missing: pass
+            case repeat_for(name, iterable, loop_body):
+                collect_names(iterable, names)
+                collect_statement_names(loop_body, names)
+            case _: pass
+
+function collect_names(expr: Expr, names: List[String]):
+    match expr.kind:
+        case name(value): add_unique(names, value)
+        case field(object, field_name): collect_names(object, names)
+        case index(container, position):
+            collect_names(container, names)
+            collect_names(position, names)
+        case call(callee, arguments):
+            match callee.kind:
+                case field(object, field_name): collect_names(object, names)
+                case _: pass
+            for argument in arguments:
+                collect_names(argument.value, names)
+        case binary(operator, left, right):
+            collect_names(left, names)
+            collect_names(right, names)
+        case unary(operator, operand): collect_names(operand, names)
+        case range(start, end, inclusive):
+            collect_names(start, names)
+            collect_names(end, names)
+        case _: pass
 
 # The i-th of `count` components of a right-nested tuple.
 function projection(i: Int, count: Int) -> String:
@@ -590,7 +690,9 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     functions[name + "." + method.name] = Function(name: name + "." + method.name, parameters: parameters, result: method.result, body: method.body, line: method.line)
             case _: pass
     prover = Prover(path: path, functions: functions, draws: List[String](), structs: structs, struct_order: struct_order,
-                    loop_rewrites: Map[List[String]](), variable_types: Map[String](), current_rewrites: List[String]())
+                    loop_rewrites: Map[List[String]](), invariant_uses: Map[List[String]](), loop_names: Map[List[String]](), variable_types: Map[String](),
+                    current_rewrites: List[String](), current_uses: List[String](), loop_definitions: List[String](),
+                    loop_functions: List[String]())
     mutable expectations = false
     mutable definitions = List[String]()
     defined = Map[Bool]()
@@ -639,7 +741,7 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                 mutable tactic = ""
                 if not real:
                     if not theorem_ast.automatic: prover.fail("theorem " + theorem_ast.name + ": equation chains need Float")
-                    tactic = integer_tactic(unfold)
+                    tactic = integer_tactic(unfold, invariant_lines(prover, used))
                 else:
                     tactic = real_tactic(prover, theorem_ast, types, used, unfold)
                 mutable quantified = statement_text
@@ -668,6 +770,9 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
     mutable conversions = ""
     for struct_name in prover.struct_order:
         if translatable(prover, struct_name): conversions = conversions + struct_name + ".toValue, "
+    for name in names:
+        for loop_name in prover.loop_names[name]:
+            conversions = conversions + loop_name + ", "
     unfold = "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", " + conversions + "Kern.fieldOf, Kern.evalBody, Kern.exec, Kern.resultOf, Kern.extendAll, Kern.lookupAll, Kern.stateAfter, Kern.asList, Kern.asInt, Kern.lengthOf, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
     for name in names:
         f = prover.functions[name]
@@ -776,6 +881,7 @@ function deep_statements(prover: Prover, statements: List[Stmt]) -> String:
                 prover.variable_types[name] = element
                 parts.append(head + " " + deep_statements(prover, loop_body))
             case nothing: pass
+            case loop_invariant(condition): pass
             case _: prover.unsupported(statement_ast.line)
     return "[" + join(parts, ", ") + "]"
 
@@ -879,6 +985,9 @@ function real_tactic(prover: Prover, theorem_ast: Theorem, types: Map[String], u
     if theorem_ast.assumption.is_present: introduced = introduced + " h"
     if introduced != "intro": lines.append(introduced)
     if unfold != "": lines.append("try simp only [" + unfold + "] at *")
+    for name in used:
+        for line in prover.invariant_uses[name]:
+            lines.append(line)
     fact = "first | positivity | linarith | nlinarith [" + hints + "] | (rcases h with h0 | h0 <;> nlinarith [mul_pos h0 h0, " + hints + "]) | aesop"
     mutable facts = List[String]()
     for i in 0 until theorem_ast.reasons.length:

@@ -1,0 +1,16 @@
+# A loop invariant that the loop does not keep; kern prove must reject it.
+
+function drained(values: List[Float]) -> Float:
+    mutable energy = 0.0
+    for v in values:
+        invariant energy >= 0.0
+        energy -= v * v
+    return energy
+
+theorem drained_is_not_negative:
+    for all values: List[Float]:
+        drained(values) >= 0.0
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

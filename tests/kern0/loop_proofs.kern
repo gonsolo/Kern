@@ -33,6 +33,21 @@ function clamp_all(values: List[Float]) -> Float:
             largest = v
     return largest
 
+# Two variables change in the loop; the invariant says what holds for both.
+function energy_and_count(values: List[Float], scale: Float) -> Float:
+    mutable energy = 0.0
+    mutable count = 0.0
+    for v in values:
+        invariant energy >= 0.0 and count >= 0.0
+        energy += scale * scale * v * v
+        count += 1.0
+    return energy + count
+
+theorem energy_and_count_is_not_negative:
+    for all values: List[Float], scale: Float:
+        energy_and_count(values, scale) >= 0.0
+proof by automation
+
 theorem sum_of_squares_is_not_negative:
     for all values: List[Float]:
         sum_of_squares(values) >= 0.0

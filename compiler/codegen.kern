@@ -711,6 +711,7 @@ struct Generator:
                 if self.loops.length == 0: self.fail("continue outside a loop")
                 self.branch(self.loops[self.loops.length - 1].continue_label)
             case nothing: pass
+            case loop_invariant(condition): pass
 
     function bind(mutable self, name: String, is_mutable: Bool, ty: Optional[TypeName], value: Expr, fallback: Optional[Stmt]):
         mutable computed = self.expression(value)

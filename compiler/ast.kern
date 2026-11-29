@@ -90,6 +90,7 @@ enum StmtKind:
     case leave_loop
     case next_iteration
     case nothing
+    case loop_invariant(condition: Expr)
 
 struct Stmt:
     kind: StmtKind
