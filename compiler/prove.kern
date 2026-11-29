@@ -95,6 +95,9 @@ struct Prover:
     mutable loop_definitions: List[String]
     mutable loop_functions: List[String]
     mutable function_name: String = ""
+    mutable measured: Bool = false
+    mutable measured_arguments: String = ""
+    mutable recursive_helpers: List[String] = List[String]()
     mutable context: String = ""
     mutable expansions: Map[String] = Map[String]()
     mutable variable_numbers: Map[Int] = Map[Int]()
@@ -325,7 +328,8 @@ struct Prover:
             return "(Kern.FloatOps.sqrt " + self.expression(arguments[0].value, types, used, false) + ")"
         if not self.functions.contains(name): self.fail("unknown function " + name)
         function_ast = self.functions[name]
-        add_unique(used, name)
+        recursive = self.measured and name == self.function_name
+        if not recursive: add_unique(used, name)
         mutable ordered = List[String]()
         for parameter in function_ast.parameters:
             ordered.append("")
@@ -353,6 +357,14 @@ struct Prover:
                 default = function_ast.parameters[i].default
                     otherwise return self.missing_parameter(name, function_ast.parameters[i].name)
                 parts.append(self.expression(default, types, used, false))
+        if recursive:
+            mutable values = List[String]()
+            for i in 2 until parts.length:
+                values.append(parts[i])
+            arguments_text = join(values, " ")
+            next = "(" + name + "_measure (F := F) " + arguments_text + ")"
+            current = "(" + name + "_measure (F := F) " + self.measured_arguments + ")"
+            return "(if (BitVec.sle 0 " + next + " && BitVec.slt " + next + " " + current + ") = true then " + name + "_fuel (F := F) kern_fuel " + arguments_text + " else default)"
         return "(" + join(parts, " ") + ")"
 
     function missing_parameter(self, function_name: String, parameter: String) -> String:
@@ -398,6 +410,7 @@ struct Prover:
                 no = self.body(followed_by(else_body, statements, 1), types, used)
                 return "(if " + test + " then " + yes + " else " + no + ")"
             case nothing: return self.body(followed_by(List[Stmt](), statements, 1), types, used)
+            case loop_measure(value): return self.body(followed_by(List[Stmt](), statements, 1), types, used)
             case _: return self.unsupported(first.line)
 
     # A loop becomes a fold over the variables it updates, held in a tuple. The rewrite that relates
@@ -757,12 +770,27 @@ struct Prover:
         self.result_kern = self.kern_type(function_ast.result)
         self.loop_returns = false
         self.context = ""
+        mutable measure: Optional[Expr] = Optional.missing
+        if function_ast.body.length > 0:
+            match function_ast.body[0].kind:
+                case loop_measure(value): measure = Optional.present(value)
+                case _: pass
+        self.measured = measure.is_present
+        mutable parameter_names = List[String]()
+        mutable parameter_types = List[String]()
+        mutable parameter_binders = ""
         for parameter in function_ast.parameters:
             kern = self.kern_type(parameter.ty)
             if is_expanded(self, kern): self.context = self.context + "let " + parameter.name + " := " + expanded_literal(self, parameter.name, kern) + "; "
             types[parameter.name] = kern
             if kern == "Random": self.random_name = parameter.name
             else: header = header + " (" + parameter.name + " : " + self.lean_type(kern) + ")"
+            parameter_names.append(parameter.name)
+            parameter_types.append(self.lean_type(kern))
+            parameter_binders = parameter_binders + " (" + parameter.name + " : " + self.lean_type(kern) + ")"
+            if self.measured and (is_expanded(self, kern) or kern == "Random"): self.fail(function_ast.name + ": a recursive function in a proof takes no struct or Random parameters yet")
+        self.measured_arguments = join(parameter_names, " ")
+        if self.measured and parameter_names.length == 0: self.fail(function_ast.name + ": a decreasing measure needs parameters")
         mutable result = self.lean_type(self.kern_type(function_ast.result))
         mutable text = ""
         if self.random_name != "":
@@ -772,6 +800,26 @@ struct Prover:
         else:
             text = self.body(function_ast.body, types, used)
         self.random_name = ""
+        mutable prefix = ""
+        match measure:
+            case present(value):
+                measure_name = function_ast.name + "_measure"
+                fuel_name = function_ast.name + "_fuel"
+                generic = " {F : Type} [Kern.FloatOps F]"
+                measure_text = self.expression(value, types, used, false)
+                mutable holes = ""
+                mutable names_text = ""
+                for n in parameter_names:
+                    holes = holes + ", _"
+                    names_text = names_text + ", " + n
+                prefix = "noncomputable def " + measure_name + generic + parameter_binders + " : BitVec 64 :=\n  " + measure_text + "\n\nnoncomputable def " + fuel_name + generic + " : Nat → " + join(parameter_types, " → ") + " → " + result + "\n  | 0" + holes + " => default\n  | kern_fuel + 1" + names_text + " =>\n    " + text + "\n\n"
+                text = fuel_name + " (F := F) ((" + measure_name + " (F := F) " + self.measured_arguments + ").toInt.toNat + 1) " + self.measured_arguments
+                self.loop_functions.append(fuel_name)
+                self.loop_functions.append(measure_name)
+                add_unique(self.recursive_helpers, fuel_name)
+                add_unique(self.recursive_helpers, measure_name)
+            case missing: pass
+        self.measured = false
         self.loop_rewrites[function_ast.name] = self.current_rewrites
         self.invariant_uses[function_ast.name] = self.current_uses
         self.loop_names[function_ast.name] = self.loop_functions
@@ -779,7 +827,7 @@ struct Prover:
         if list_contains(used, function_ast.name):
             self.fail(function_ast.name + " is recursive; recursion in proofs needs a decreasing measure")
         self.float_lean = outer_float
-        return join(self.loop_definitions, "\n") + "\n" + header + " : " + result + " :=\n  " + text + "\n"
+        return join(self.loop_definitions, "\n") + "\n" + prefix + header + " : " + result + " :=\n  " + text + "\n"
 
     # never_fails(f(...)): the evaluator computes exactly f's value, so the program cannot abort.
     function safety_statement(mutable self, claim: Expr, types: Map[String], used: List[String]) -> String:
@@ -1256,7 +1304,12 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                 if safety: statement_text = replace_all(statement_text, "%INDEX%", string(program_index(prover, safety_target(prover, theorem_ast))))
                 if real: mathlib = true
                 if contains_expectation(prover, theorem_ast.claim): expectations = true
-                unfold = join(used, ", ")
+                mutable unfolded = List[String]()
+                for name_used in used:
+                    unfolded.append(name_used)
+                for helper in prover.recursive_helpers:
+                    unfolded.append(helper)
+                unfold = join(unfolded, ", ")
                 mutable tactic = ""
                 if safety:
                     calls = safety_calls(prover)
@@ -1343,6 +1396,7 @@ function semantics(prover: Prover) -> String:
         start = "  " + entry(index) + "\n  simp [" + local + ", kern_le]\n  " + calls
         mutable tactic = start + "\n" + finish
         if prover.is_random(f): tactic = "  " + entry(index) + "\n  simp [" + unfold + ", kern_le]\n  try (funext u; split <;> simp_all [" + unfold + "])\n  try (split <;> simp_all [" + unfold + "])\n  try norm_num"
+        if is_measured(f): tactic = recursive_agreement(prover, f, index, local, calls, values, arguments)
         rewrites = prover.loop_rewrites[name]
         if rewrites.length > 0:
             mutable steps = List(start)
@@ -1353,6 +1407,50 @@ function semantics(prover: Prover) -> String:
         prover.float_lean = "ℝ"
         lines.append("theorem " + deep_name(name) + "_agrees" + generic + binders + " :\n    " + statement_text + " := by\n" + tactic)
     return join(lines, "\n\n") + "\n"
+
+function is_measured(f: Function) -> Bool:
+    if f.body.length == 0: return false
+    match f.body[0].kind:
+        case loop_measure(value): return true
+        case _: return false
+
+# A recursive function: by runRecursive_agrees, one step with the recursive calls agreeing by
+# induction (kern_ih), so the step proof treats them like calls of other functions.
+function recursive_agreement(prover: Prover, f: Function, index: Int, local: String, calls: String, values: List[String], arguments: String) -> String:
+    mutable names = List[String]()
+    mutable types = List[String]()
+    for parameter in f.parameters:
+        names.append(parameter.name)
+        types.append(prover.lean_type(prover.kern_type(parameter.ty)))
+    mutable tuple = names[0]
+    mutable pattern = names[0]
+    mutable holes = " _"
+    if names.length > 1:
+        tuple = "(" + join(names, ", ") + ")"
+        pattern = "⟨" + join(names, ", ") + "⟩"
+        for i in 1 until names.length:
+            holes = holes + " _"
+    binder = "(kern_s : " + join(types, " × ") + ")"
+    mutable unpacked = List[String]()
+    for i in 0 until names.length:
+        mutable component = "kern_s"
+        if names.length > 1: component = "kern_s" + projection(i, names.length)
+        unpacked.append(component)
+    mutable encoded = List[String]()
+    for i in 0 until f.parameters.length:
+        encoded.append(value_constructor(prover.kern_type(f.parameters[i].ty)) + " " + unpacked[i])
+    shown = join(unpacked, " ")
+    encode = "(fun " + binder + " => [" + join(encoded, ", ") + "])"
+    measure = "(fun " + binder + " => " + f.name + "_measure (F := F) " + shown + ")"
+    shallow = "(fun (kern_fuel : Nat) " + binder + " => " + value_constructor(prover.kern_type(f.result)) + " (" + f.name + "_fuel (F := F) kern_fuel " + shown + "))"
+    induction = "(refine Kern.andThen_agrees (kern_ih" + holes + " ?_) ?_; (first | assumption | simp_all | bv_decide); try simp +zetaDelta [" + local + "])"
+    mutable step_calls = "repeat (first | " + induction + ")"
+    if calls != "": step_calls = "repeat (first | " + induction + " | " + calls.slice(16, calls.length - 1) + ")"
+    unfold = local + ", Kern.measureOf, Kern.runMeasured"
+    return "  " + entry(index) + "\n  simp [kern_le, deep_" + deep_name(f.name) + "]\n  refine Kern.runRecursive_agrees (encode := " + encode + ") (μ := " + measure + ") (f := " + shallow + ") (hm := ?_) (hstep := ?_) (s := " + tuple + ")\n  · rintro " + pattern + "\n    simp [" + unfold + "]\n    " + deeper(settle("", unfold)) + "\n  · rintro kern_fuel " + pattern + " kern_h0 kern_ih\n    simp [" + unfold + "] at kern_ih ⊢\n    " + step_calls + "\n    " + deeper(settle(step_calls, unfold)) + "\n    all_goals (try norm_num)"
+
+function deeper(tactic: String) -> String:
+    return replace_all(tactic, "\n  ", "\n    ")
 
 # A struct parameter as its components: names, binders, its value in the evaluator, the literal.
 function is_expanded(prover: Prover, kern: String) -> Bool:
@@ -1537,7 +1635,12 @@ function deep_function(prover: Prover, f: Function) -> String:
     mutable parameters = List[String]()
     for parameter in f.parameters:
         if prover.kern_type(parameter.ty) != "Random": parameters.append(variable_number(prover, parameter.name))
-    return "{ name := \"" + f.name + "\", parameters := [" + join(parameters, ", ") + "], body := " + deep_statements(prover, f.body) + " }"
+    mutable measure = ""
+    if f.body.length > 0:
+        match f.body[0].kind:
+            case loop_measure(value): measure = ", measure := some " + deep_expression(prover, value)
+            case _: pass
+    return "{ name := \"" + f.name + "\", parameters := [" + join(parameters, ", ") + "], body := " + deep_statements(prover, f.body) + measure + " }"
 
 # Variables are numbered in the order they appear in a function.
 function variable_number(prover: Prover, name: String) -> String:

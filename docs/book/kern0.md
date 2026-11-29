@@ -210,4 +210,12 @@ program's defined meaning.
   measure; steps may assume the loop's invariants, which are proved to survive each step
   (`tests/kern0/while_proofs.kern`, `false_while.kern`). Not yet: `return` or `break` in a
   `while`, and invariants about its result.
-- Not yet: recursion (needs `decreasing`), effects as types.
+- A recursive function needs a `decreasing` measure. The evaluator runs it with fuel: the
+  measure on entry plus one calls deep, each recursive call failing, as the compiled code
+  aborts, unless it lowers the measure and keeps it at least 0. In proofs it is `f_fuel`, a
+  structurally recursive Lean function with the same checks, and `f` gives it the same fuel.
+  `runRecursive_agrees` does the induction on fuel, so the generated proof shows one step, with
+  the recursive calls agreeing by induction like calls of other functions
+  (`tests/kern0/recursion_proofs.kern`, `false_recursion.kern`). Not yet: `never_fails` for
+  recursive functions, struct parameters, mutual recursion.
+- Not yet: effects as types.

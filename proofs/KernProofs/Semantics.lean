@@ -95,10 +95,12 @@ inductive Stmt where
   | stop : Stmt
   | skip : Stmt
 
+/-- A recursive function names a measure over its parameters (`decreasing`). -/
 structure Function where
   name : String
   parameters : List Nat
   body : List Stmt
+  measure : Option Expr := none
 
 abbrev Env (F : Type) := Nat → Option (Value F)
 
@@ -670,6 +672,37 @@ def exec (call : Caller F) (env : Env F) : List Stmt → Meaning (Outcome F)
       | .skipped after => give (.skipped after)
 end
 
+/-- The functions a body may call: those before it. -/
+def below (call : Caller F) (index : Nat) : Caller F := fun j values => if j < index then call j values else .pure none
+
+@[simp] theorem below_of_lt {call : Caller F} {index j : Nat} {values : List (Value F)} (h : j < index) :
+    below call index j values = call j values := by simp [below, h]
+
+def measureOf (call : Caller F) (parameters : List Nat) (μ : Expr) (arguments : List (Value F)) : Meaning (BitVec 64) :=
+  andThen (evalExpr call (bindParameters parameters arguments) μ) fun v => fromOption (asInt v)
+
+/-- A recursive function, at most `fuel` calls deep: each recursive call must lower the measure
+`m` while keeping it at least 0, or it fails, as the compiled code aborts. -/
+def runMeasured (call : Caller F) (index : Nat) (parameters : List Nat) (μ : Expr) (body : List Stmt) :
+    Nat → List (Value F) → BitVec 64 → Meaning (Value F)
+  | 0, _, _ => .pure none
+  | fuel + 1, arguments, m =>
+    andThen (exec (fun j values =>
+        if j = index then
+          if values.length ≠ parameters.length then .pure none else
+          andThen (measureOf call parameters μ values) fun m' =>
+            if (BitVec.sle 0 m' && BitVec.slt m' m) = true then runMeasured call index parameters μ body fuel values m'
+            else .pure none
+        else call j values)
+      (bindParameters parameters arguments) body) resultOf
+
+/-- A recursive call from outside: the measure on entry bounds the depth. -/
+def runRecursive (call : Caller F) (index : Nat) (parameters : List Nat) (μ : Expr) (body : List Stmt)
+    (arguments : List (Value F)) : Meaning (Value F) :=
+  andThen (measureOf call parameters μ arguments) fun m =>
+    if BitVec.sle 0 m = true then runMeasured call index parameters μ body (m.toInt.toNat + 1) arguments m
+    else .pure none
+
 /-- Calling the function at position `index`: its body can call only the functions before it, so
 in a program of `n` functions a depth of `n` never runs out. Structural recursion on the depth
 keeps evaluation cheap for Lean's kernel. -/
@@ -681,9 +714,32 @@ def callAt (program : List Function) : Nat → Nat → List (Value F) → Meanin
       | none => .pure none
       | some f =>
         if arguments.length ≠ f.parameters.length then .pure none else
-        andThen (exec (fun j values => if j < index then callAt program depth j values else .pure none)
-          (bindParameters f.parameters arguments) f.body) resultOf
+        match f.measure with
+        | none => andThen (exec (below (callAt program depth) index) (bindParameters f.parameters arguments) f.body) resultOf
+        | some μ => runRecursive (below (callAt program depth) index) index f.parameters μ f.body arguments
     else .pure none
+
+/-- A recursive function whose measure agrees with `μ`, and whose one step agrees with `f` when
+its recursive calls do, fails or computes `f` with as much fuel as the evaluator gives it. -/
+theorem runRecursive_agrees {σ : Type} (call : Caller F) (index : Nat) (parameters : List Nat) (μE : Expr)
+    (body : List Stmt) (encode : σ → List (Value F)) (μ : σ → BitVec 64) (f : Nat → σ → Value F)
+    (hm : ∀ s, Agrees (measureOf call parameters μE (encode s)) (μ s))
+    (hstep : ∀ fuel s, BitVec.sle 0 (μ s) = true →
+      (∀ s', BitVec.sle 0 (μ s') = true →
+        Agrees (runMeasured call index parameters μE body fuel (encode s') (μ s')) (f fuel s')) →
+      Agrees (runMeasured call index parameters μE body (fuel + 1) (encode s) (μ s)) (f (fuel + 1) s))
+    (s : σ) : Agrees (runRecursive call index parameters μE body (encode s)) (f ((μ s).toInt.toNat + 1) s) := by
+  have key : ∀ fuel s, BitVec.sle 0 (μ s) = true →
+      Agrees (runMeasured call index parameters μE body fuel (encode s) (μ s)) (f fuel s) := by
+    intro fuel
+    induction fuel with
+    | zero => intro s _; simp [runMeasured]
+    | succ n ih => intro s h0; exact hstep n s h0 ih
+  unfold runRecursive
+  refine andThen_agrees (hm s) ?_
+  split
+  · exact key _ s (by assumption)
+  · simp
 
 /-- Calling the function at position `index` with argument values. -/
 def call (program : List Function) (index : Nat) (arguments : List (Value F)) : Meaning (Value F) :=

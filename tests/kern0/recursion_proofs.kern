@@ -1,0 +1,33 @@
+# A recursive function names a decreasing measure; in proofs it runs on fuel bounded by it.
+
+function factorial(n: Int) -> Int:
+    decreasing n
+    if n <= 1: return 1
+    return n * factorial(n - 1)
+
+function gcd(a: Int, b: Int) -> Int:
+    decreasing b
+    if b == 0: return a
+    return gcd(b, a % b)
+
+function square(x: Int) -> Int:
+    return x * x
+
+function power(base: Int, exponent: Int) -> Int:
+    decreasing exponent
+    if exponent <= 0: return 1
+    half = power(base, exponent / 2)
+    if exponent % 2 == 0: return square(half)
+    return base * square(half)
+
+theorem factorial_of_five:
+    factorial(5) == 120
+proof by automation
+
+theorem gcd_of_1071_and_462:
+    gcd(1071, 462) == 21
+proof by automation
+
+theorem power_of_three_to_five:
+    power(3, 5) == 243
+proof by automation
