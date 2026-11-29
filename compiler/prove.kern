@@ -104,6 +104,9 @@ struct Prover:
     mutable result_kern: String = ""
     mutable loop_returns: Bool = false
     mutable float_lean: String = "ℝ"
+    mutable rounding_tracked: String = ""
+    mutable rounding_machine: String = ""
+    mutable rounding_exact: String = ""
 
     function fail(self, message: String):
         print_error(self.path + ": " + message)
@@ -153,7 +156,8 @@ struct Prover:
             case call(callee, arguments):
                 match callee.kind:
                     case name(value):
-                        if value == "expected": return "Float"
+                        if value == "expected" or value == "rounding_error": return "Float"
+                        if value == "abs" and not self.functions.contains(value): return "Float"
                         if value == "square_root" and not self.functions.contains(value): return "Float"
                         if self.structs.contains(value): return value
                         if self.functions.contains(value): return self.kern_type(self.functions[value].result)
@@ -212,6 +216,7 @@ struct Prover:
                 return string(value)
             case name(value):
                 if self.expansions.contains(value): return self.expansions[value]
+                if value == "unit_roundoff" and not types.contains(value): return "(1 / 2^53 : ℝ)"
                 return value
             case unary(operator, operand):
                 inner = self.expression(operand, types, used, as_prop)
@@ -309,6 +314,11 @@ struct Prover:
         if name == "expected":
             if arguments.length != 1: self.fail("expected takes one call of a random function")
             return "(Prog.E " + self.expression(arguments[0].value, types, used, false) + " ENNReal.ofReal)"
+        if name == "abs" and not self.functions.contains(name) and arguments.length == 1:
+            return "|" + self.expression(arguments[0].value, types, used, false) + "|"
+        if name == "rounding_error":
+            if arguments.length != 1: self.fail("rounding_error takes one call of a function")
+            return self.rounding(arguments[0].value, types, used)
         if name == "square_root" and not self.functions.contains(name) and arguments.length == 1:
             return "(Kern.FloatOps.sqrt " + self.expression(arguments[0].value, types, used, false) + ")"
         if not self.functions.contains(name): self.fail("unknown function " + name)
@@ -704,6 +714,42 @@ struct Prover:
             values.append(value)
         return "∀ (kern_bound : Nat), %INDEX% < kern_bound → Kern.callAt (F := F) kern_program kern_bound %INDEX% [" + join(values, ", ") + "] = Prog.pure (some (" + value_constructor(self.kern_type(f.result)) + " " + shallow + "))"
 
+    # rounding_error(f(x)): how far the machine's result, under any rounding with unit 2^-53, is
+    # from the exact one. The proof runs f on Tracked floats, which carry both and a bound.
+    function rounding(mutable self, inner: Expr, types: Map[String], used: List[String]) -> String:
+        mutable name = ""
+        mutable arguments = List[Expr]()
+        match inner.kind:
+            case call(callee, call_arguments):
+                match callee.kind:
+                    case name(value): name = value
+                    case field(object, method):
+                        name = self.type_of(object, types) + "." + method
+                        arguments.append(object)
+                    case _: self.fail("rounding_error takes a call of a function or method")
+                for argument in call_arguments:
+                    arguments.append(argument.value)
+            case _: self.fail("rounding_error takes a call of a function or method")
+        if not self.functions.contains(name): self.fail("unknown function " + name)
+        f = self.functions[name]
+        if self.is_random(f): self.fail("rounding_error needs a function without random draws")
+        if self.kern_type(f.result) != "Float": self.fail("rounding_error needs a function that returns Float")
+        if arguments.length != f.parameters.length: self.fail("rounding_error needs every argument of " + name)
+        add_unique(used, name)
+        mutable exact = List(name, "(F := ℝ)")
+        mutable tracked = List(name, "(F := Kern.Tracked M)")
+        mutable machine = List(name, "(F := Kern.Machine M)")
+        for i in 0 until arguments.length:
+            kern = self.kern_type(f.parameters[i].ty)
+            text = self.expression(arguments[i], types, used, false)
+            exact.append(text)
+            tracked.append(lift(self, kern, text, "Kern.Tracked.input"))
+            machine.append(lift(self, kern, text, "Kern.Machine.mk"))
+        self.rounding_exact = "(" + join(exact, " ") + ")"
+        self.rounding_tracked = "(" + join(tracked, " ") + ")"
+        self.rounding_machine = "(" + join(machine, " ") + ")"
+        return "|" + self.rounding_machine + ".value - " + self.rounding_exact + "|"
+
     function proposition(self, expr: Expr, types: Map[String], used: List[String], real: Bool) -> String:
         if real: return self.expression(expr, types, used, true)
         text = self.expression(expr, types, used, false)
@@ -723,6 +769,50 @@ function invariant_lines(prover: Prover, used: List[String]) -> String:
 
 function integer_tactic(unfold: String, invariants: String) -> String:
     return "intros\n  simp only [" + unfold + "] at *" + invariants + "\n  first\n    | bv_decide\n    | ((repeat' split) <;> bv_decide)\n    | rfl\n    | decide\n    | (simp at *; done)"
+
+# A value of a Kern type with its floats wrapped, for another Float type.
+function lift(prover: Prover, kern: String, text: String, wrap: String) -> String:
+    if kern == "Int" or kern == "Bool": return text
+    if kern == "Float": return "(" + wrap + " " + text + ")"
+    return "(" + mapper(prover, kern, wrap) + " " + text + ")"
+
+function mapper(prover: Prover, kern: String, wrap: String) -> String:
+    if kern == "Float": return wrap
+    if kern == "Int" or kern == "Bool": return "id"
+    if is_list_type(kern): return "(List.map " + mapper(prover, element_type(kern), wrap) + ")"
+    return "(" + kern + ".map " + wrap + ")"
+
+function contains_rounding(expr: Expr) -> Bool:
+    match expr.kind:
+        case binary(operator, left, right): return contains_rounding(left) or contains_rounding(right)
+        case call(callee, arguments):
+            match callee.kind:
+                case name(value):
+                    if value == "rounding_error": return true
+                case _: pass
+            for argument in arguments:
+                if contains_rounding(argument.value): return true
+            return false
+        case _: return false
+
+# Run on Tracked floats, the bound holds; the machine and exact parts are the two runs; then the
+# bound, a polynomial in the inputs' magnitudes, is compared with the claimed one.
+function rounding_tactic(prover: Prover, theorem_ast: Theorem, unfold: String) -> String:
+    mutable introduced = "intro M"
+    for variable in theorem_ast.variable_names:
+        introduced = introduced + " " + variable
+    if theorem_ast.assumption.is_present: introduced = introduced + " h"
+    tracked = prover.rounding_tracked
+    mutable lines = List(introduced)
+    lines.append("have kern_valid : Kern.Tracked.Valid " + tracked + " := by\n    simp only [" + unfold + "]\n    apply_rules [Kern.Tracked.valid_add, Kern.Tracked.valid_sub, Kern.Tracked.valid_mul, Kern.Tracked.valid_neg, Kern.Tracked.valid_div, Kern.Tracked.valid_sqrt, Kern.Tracked.valid_ofLiteral, Kern.Tracked.valid_input, Kern.Tracked.valid_ite]")
+    lines.append("have kern_error := Kern.Tracked.error_bound kern_valid (by simp [" + unfold + "])")
+    lines.append("have kern_machine : " + tracked + ".machine = " + prover.rounding_machine + ".value := by simp [" + unfold + ", apply_ite Kern.Tracked.machine, apply_ite Kern.Machine.value]")
+    lines.append("have kern_exact : " + tracked + ".exact = " + prover.rounding_exact + " := by simp [" + unfold + ", apply_ite Kern.Tracked.exact]")
+    lines.append("rw [kern_machine, kern_exact] at kern_error")
+    lines.append("refine kern_error.trans ?_")
+    lines.append("simp [" + unfold + "]")
+    lines.append("rw [← sub_nonneg]; ring_nf; positivity")
+    return join(lines, "\n  ")
 
 function is_list_type(kern: String) -> Bool:
     return kern.length > 6 and kern.slice(0, 5) == "List["
@@ -983,6 +1073,8 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     variable_types.append(kern)
                     binders = binders + " (" + theorem_ast.variable_names[i] + " : " + prover.lean_type(kern) + ")"
                 safety = never_fails_call_present(theorem_ast.claim)
+                rounding = contains_rounding(theorem_ast.claim)
+                if rounding: real = true
                 prover.expansions = Map[String]()
                 # Safety theorems quantify over the components of structs, which callers match first-order.
                 if safety:
@@ -1044,11 +1136,20 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     steps.append(calls)
                     steps.append("try simp +zetaDelta [%SEM%]\n  " + settle(calls, "%SEM%") + "\n  all_goals (try norm_num)\n  all_goals (try bv_decide)")
                     tactic = replace_all(join(steps, "\n  "), "%SEM%", own_unfold(prover, safety_target(prover, theorem_ast)))
+                else if rounding:
+                    mutable rounding_unfold = List[String]()
+                    for name in used:
+                        rounding_unfold.append(name)
+                    for struct_name in prover.struct_order:
+                        if translatable(prover, struct_name): rounding_unfold.append(struct_name + ".map")
+                    rounding_unfold.append(real_lemmas)
+                    tactic = rounding_tactic(prover, theorem_ast, join(rounding_unfold, ", "))
                 else if not real:
                     if not theorem_ast.automatic: prover.fail("theorem " + theorem_ast.name + ": equation chains need Float")
                     tactic = integer_tactic(unfold, invariant_lines(prover, used))
                 else:
                     tactic = real_tactic(prover, theorem_ast, types, used, unfold)
+                if rounding: binders = " (M : Kern.RoundingModel (1 / 2^53))" + binders
                 mutable quantified = statement_text
                 if binders != "": quantified = "∀" + binders + ", " + statement_text
                 mutable generic = ""
@@ -1059,7 +1160,7 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                 names.append(theorem_ast.name)
                 if safety: prover.safety_theorems.append(theorem_ast.name)
             case _: pass
-    header = "import KernProofs.Semantics\nimport KernProofs.Expectation\nopen KernProofs MeasureTheory ENNReal\n\nnamespace KernFile\n\n-- Generated proofs of whole function bodies need more than the default budget.\nset_option maxHeartbeats 1000000\n\n"
+    header = "import KernProofs.Semantics\nimport KernProofs.Expectation\nimport KernProofs.Rounding\nopen KernProofs MeasureTheory ENNReal\n\nnamespace KernFile\n\n-- Generated proofs of whole function bodies need more than the default budget.\nset_option maxHeartbeats 1000000\n\n"
     # Goals still open at the end may need other functions unfolded too, on both sides alike.
     everything = join(prover.program_order, ", ")
     meaning = replace_all(semantics(prover), "%ALL%", everything)
@@ -1286,6 +1387,10 @@ function structures(prover: Prover) -> String:
             values.append(value_constructor(kern) + " s." + field.name)
         lines.append("structure " + name + " (F : Type) where\n" + join(fields, "\n") + "\nderiving Inhabited\n")
         lines.append("def " + name + ".toValue {F : Type} (s : " + name + " F) : Kern.Value F := Kern.Value.struct [" + join(values, ", ") + "]\n")
+        mutable mapped = List[String]()
+        for field in prover.structs[name]:
+            mapped.append(lift(prover, prover.kern_type(Optional.present(field.ty)), "s." + field.name, "f"))
+        lines.append("def " + name + ".map {F G : Type} (f : F → G) (s : " + name + " F) : " + name + " G := ⟨" + join(mapped, ", ") + "⟩\n")
         # A struct rebuilt from its own fields is that struct, which keeps proof terms small.
         mutable projections = List[String]()
         for field in prover.structs[name]:

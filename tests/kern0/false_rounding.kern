@@ -1,0 +1,9 @@
+# The sum of two products rounds up to three times: a bound of 1.9 units is too tight.
+
+function difference_of_squares(a: Float, b: Float) -> Float:
+    return a * a - b * b
+
+theorem difference_of_squares_rounding:
+    for all a: Float, b: Float:
+        rounding_error(difference_of_squares(a, b)) <= 1.9 * unit_roundoff * (abs(a) * abs(a) + abs(b) * abs(b))
+proof by automation

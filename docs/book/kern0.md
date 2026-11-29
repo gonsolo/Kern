@@ -97,7 +97,7 @@ program's defined meaning.
   Translated definitions, structs, agreement and safety theorems are generic in it, so a function
   proved never to abort never aborts with machine floats, whatever their rounding: each safety
   theorem is also instantiated at `Float`. Theorems about values (`x * x >= 0`) are about ℝ; that
-  machine floats approximate them is still an assumption, the next step is an error bound.
+  machine floats approximate them is proved separately, as rounding-error bounds (below).
 - The evaluator is in Lean because theorems need Lean's kernel and Mathlib. It can later be mirrored
   as a Kern reference interpreter, and a proof kernel written in Kern could check Lean's exported
   terms, so that the trust moves to Kern.
@@ -162,5 +162,16 @@ program's defined meaning.
   `loopMeaning_return_agrees` and `loopMeaning_return_computes` relate the two
   (`tests/kern0/return_proofs.kern`, `false_safety_return.kern`). Such a loop may not be nested
   yet.
-- Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types, error bounds
-  between machine floats and ℝ.
+- Rounding errors. `rounding_error(f(x)) <= bound` claims that for every rounding with relative
+  error at most 2^-53 (`RoundingModel`, which IEEE doubles satisfy while nothing overflows or
+  underflows), the machine's result is within `bound` of the exact one; `unit_roundoff` is 2^-53
+  and `abs` is |x| in such claims. The proof runs the generic definition on `Tracked` floats,
+  which carry the exact value, the machine value, a bound on the exact magnitude and a bound on
+  the difference. Each operation keeps the bounds valid (`valid_add`, `valid_mul`, …), so a run is
+  valid by applying those lemmas through the expression; its machine and exact parts are the
+  machine and real runs; and its error, a polynomial in the inputs' magnitudes, is compared with
+  the claimed bound by `ring_nf; positivity`. The renderer's `Vector.dot` is within
+  3.0001 · 2^-53 · Σ|aᵢ||bᵢ| (`tests/kern0/rounding_proofs.kern`); a bound tighter than the
+  analysis is rejected (`false_rounding.kern`). Not yet: division and square roots (no bound),
+  and branches, where the machine and the reals can go different ways.
+- Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types.
