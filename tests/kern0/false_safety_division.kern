@@ -1,0 +1,12 @@
+# Division aborts on a zero divisor; without a precondition the safety claim must be rejected.
+
+function share(total: Int, count: Int) -> Int:
+    return total / count
+
+theorem share_never_fails:
+    for all total: Int, count: Int:
+        never_fails(share(total, count))
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0

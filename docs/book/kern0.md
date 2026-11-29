@@ -129,4 +129,9 @@ program's defined meaning.
   therefore `Agrees`: the program fails, or it computes exactly the function the proofs use, which
   reads `getD … default` for an index. Theorems hold for every run that does not abort. That a
   program never aborts is a separate safety property, to be proved where it matters.
-- Not yet: `while`, `break`, recursion (needs `decreasing`), safety theorems, effects as types.
+- `never_fails(f(x))` claims that a call never aborts: the evaluator computes exactly `f`'s value.
+  Loops are proved with the stronger fold lemma, whose steps know the element comes from the
+  list, so `values[i]` for `i in 0 until values.length` is in range. Machine lists are shorter
+  than 2^63, which every list variable assumes; preconditions go in `with`
+  (`tests/kern0/partial_proofs.kern`). Unsafe calls are rejected (`false_safety_*.kern`).
+- Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types.

@@ -122,6 +122,33 @@ theorem foldl_invariant {σ α : Type} {P : σ → Prop} {g : σ → α → σ} 
   | nil => exact h0
   | cons x xs ih => exact ih (hstep s x h0)
 
+/-- A loop whose steps compute `g` on the elements it visits computes `List.foldl g`. -/
+theorem loopMeaning_computes {F σ α : Type} (step : List (Value F) → Value F → Meaning (List (Value F)))
+    (encode : σ → List (Value F)) (element : α → Value F) (g : σ → α → σ) (xs : List α)
+    (h : ∀ s x, x ∈ xs → step (encode s) (element x) = give (encode (g s x))) :
+    ∀ (s : σ), loopMeaning step (encode s) (xs.map element) = give (encode (xs.foldl g s)) := by
+  induction xs with
+  | nil => intro s; rfl
+  | cons x xs ih =>
+    intro s
+    simp only [List.map_cons, List.foldl_cons, loopMeaning, h s x List.mem_cons_self, give, andThen_pure_some]
+    exact ih (fun s y hy => h s y (List.mem_cons_of_mem x hy)) (g s x)
+
+/-- An index from `0 until values.length` is in range, for lists of machine size. -/
+theorem mem_intRange_length {n : Nat} (hn : n < 2^63) {i : BitVec 64}
+    (h : i ∈ intRange 0 (BitVec.ofNat 64 n)) : i.msb = false ∧ i.toNat < n := by
+  simp only [intRange, List.mem_map, List.mem_range] at h
+  obtain ⟨k, hk, rfl⟩ := h
+  have hto : (BitVec.ofNat 64 n).toInt = n := by
+    rw [BitVec.toInt_eq_toNat_cond]; simp only [BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega)]; split <;> omega
+  rw [hto] at hk
+  simp at hk
+  have hk' : k % 2^64 = k := Nat.mod_eq_of_lt (by omega)
+  constructor
+  · rw [BitVec.msb_eq_toNat]; simp [BitVec.toNat_ofNat, hk']; omega
+  · simp [BitVec.toNat_ofNat, hk']; omega
+
 inductive Outcome (F : Type) where
   | returned : Value F → Outcome F
   | continued : Env F → Outcome F

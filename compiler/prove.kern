@@ -85,8 +85,10 @@ struct Prover:
     loop_rewrites: Map[List[String]]
     invariant_uses: Map[List[String]]
     loop_names: Map[List[String]]
+    safety_blocks: Map[List[String]]
     mutable variable_types: Map[String]
     mutable current_rewrites: List[String]
+    mutable current_safety: List[String] = List[String]()
     mutable current_uses: List[String]
     mutable loop_definitions: List[String]
     mutable loop_functions: List[String]
@@ -402,11 +404,15 @@ struct Prover:
         # Inner loops record their proof blocks while the step is built; they go inside this one's.
         outer_rewrites = self.current_rewrites
         self.current_rewrites = List[String]()
+        outer_safety = self.current_safety
+        self.current_safety = List[String]()
         saved_context = self.context
         self.context = saved_context + unpack(tuple_name, state)
         step = "(fun (" + tuple_name + " : " + tuple_type + ") (" + name + " : " + self.lean_type(element) + ") => " + unpack(tuple_name, state) + self.loop_step(loop_body, state, inner, used) + ")"
         inner_blocks = self.current_rewrites
         self.current_rewrites = outer_rewrites
+        inner_safety = self.current_safety
+        self.current_safety = outer_safety
         self.context = saved_context
         encode = "(fun (" + tuple_name + " : " + tuple_type + ") => [" + join(encoded, ", ") + "])"
         mutable start = "_"
@@ -420,6 +426,15 @@ struct Prover:
             block = block + "\n" + indent(inner_block)
         block = block + "\n  try simp +zetaDelta [%U%]\n  all_goals (try intros)\n  all_goals (try subst_vars)\n  all_goals (try simp_all +zetaDelta [%U%])\n  all_goals (try (split <;> simp_all +zetaDelta [%U%]))\n  all_goals (try norm_num)"
         self.current_rewrites.append(block)
+        # For never_fails: the strong lemma, with indices from `0 until values.length` in range.
+        mutable placeholders = ""
+        if state.length > 1: placeholders = " (s := " + start + ")"
+        bound = "hb_" + tuple_name
+        mutable safe = "try simp +zetaDelta [%U%]\nrw [" + saved_context + "Kern.loopMeaning_computes (encode := " + encode + ") (element := " + value_constructor(element) + ") (g := " + step + ")" + placeholders + "]\nrotate_left\n· intro " + tuple_name + " " + name + " hx_" + tuple_name + "\n  (try have " + bound + " := Kern.mem_intRange_length (by assumption) hx_" + tuple_name + ")\n  (try simp +zetaDelta [%U%, " + bound + ".1, " + bound + ".2])\n  try simp +zetaDelta [%U%]"
+        for inner_block in inner_safety:
+            safe = safe + "\n" + indent(inner_block)
+        safe = safe + "\n  try simp +zetaDelta [%U%]\n  all_goals (try intros)\n  all_goals (try subst_vars)\n  all_goals (try simp_all +zetaDelta [%U%])\n  all_goals (try (split <;> simp_all +zetaDelta [%U%]))\n  all_goals (try norm_num)\n  all_goals (try bv_decide)"
+        self.current_safety.append(safe)
         mutable fold = "List.foldl " + step + " " + tuple_text(state) + " " + source
         mutable invariants = List[String]()
         for statement_ast in loop_body:
@@ -563,6 +578,7 @@ struct Prover:
         self.random_name = ""
         self.current_rewrites = List[String]()
         self.current_uses = List[String]()
+        self.current_safety = List[String]()
         self.loop_definitions = List[String]()
         self.loop_functions = List[String]()
         self.function_name = function_ast.name
@@ -584,9 +600,31 @@ struct Prover:
         self.loop_rewrites[function_ast.name] = self.current_rewrites
         self.invariant_uses[function_ast.name] = self.current_uses
         self.loop_names[function_ast.name] = self.loop_functions
+        self.safety_blocks[function_ast.name] = self.current_safety
         if list_contains(used, function_ast.name):
             self.fail(function_ast.name + " is recursive; recursion in proofs needs a decreasing measure")
         return join(self.loop_definitions, "\n") + "\n" + header + " : " + result + " :=\n  " + text + "\n"
+
+    # never_fails(f(...)): the evaluator computes exactly f's value, so the program cannot abort.
+    function safety_statement(mutable self, claim: Expr, types: Map[String], used: List[String]) -> String:
+        inner = never_fails_call(claim)
+        mutable name = ""
+        mutable arguments = List[Argument]()
+        match inner.kind:
+            case call(callee, call_arguments):
+                arguments = call_arguments
+                match callee.kind:
+                    case name(value): name = value
+                    case _: self.fail("never_fails takes a call of a plain function")
+            case _: self.fail("never_fails takes a call of a plain function")
+        if not self.functions.contains(name): self.fail("unknown function " + name)
+        f = self.functions[name]
+        if arguments.length != f.parameters.length: self.fail("never_fails needs every argument of " + name)
+        shallow = self.expression(inner, types, used, false)
+        mutable values = List[String]()
+        for i in 0 until arguments.length:
+            values.append(value_constructor(self.kern_type(f.parameters[i].ty)) + " " + self.expression(arguments[i].value, types, used, false))
+        return "Kern.call (F := ℝ) kern_program 64 \"" + name + "\" [" + join(values, ", ") + "] = Prog.pure (some (" + value_constructor(self.kern_type(f.result)) + " " + shallow + "))"
 
     function proposition(self, expr: Expr, types: Map[String], used: List[String], real: Bool) -> String:
         if real: return self.expression(expr, types, used, true)
@@ -694,6 +732,52 @@ function replace_all(text: String, marker: String, value: String) -> String:
 function indent(text: String) -> String:
     return "  " + replace_all(text, "\n", "\n  ")
 
+function never_fails_call_present(claim: Expr) -> Bool:
+    match claim.kind:
+        case call(callee, arguments):
+            match callee.kind:
+                case name(value): return value == "never_fails" and arguments.length == 1
+                case _: return false
+        case _: return false
+
+function never_fails_call(claim: Expr) -> Expr:
+    match claim.kind:
+        case call(callee, arguments): return arguments[0].value
+        case _: pass
+    return claim
+
+# The theorem's variables are introduced under the parameter names of the call, which the loop
+# proofs refer to.
+function safety_introduction(prover: Prover, theorem_ast: Theorem) -> String:
+    mutable names = List[String]()
+    for variable in theorem_ast.variable_names:
+        names.append(variable)
+    f = prover.functions[safety_target(theorem_ast.claim)]
+    match never_fails_call(theorem_ast.claim).kind:
+        case call(callee, arguments):
+            for i in 0 until arguments.length:
+                mutable found = false
+                match arguments[i].value.kind:
+                    case name(value):
+                        for j in 0 until names.length:
+                            if theorem_ast.variable_names[j] == value:
+                                names[j] = f.parameters[i].name
+                                found = true
+                    case _: pass
+                if not found: prover.fail("never_fails takes the theorem's variables as arguments")
+        case _: pass
+    if names.length == 0: return "intros"
+    return "intro " + join(names, " ") + "\n  intros"
+
+function safety_target(claim: Expr) -> String:
+    match never_fails_call(claim).kind:
+        case call(callee, arguments):
+            match callee.kind:
+                case name(value): return value
+                case _: pass
+        case _: pass
+    return ""
+
 # The i-th of `count` components of a right-nested tuple.
 function projection(i: Int, count: Int) -> String:
     if count == 1: return ""
@@ -754,7 +838,7 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     functions[name + "." + method.name] = Function(name: name + "." + method.name, parameters: parameters, result: method.result, body: method.body, line: method.line)
             case _: pass
     prover = Prover(path: path, functions: functions, draws: List[String](), structs: structs, struct_order: struct_order,
-                    loop_rewrites: Map[List[String]](), invariant_uses: Map[List[String]](), loop_names: Map[List[String]](), variable_types: Map[String](),
+                    loop_rewrites: Map[List[String]](), invariant_uses: Map[List[String]](), loop_names: Map[List[String]](), safety_blocks: Map[List[String]](), variable_types: Map[String](),
                     current_rewrites: List[String](), current_uses: List[String](), loop_definitions: List[String](),
                     loop_functions: List[String]())
     mutable expectations = false
@@ -777,10 +861,20 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                     types[theorem_ast.variable_names[i]] = kern
                     variable_types.append(kern)
                     binders = binders + " (" + theorem_ast.variable_names[i] + " : " + prover.lean_type(kern) + ")"
-                mutable statement_text = prover.proposition(theorem_ast.claim, types, used, real)
+                safety = never_fails_call_present(theorem_ast.claim)
+                mutable statement_text = ""
+                if safety:
+                    statement_text = prover.safety_statement(theorem_ast.claim, types, used)
+                    real = true
+                else:
+                    statement_text = prover.proposition(theorem_ast.claim, types, used, real)
                 match theorem_ast.assumption:
                     case present(assumption): statement_text = prover.proposition(assumption, types, used, real) + " → " + statement_text
                     case missing: pass
+                # Machine lists are shorter than 2^63, so their length is a valid Int.
+                if safety:
+                    for i in 0 until theorem_ast.variable_names.length:
+                        if is_list_type(variable_types[i]): statement_text = theorem_ast.variable_names[i] + ".length < 2^63 → " + statement_text
                 # Every function the theorem uses, dependencies first.
                 mutable order = List[String]()
                 mutable index = 0
@@ -803,7 +897,13 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
                 if contains_expectation(prover, theorem_ast.claim): expectations = true
                 unfold = join(used, ", ")
                 mutable tactic = ""
-                if not real:
+                if safety:
+                    mutable steps = List(safety_introduction(prover, theorem_ast), "simp [%SEM%]")
+                    for block in prover.safety_blocks[safety_target(theorem_ast.claim)]:
+                        steps.append(replace_all(replace_all(block, "%U%", "%SEM%"), "\n", "\n  "))
+                    steps.append("try simp +zetaDelta [%SEM%]\n  all_goals (try intros)\n  all_goals (try subst_vars)\n  all_goals (try simp_all +zetaDelta [%SEM%])\n  all_goals (try (split <;> simp_all +zetaDelta [%SEM%]))\n  all_goals (try norm_num)\n  all_goals (try bv_decide)")
+                    tactic = join(steps, "\n  ")
+                else if not real:
                     if not theorem_ast.automatic: prover.fail("theorem " + theorem_ast.name + ": equation chains need Float")
                     tactic = integer_tactic(unfold, invariant_lines(prover, used))
                 else:
@@ -815,7 +915,11 @@ function translate_theorems(items: List[Item], path: String) -> Translation:
             case _: pass
     header = "import KernProofs.Semantics\nimport KernProofs.Expectation\nopen KernProofs MeasureTheory ENNReal\n\nnamespace KernFile\n\n"
     meaning = semantics(prover, defined)
-    body = structures(prover) + join(definitions, "\n") + "\n" + meaning + "\n" + join(theorems, "\n")
+    mutable defined_names = List[String]()
+    for name in defined.keys():
+        defined_names.append(name)
+    proofs_text = replace_all(join(theorems, "\n"), "%SEM%", semantic_unfold(prover, defined_names))
+    body = structures(prover) + join(definitions, "\n") + "\n" + meaning + "\n" + proofs_text
     return Translation(lean: header + body + "\nend KernFile\n", names: names, mathlib: true)
 
 # Each function as data for the evaluator, and a theorem that the evaluator computes exactly the
@@ -831,13 +935,7 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
         lines.append("def deep_" + deep_name(name) + " : Kern.Function := " + deep_function(prover, prover.functions[name]))
         deep_names.append("deep_" + deep_name(name))
     lines.append("def kern_program : List Kern.Function := [" + join(deep_names, ", ") + "]")
-    mutable conversions = ""
-    for struct_name in prover.struct_order:
-        if translatable(prover, struct_name): conversions = conversions + struct_name + ".toValue, "
-    for name in names:
-        for loop_name in prover.loop_names[name]:
-            conversions = conversions + loop_name + ", "
-    unfold = "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", " + conversions + "Kern.fieldOf, Kern.evalBody, Kern.exec, Kern.resultOf, Kern.extendAll, Kern.lookupAll, Kern.stateAfter, Kern.asList, Kern.asInt, Kern.lengthOf, Kern.indexOf, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
+    unfold = semantic_unfold(prover, names)
     for name in names:
         f = prover.functions[name]
         mutable binders = ""
@@ -865,6 +963,19 @@ function semantics(prover: Prover, defined: Map[Bool]) -> String:
             tactic = join(steps, "\n")
         lines.append("theorem " + deep_name(name) + "_agrees" + binders + " :\n    " + statement_text + " := by\n" + tactic)
     return join(lines, "\n\n") + "\n"
+
+# Everything the evaluator needs unfolded to run the translated program.
+function semantic_unfold(prover: Prover, names: List[String]) -> String:
+    mutable deep_names = List[String]()
+    for name in names:
+        deep_names.append("deep_" + deep_name(name))
+    mutable conversions = ""
+    for struct_name in prover.struct_order:
+        if translatable(prover, struct_name): conversions = conversions + struct_name + ".toValue, "
+    for name in names:
+        for loop_name in prover.loop_names[name]:
+            conversions = conversions + loop_name + ", "
+    return "Kern.call, kern_program, " + join(deep_names, ", ") + ", " + join(names, ", ") + ", " + conversions + "Kern.fieldOf, Kern.evalBody, Kern.exec, Kern.resultOf, Kern.extendAll, Kern.lookupAll, Kern.stateAfter, Kern.asList, Kern.asInt, Kern.lengthOf, Kern.indexOf, Kern.evalExpr, Kern.evalArgs, Kern.applyBinary, Kern.applyUnary, Kern.intBinary, Kern.floatBinary, Kern.boolBinary, Kern.asBool, Kern.give, Kern.fromOption, Kern.Env.extend, Kern.FloatOps.add, Kern.FloatOps.sub, Kern.FloatOps.mul, Kern.FloatOps.div, Kern.FloatOps.neg, Kern.FloatOps.lt, Kern.FloatOps.le, Kern.FloatOps.eq, Kern.FloatOps.ofLiteral, Kern.FloatOps.ofReal"
 
 # Dots in method names cannot appear in the names of definitions about them.
 function deep_name(name: String) -> String:

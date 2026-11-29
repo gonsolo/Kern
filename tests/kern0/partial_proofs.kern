@@ -27,5 +27,16 @@ theorem share_of_ten_by_five:
     share(10, 5) == 2
 proof by automation
 
+# Safety: these runs never abort.
+theorem sum_by_index_never_fails:
+    for all numbers: List[Float]:
+        never_fails(sum_by_index(numbers))
+proof by automation
+
+theorem share_never_fails:
+    for all total: Int, count: Int with count > 0:
+        never_fails(share(total, count))
+proof by automation
+
 function main(arguments: List[String]) -> Int:
     return 0

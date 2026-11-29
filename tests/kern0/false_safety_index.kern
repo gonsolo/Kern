@@ -1,0 +1,12 @@
+# values[1] aborts on a short list; the safety claim must be rejected.
+
+function second(values: List[Float]) -> Float:
+    return values[1]
+
+theorem second_never_fails:
+    for all values: List[Float]:
+        never_fails(second(values))
+proof by automation
+
+function main(arguments: List[String]) -> Int:
+    return 0
