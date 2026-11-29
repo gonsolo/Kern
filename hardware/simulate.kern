@@ -1,0 +1,17 @@
+# Runs a freestanding RV32 binary on the instruction-set model; its console output goes to stdout.
+
+from hardware.riscv import Machine, machine, load_program
+
+function main(arguments: List[String]) -> Int:
+    if arguments.length < 1:
+        print_error("usage: simulate PROGRAM.bin")
+        return 2
+    program = read_file(arguments[0])
+        otherwise return 1
+    mutable m = machine(4 * 1024 * 1024)
+    load_program(m, program)
+    while not m.halted:
+        m.step()
+    write_file("/dev/stdout", join(m.console, ""))
+    print_error(string(m.instructions) + " instructions")
+    return m.exit_code

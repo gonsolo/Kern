@@ -59,7 +59,7 @@ struct Builtin:
 
 runtime_functions = List(RuntimeFunction(name: "kern_allocate", parameters: "i64", returns: true), RuntimeFunction(name: "kern_panic", parameters: "i64", returns: false), RuntimeFunction(name: "kern_string_literal", parameters: "ptr, i64", returns: true), RuntimeFunction(name: "kern_string_concat", parameters: "i64, i64", returns: true), RuntimeFunction(name: "kern_string_compare", parameters: "i64, i64", returns: true), RuntimeFunction(name: "kern_string_length", parameters: "i64", returns: true), RuntimeFunction(name: "kern_string_byte", parameters: "i64, i64", returns: true), RuntimeFunction(name: "kern_string_slice", parameters: "i64, i64, i64", returns: true), RuntimeFunction(name: "kern_string_from_int", parameters: "i64", returns: true), RuntimeFunction(name: "kern_string_from_float", parameters: "i64", returns: true), RuntimeFunction(name: "kern_string_from_bool", parameters: "i64", returns: true), RuntimeFunction(name: "kern_character", parameters: "i64", returns: true), RuntimeFunction(name: "kern_string_join", parameters: "i64, i64", returns: true), RuntimeFunction(name: "kern_parse_float", parameters: "i64", returns: true), RuntimeFunction(name: "kern_print", parameters: "i64", returns: false), RuntimeFunction(name: "kern_print_error", parameters: "i64", returns: false), RuntimeFunction(name: "kern_list_new", parameters: "", returns: true), RuntimeFunction(name: "kern_list_append", parameters: "i64, i64", returns: false), RuntimeFunction(name: "kern_list_length", parameters: "i64", returns: true), RuntimeFunction(name: "kern_list_get", parameters: "i64, i64", returns: true), RuntimeFunction(name: "kern_list_set", parameters: "i64, i64, i64", returns: false), RuntimeFunction(name: "kern_list_pop", parameters: "i64", returns: true), RuntimeFunction(name: "kern_map_new", parameters: "", returns: true), RuntimeFunction(name: "kern_map_set", parameters: "i64, i64, i64", returns: false), RuntimeFunction(name: "kern_map_contains", parameters: "i64, i64", returns: true), RuntimeFunction(name: "kern_map_get", parameters: "i64, i64", returns: true), RuntimeFunction(name: "kern_map_keys", parameters: "i64", returns: true), RuntimeFunction(name: "kern_map_count", parameters: "i64", returns: true), RuntimeFunction(name: "kern_read_file", parameters: "i64", returns: true), RuntimeFunction(name: "kern_write_file", parameters: "i64, i64", returns: true), RuntimeFunction(name: "kern_run", parameters: "i64", returns: true), RuntimeFunction(name: "kern_exit", parameters: "i64", returns: false), RuntimeFunction(name: "kern_float_from_int", parameters: "i64", returns: true), RuntimeFunction(name: "kern_int_from_float", parameters: "i64", returns: true))
 
-builtins = List(Builtin(name: "print", parameters: List("String"), result: "Unit", runtime: "kern_print"), Builtin(name: "print_error", parameters: List("String"), result: "Unit", runtime: "kern_print_error"), Builtin(name: "character", parameters: List("Int"), result: "String", runtime: "kern_character"), Builtin(name: "write_file", parameters: List("String", "String"), result: "Bool", runtime: "kern_write_file"), Builtin(name: "run", parameters: List("String"), result: "Int", runtime: "kern_run"), Builtin(name: "exit", parameters: List("Int"), result: "Unit", runtime: "kern_exit"), Builtin(name: "panic", parameters: List("String"), result: "Unit", runtime: "kern_panic"), Builtin(name: "float", parameters: List("Int"), result: "Float", runtime: "kern_float_from_int"), Builtin(name: "int", parameters: List("Float"), result: "Int", runtime: "kern_int_from_float"), Builtin(name: "join", parameters: List("List[String]", "String"), result: "String", runtime: "kern_string_join"), Builtin(name: "parse_float", parameters: List("String"), result: "Float", runtime: "kern_parse_float"))
+builtins = List(Builtin(name: "print", parameters: List("String"), result: "Unit", runtime: "kern_print"), Builtin(name: "print_error", parameters: List("String"), result: "Unit", runtime: "kern_print_error"), Builtin(name: "character", parameters: List("Int"), result: "String", runtime: "kern_character"), Builtin(name: "write_file", parameters: List("String", "String"), result: "Bool", runtime: "kern_write_file"), Builtin(name: "run", parameters: List("String"), result: "Int", runtime: "kern_run"), Builtin(name: "exit", parameters: List("Int"), result: "Unit", runtime: "kern_exit"), Builtin(name: "panic", parameters: List("String"), result: "Unit", runtime: "kern_panic"), Builtin(name: "join", parameters: List("List[String]", "String"), result: "String", runtime: "kern_string_join"))
 
 function starts_with(text: String, prefix: String) -> Bool:
     return text.length >= prefix.length and text.slice(0, prefix.length) == prefix
@@ -95,6 +95,18 @@ function untracked_type(ty: String) -> String:
 
 differentiable_externals = List("sqrt", "sin", "cos", "tan", "pow")
 
+# Operations on IEEE single-precision numbers held as bit patterns in an Int, for programs that
+# simulate 32-bit hardware: name, number of operands, LLVM operation, result kind.
+struct BitsOperation:
+    name: String
+    operands: Int
+    operation: String
+    result: String
+
+bits_operations = List(BitsOperation(name: "f32_add", operands: 2, operation: "fadd", result: "f32"), BitsOperation(name: "f32_subtract", operands: 2, operation: "fsub", result: "f32"), BitsOperation(name: "f32_multiply", operands: 2, operation: "fmul", result: "f32"), BitsOperation(name: "f32_divide", operands: 2, operation: "fdiv", result: "f32"), BitsOperation(name: "f32_sqrt", operands: 1, operation: "@llvm.sqrt.f32", result: "f32"), BitsOperation(name: "f32_minimum", operands: 2, operation: "@llvm.minnum.f32", result: "f32"), BitsOperation(name: "f32_maximum", operands: 2, operation: "@llvm.maxnum.f32", result: "f32"), BitsOperation(name: "f32_multiply_add", operands: 3, operation: "@llvm.fma.f32", result: "f32"), BitsOperation(name: "f32_equal", operands: 2, operation: "oeq", result: "bool"), BitsOperation(name: "f32_less", operands: 2, operation: "olt", result: "bool"), BitsOperation(name: "f32_less_equal", operands: 2, operation: "ole", result: "bool"), BitsOperation(name: "f32_from_int32", operands: 1, operation: "sitofp", result: "f32"), BitsOperation(name: "f32_from_uint32", operands: 1, operation: "uitofp", result: "f32"), BitsOperation(name: "f32_to_int32", operands: 1, operation: "@llvm.fptosi.sat.i32.f32", result: "i32"), BitsOperation(name: "f32_to_uint32", operands: 1, operation: "@llvm.fptoui.sat.i32.f32", result: "i32"))
+
+intrinsics = "declare double @llvm.sqrt.f64(double)\ndeclare float @llvm.sqrt.f32(float)\ndeclare float @llvm.minnum.f32(float, float)\ndeclare float @llvm.maxnum.f32(float, float)\ndeclare float @llvm.fma.f32(float, float, float)\ndeclare i32 @llvm.fptosi.sat.i32.f32(float)\ndeclare i32 @llvm.fptoui.sat.i32.f32(float)"
+
 function runtime_returns(name: String) -> Bool:
     for function_info in runtime_functions:
         if function_info.name == name: return function_info.returns
@@ -102,6 +114,15 @@ function runtime_returns(name: String) -> Bool:
 
 function hex_digit(value: Int) -> String:
     return "0123456789ABCDEF".slice(value, value + 1)
+
+# LLVM writes double constants as 0x followed by 16 hexadecimal digits of their bits.
+function hex_bits(value: Int) -> String:
+    mutable digits = List("0x")
+    mutable i = 15
+    while i >= 0:
+        digits.append(hex_digit(bit_and(shift_right(value, 4 * i), 15)))
+        i -= 1
+    return join(digits, "")
 
 function escape_llvm(text: String) -> String:
     mutable parts = List[String]()
@@ -136,6 +157,7 @@ struct Generator:
     mutable result: String = "Unit"
     mutable terminated: Bool = false
     mutable line: Int = 0
+    float32: Bool = false
     mutable tracked_locals: Map[Bool]
     mutable discovering: Bool = false
     mutable discovered: Bool = false
@@ -306,7 +328,7 @@ struct Generator:
         if not self.functions.contains("main"):
             print_error(self.path + ": no main function")
             exit(1)
-        mutable ir = List[String]()
+        mutable ir = List(intrinsics)
         for runtime in runtime_functions:
             mutable kind = "void"
             if runtime.returns: kind = "i64"
@@ -325,9 +347,9 @@ struct Generator:
         ir.append("define i64 @kern_main(i64 %arguments) {\nentry:\n  call void @kern_initialise()\n  %code = call i64 " + self.functions["main"].llvm + "(i64 %arguments)\n  ret i64 %code\n}\n")
         return join(ir, "\n")
 
-    # Floats cross into C as doubles; everything else as 64-bit integers.
+    # Floats cross into C as float or double; everything else as 64-bit integers.
     function external_type(self, ty: String) -> String:
-        if ty == "Float": return "double"
+        if ty == "Float": return self.float_type()
         if ty == "Unit": return "void"
         if self.is_value(ty): self.fail("value structs cannot be passed to external functions")
         return "i64"
@@ -970,11 +992,37 @@ struct Generator:
     function field_type(self, ty: String, field: String) -> String:
         return self.structs[ty].fields[self.field_index(ty, field)].ty
 
+    # A Float is a double, or with --float32 a float in the low 32 bits of the i64.
+    function float_type(self) -> String:
+        if self.float32: return "float"
+        return "double"
+
     function to_double(mutable self, operand: String) -> String:
+        if self.float32: return self.single(operand)
         return self.emit("bitcast i64 " + operand + " to double")
 
     function from_double(mutable self, operand: String) -> String:
+        if self.float32: return self.single_bits(operand)
         return self.emit("bitcast double " + operand + " to i64")
+
+    function single(mutable self, operand: String) -> String:
+        narrow = self.emit("trunc i64 " + operand + " to i32")
+        return self.emit("bitcast i32 " + narrow + " to float")
+
+    function single_bits(mutable self, operand: String) -> String:
+        narrow = self.emit("bitcast float " + operand + " to i32")
+        return self.emit("zext i32 " + narrow + " to i64")
+
+    function float_literal(mutable self, value: Float) -> String:
+        if not self.float32: return string(bits(value))
+        narrow = self.emit("fptrunc double " + hex_bits(bits(value)) + " to float")
+        return self.single_bits(narrow)
+
+    # A Float as the bits of a double, for the runtime's formatting functions.
+    function as_double_bits(mutable self, operand: String) -> String:
+        if not self.float32: return operand
+        wide = self.emit("fpext float " + self.single(operand) + " to double")
+        return self.emit("bitcast double " + wide + " to i64")
 
     function arithmetic(mutable self, operator: String, left: Value, right: Value) -> Value:
         if left.ty == "Real" or right.ty == "Real":
@@ -1002,7 +1050,7 @@ struct Generator:
             else if operator == "%": instruction = "frem"
             a = self.to_double(left.operand)
             b = self.to_double(right.operand)
-            result = self.emit(instruction + " double " + a + ", " + b)
+            result = self.emit(instruction + " " + self.float_type() + " " + a + ", " + b)
             return Value(operand: self.from_double(result), ty: "Float")
         if ty == "String" and operator == "+":
             return Value(operand: self.call("kern_string_concat", List(left.operand, right.operand)), ty: "String")
@@ -1033,7 +1081,7 @@ struct Generator:
             else if operator == ">": predicate = "ogt"
             a = self.to_double(left.operand)
             b = self.to_double(right.operand)
-            condition = self.emit("fcmp " + predicate + " double " + a + ", " + b)
+            condition = self.emit("fcmp " + predicate + " " + self.float_type() + " " + a + ", " + b)
         else if ty == "String":
             order = self.call("kern_string_compare", List(left.operand, right.operand))
             condition = self.emit("icmp " + self.integer_predicate(operator) + " i64 " + order + ", 0")
@@ -1045,7 +1093,7 @@ struct Generator:
         self.line = expr.line
         match expr.kind:
             case integer(value): return Value(operand: string(value), ty: "Int")
-            case floating(value): return Value(operand: string(bits(value)), ty: "Float")
+            case floating(value): return Value(operand: self.float_literal(value), ty: "Float")
             case boolean(value):
                 if value: return Value(operand: "1", ty: "Bool")
                 return Value(operand: "0", ty: "Bool")
@@ -1087,7 +1135,7 @@ struct Generator:
                 if operator == "-" and value.ty == "Int":
                     return Value(operand: self.emit("sub i64 0, " + value.operand), ty: "Int")
                 if operator == "-" and value.ty == "Float":
-                    negated = self.emit("fneg double " + self.to_double(value.operand))
+                    negated = self.emit("fneg " + self.float_type() + " " + self.to_double(value.operand))
                     return Value(operand: self.from_double(negated), ty: "Float")
                 if operator == "not" and value.ty == "Bool":
                     return Value(operand: self.emit("xor i64 " + value.operand + ", 1"), ty: "Bool")
@@ -1307,7 +1355,7 @@ struct Generator:
             return self.call_library("real_" + signature.llvm, reals)
         mutable list = List[String]()
         for value in values:
-            if value.ty == "Float": list.append("double " + self.to_double(value.operand))
+            if value.ty == "Float": list.append(self.float_type() + " " + self.to_double(value.operand))
             else: list.append("i64 " + value.operand)
         call_text = "call " + self.external_type(signature.result) + " " + "@" + signature.llvm + "(" + join(list, ", ") + ")"
         if signature.result == "Unit":
@@ -1341,6 +1389,42 @@ struct Generator:
         for i in 0 until coerced.length:
             self.store(coerced[i].ty, coerced[i].operand, self.member_address(layout, base, i))
         return Value(operand: object, ty: ty)
+
+    function single_argument(mutable self, name: String, arguments: List[Argument], ty: String) -> Value:
+        if arguments.length != 1: self.fail(name + " takes 1 argument")
+        value = self.expression(arguments[0].value)
+        if ty != "?": self.check(ty, value.ty)
+        return value
+
+    function bits_operation(mutable self, operation: BitsOperation, arguments: List[Argument]) -> Value:
+        operands = List[String]()
+        if arguments.length != operation.operands: self.fail(operation.name + " takes " + string(operation.operands) + " arguments")
+        for argument in arguments:
+            value = self.expression(argument.value)
+            self.check("Int", value.ty)
+            if operation.operation == "sitofp" or operation.operation == "uitofp":
+                operands.append(self.emit("trunc i64 " + value.operand + " to i32"))
+            else:
+                operands.append(self.single(value.operand))
+        mutable result = ""
+        op = operation.operation
+        if op == "fadd" or op == "fsub" or op == "fmul" or op == "fdiv":
+            result = self.emit(op + " float " + operands[0] + ", " + operands[1])
+        else if op == "sitofp" or op == "uitofp":
+            result = self.emit(op + " i32 " + operands[0] + " to float")
+        else if operation.result == "bool":
+            condition = self.emit("fcmp " + op + " float " + operands[0] + ", " + operands[1])
+            return Value(operand: self.emit("zext i1 " + condition + " to i64"), ty: "Bool")
+        else:
+            mutable typed = List[String]()
+            for operand in operands:
+                typed.append("float " + operand)
+            mutable kind = "float"
+            if operation.result == "i32": kind = "i32"
+            result = self.emit("call " + kind + " " + op + "(" + join(typed, ", ") + ")")
+            if operation.result == "i32":
+                return Value(operand: self.emit("zext i32 " + result + " to i64"), ty: "Int")
+        return Value(operand: self.single_bits(result), ty: "Int")
 
     function integer_operands(mutable self, name: String, arguments: List[Argument]) -> List[String]:
         mutable operands = List[String]()
@@ -1378,6 +1462,42 @@ struct Generator:
             else if name == "shift_left": instruction = "shl"
             else if name == "shift_right": instruction = "lshr"
             return Value(operand: self.emit(instruction + " i64 " + operands[0] + ", " + operands[1]), ty: "Int")
+        if name == "float":
+            value = self.single_argument(name, arguments, "Int")
+            converted = self.emit("sitofp i64 " + value.operand + " to " + self.float_type())
+            return Value(operand: self.from_double(converted), ty: "Float")
+        if name == "int":
+            value = self.detach_value(self.single_argument(name, arguments, "?"))
+            self.check("Float", value.ty)
+            return Value(operand: self.emit("fptosi " + self.float_type() + " " + self.to_double(value.operand) + " to i64"), ty: "Int")
+        if name == "parse_float":
+            text = self.single_argument(name, arguments, "String")
+            double_bits = self.call("kern_parse_float", List(text.operand))
+            if not self.float32: return Value(operand: double_bits, ty: "Float")
+            wide = self.emit("bitcast i64 " + double_bits + " to double")
+            return Value(operand: self.single_bits(self.emit("fptrunc double " + wide + " to float")), ty: "Float")
+        if name == "from_bits":
+            return Value(operand: self.single_argument(name, arguments, "Int").operand, ty: "Float")
+        if name == "square_root":
+            value = self.single_argument(name, arguments, "?")
+            if value.ty == "Real": return self.call_library("real_sqrt", List(value))
+            self.check("Float", value.ty)
+            ty = self.float_type()
+            mutable suffix = "f64"
+            if self.float32: suffix = "f32"
+            root = self.emit("call " + ty + " @llvm.sqrt." + suffix + "(" + ty + " " + self.to_double(value.operand) + ")")
+            return Value(operand: self.from_double(root), ty: "Float")
+        if name == "float32_bits":
+            value = self.detach_value(self.single_argument(name, arguments, "?"))
+            self.check("Float", value.ty)
+            if self.float32: return Value(operand: value.operand, ty: "Int")
+            return Value(operand: self.single_bits(self.emit("fptrunc double " + self.to_double(value.operand) + " to float")), ty: "Int")
+        if name == "float_from_float32":
+            value = self.single_argument(name, arguments, "Int")
+            if self.float32: return Value(operand: value.operand, ty: "Float")
+            return Value(operand: self.from_double(self.emit("fpext float " + self.single(value.operand) + " to double")), ty: "Float")
+        for operation in bits_operations:
+            if operation.name == name: return self.bits_operation(operation, arguments)
         if name == "detach":
             if arguments.length != 1: self.fail("detach takes 1 argument")
             return self.detach_value(self.expression(arguments[0].value))
@@ -1385,7 +1505,7 @@ struct Generator:
             if arguments.length != 1: self.fail("string takes 1 argument")
             value = self.detach_value(self.expression(arguments[0].value))
             if value.ty == "Int": return Value(operand: self.call("kern_string_from_int", List(value.operand)), ty: "String")
-            if value.ty == "Float": return Value(operand: self.call("kern_string_from_float", List(value.operand)), ty: "String")
+            if value.ty == "Float": return Value(operand: self.call("kern_string_from_float", List(self.as_double_bits(value.operand))), ty: "String")
             if value.ty == "Bool": return Value(operand: self.call("kern_string_from_bool", List(value.operand)), ty: "String")
             if value.ty == "String": return value
             self.fail("cannot make a string from " + value.ty)
@@ -1499,11 +1619,11 @@ struct Generator:
     function arity(self, method: String, types: List[String], count: Int):
         if types.length != count: self.fail(method + " takes " + string(count) + " arguments")
 
-function generate(items: List[Item], path: String) -> String:
+function generate(items: List[Item], path: String, float32: Bool) -> String:
     mutable generator = Generator(path: path, structs: Map[StructInfo](), enums: Map[List[CaseInfo]](),
         functions: Map[Signature](), function_order: List[String](), constants: Map[ConstantInfo](),
         value_structs: Map[Bool](), function_asts: Map[Function](), method_asts: Map[Function](),
         instances: Map[Signature](), pending: List[Pending](), strings: List[String](), output: List[String](),
         body: List[String](), allocas: List[String](), scopes: List[Map[Local]](), loops: List[LoopLabels](),
-        tracked_locals: Map[Bool]())
+        tracked_locals: Map[Bool](), float32: float32)
     return generator.generate(items)

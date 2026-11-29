@@ -1,12 +1,11 @@
-# Floating-point functions from the C library, and small helpers.
-
-external function sqrt(x: Float) -> Float
-external function sin(x: Float) -> Float
-external function cos(x: Float) -> Float
-external function tan(x: Float) -> Float
-external function pow(x: Float, y: Float) -> Float
+# Floating-point functions written in Kern, so that every target computes the same results.
+# They work in double and in single precision (--float32), and autodiff differentiates them.
 
 pi = 3.141592653589793
+ln2 = 0.6931471805599453
+
+function sqrt(x: Float) -> Float:
+    return square_root(x)
 
 function minimum(a: Float, b: Float) -> Float:
     if a < b: return a
@@ -25,3 +24,66 @@ function clamp(x: Float, low: Float, high: Float) -> Float:
 
 function radians(degrees: Float) -> Float:
     return degrees * pi / 180.0
+
+function round_to_int(x: Float) -> Int:
+    if x < 0.0: return int(x - 0.5)
+    return int(x + 0.5)
+
+# Reduced to [-pi/2, pi/2], then a Taylor series to x^15.
+function sin(x: Float) -> Float:
+    mutable r = x - float(round_to_int(x / (2.0 * pi))) * 2.0 * pi
+    if r > pi / 2.0: r = pi - r
+    if r < -pi / 2.0: r = -pi - r
+    r2 = r * r
+    mutable term = r
+    mutable sum = r
+    for n in 1 until 8:
+        term = -term * r2 / float((2 * n) * (2 * n + 1))
+        sum = sum + term
+    return sum
+
+function cos(x: Float) -> Float:
+    return sin(x + pi / 2.0)
+
+function tan(x: Float) -> Float:
+    return sin(x) / cos(x)
+
+# e^x = 2^k e^r with |r| <= ln2/2.
+function exp(x: Float) -> Float:
+    k = round_to_int(x / ln2)
+    r = x - float(k) * ln2
+    mutable term = 1.0
+    mutable sum = 1.0
+    for n in 1 until 14:
+        term = term * r / float(n)
+        sum = sum + term
+    mutable scale = 2.0
+    if k < 0: scale = 0.5
+    mutable count = k
+    if count < 0: count = -count
+    for i in 0 until count:
+        sum = sum * scale
+    return sum
+
+# log x = n ln2 + 2 atanh((m - 1)/(m + 1)) with m in [0.75, 1.5).
+function log(x: Float) -> Float:
+    mutable m = x
+    mutable n = 0
+    while m >= 1.5:
+        m = m * 0.5
+        n += 1
+    while m < 0.75:
+        m = m * 2.0
+        n -= 1
+    t = (m - 1.0) / (m + 1.0)
+    t2 = t * t
+    mutable power = t
+    mutable sum = t
+    for k in 1 until 9:
+        power = power * t2
+        sum = sum + power / float(2 * k + 1)
+    return 2.0 * sum + float(n) * ln2
+
+function pow(x: Float, y: Float) -> Float:
+    if x <= 0.0: return 0.0
+    return exp(y * log(x))

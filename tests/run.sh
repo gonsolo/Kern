@@ -34,6 +34,23 @@ else
     fail "render cornell box"
 fi
 
+# RV32: a program on the instruction-set model, and the renderer bit-identical to a float32 host build.
+if $kern build hardware/simulate.kern --root . -o "$work/simulate" \
+    && $kern build tests/kern0/riscv_hello.kern --root . --target riscv32 --float32 -o "$work/hello" \
+    && [ "$("$work/simulate" "$work/hello.bin" 2>/dev/null)" = "hello from RV32: 385 55 192" ]; then
+    pass "run on the RV32 model"
+else
+    fail "run on the RV32 model"
+fi
+if $kern build renderer/cornell_small.kern --root . --target riscv32 --float32 -o "$work/small-rv32" \
+    && $kern build renderer/cornell_small.kern --root . --float32 -o "$work/small-host" \
+    && "$work/simulate" "$work/small-rv32.bin" > "$work/small-rv32.ppm" 2>/dev/null \
+    && "$work/small-host" > "$work/small-host.ppm" && cmp -s "$work/small-rv32.ppm" "$work/small-host.ppm"; then
+    pass "render on the RV32 model, bit-identical to the host"
+else
+    fail "render on the RV32 model, bit-identical to the host"
+fi
+
 # Inverse rendering takes about two minutes; run it with --long.
 if [ "${1:-}" = "--long" ]; then
     if $kern build renderer/optimize_wall.kern --root . -o "$work/optimize_wall" && (cd "$work" && ./optimize_wall 16 0.99 200 | tail -1 | grep -q PASS); then

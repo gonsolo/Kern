@@ -1,0 +1,6 @@
+function main(arguments: List[String]) -> Int:
+    mutable total = 0
+    for i in 1 through 10:
+        total += i * i
+    print("hello from RV32: " + string(total) + " " + string(total / 7) + " " + string(int(float(total) * 0.5)))
+    return 3

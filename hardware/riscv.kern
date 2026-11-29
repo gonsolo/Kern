@@ -1,0 +1,273 @@
+# The instruction set of the tiny GPU, RV32IM with Zfinx (floats in integer registers), as an
+# interpreter: the golden model that the hardware is checked against. Registers hold unsigned
+# 32-bit values; memory is a list of 32-bit words.
+
+console_address = 0x10000000
+exit_address = 0x10000004
+
+function mask32(x: Int) -> Int:
+    return bit_and(x, 0xFFFFFFFF)
+
+function signed32(x: Int) -> Int:
+    if x >= 0x80000000: return x - 0x100000000
+    return x
+
+function field(word: Int, low: Int, width: Int) -> Int:
+    return bit_and(shift_right(word, low), shift_left(1, width) - 1)
+
+function sign_extend(value: Int, width: Int) -> Int:
+    if bit_and(value, shift_left(1, width - 1)) != 0: return value - shift_left(1, width)
+    return value
+
+function shift_right_arithmetic(value: Int, amount: Int) -> Int:
+    if amount == 0 or value < 0x80000000: return shift_right(value, amount)
+    return mask32(bit_or(shift_right(value, amount), shift_left(0xFFFFFFFF, 32 - amount)))
+
+# The high 32 bits of an unsigned 32 × 32 product, from 16-bit halves.
+function multiply_high_unsigned(a: Int, b: Int) -> Int:
+    a_high = shift_right(a, 16)
+    a_low = bit_and(a, 0xFFFF)
+    b_high = shift_right(b, 16)
+    b_low = bit_and(b, 0xFFFF)
+    low = a_low * b_low
+    middle1 = a_high * b_low
+    middle2 = a_low * b_high
+    carry = shift_right(bit_and(middle1, 0xFFFF) + bit_and(middle2, 0xFFFF) + shift_right(low, 16), 16)
+    return mask32(a_high * b_high + shift_right(middle1, 16) + shift_right(middle2, 16) + carry)
+
+function negate_float(x: Int) -> Int:
+    return bit_xor(x, 0x80000000)
+
+function classify_float(x: Int) -> Int:
+    sign = shift_right(x, 31)
+    exponent = field(x, 23, 8)
+    mantissa = bit_and(x, 0x7FFFFF)
+    if exponent == 255:
+        if mantissa == 0:
+            if sign == 1: return 1
+            return 128
+        if bit_and(mantissa, 0x400000) != 0: return 512
+        return 256
+    if exponent == 0:
+        if mantissa == 0:
+            if sign == 1: return 8
+            return 16
+        if sign == 1: return 4
+        return 32
+    if sign == 1: return 2
+    return 64
+
+struct Machine:
+    memory: List[Int]
+    registers: List[Int]
+    console: List[String]
+    mutable pc: Int = 0
+    mutable halted: Bool = false
+    mutable exit_code: Int = 0
+    mutable instructions: Int = 0
+
+    function read(self, index: Int) -> Int:
+        return self.registers[index]
+
+    function write(mutable self, index: Int, value: Int):
+        if index != 0: self.registers[index] = mask32(value)
+
+    function load_word(self, address: Int) -> Int:
+        return self.memory[shift_right(address, 2)]
+
+    function load_byte(self, address: Int) -> Int:
+        word = self.memory[shift_right(address, 2)]
+        return bit_and(shift_right(word, 8 * bit_and(address, 3)), 255)
+
+    function load_half(self, address: Int) -> Int:
+        word = self.memory[shift_right(address, 2)]
+        return bit_and(shift_right(word, 8 * bit_and(address, 2)), 0xFFFF)
+
+    function store(mutable self, address: Int, value: Int, width: Int):
+        if address >= console_address:
+            if address == console_address: self.console.append(character(bit_and(value, 255)))
+            else if address == exit_address:
+                self.exit_code = value
+                self.halted = true
+            return
+        index = shift_right(address, 2)
+        if width == 4:
+            self.memory[index] = mask32(value)
+            return
+        shift = 8 * bit_and(address, 3)
+        mutable bits = 0xFF
+        if width == 2: bits = 0xFFFF
+        lane = shift_left(bits, shift)
+        old = self.memory[index]
+        self.memory[index] = bit_or(bit_and(old, bit_xor(lane, 0xFFFFFFFF)), shift_left(bit_and(value, bits), shift))
+
+    function step(mutable self):
+        word = self.load_word(self.pc)
+        opcode = bit_and(word, 0x7F)
+        rd = field(word, 7, 5)
+        funct3 = field(word, 12, 3)
+        rs1 = field(word, 15, 5)
+        rs2 = field(word, 20, 5)
+        funct7 = field(word, 25, 7)
+        a = self.read(rs1)
+        b = self.read(rs2)
+        mutable next = self.pc + 4
+        self.instructions += 1
+        if opcode == 0x13:
+            immediate = sign_extend(field(word, 20, 12), 12)
+            if funct3 == 0: self.write(rd, a + immediate)
+            else if funct3 == 1: self.write(rd, shift_left(a, bit_and(immediate, 31)))
+            else if funct3 == 2:
+                if signed32(a) < immediate: self.write(rd, 1)
+                else: self.write(rd, 0)
+            else if funct3 == 3:
+                if a < mask32(immediate): self.write(rd, 1)
+                else: self.write(rd, 0)
+            else if funct3 == 4: self.write(rd, bit_xor(a, mask32(immediate)))
+            else if funct3 == 5:
+                if funct7 == 0x20: self.write(rd, shift_right_arithmetic(a, bit_and(immediate, 31)))
+                else: self.write(rd, shift_right(a, bit_and(immediate, 31)))
+            else if funct3 == 6: self.write(rd, bit_or(a, mask32(immediate)))
+            else: self.write(rd, bit_and(a, mask32(immediate)))
+        else if opcode == 0x33:
+            if funct7 == 1: self.write(rd, self.multiply_divide(funct3, a, b))
+            else if funct3 == 0:
+                if funct7 == 0x20: self.write(rd, a - b)
+                else: self.write(rd, a + b)
+            else if funct3 == 1: self.write(rd, shift_left(a, bit_and(b, 31)))
+            else if funct3 == 2:
+                if signed32(a) < signed32(b): self.write(rd, 1)
+                else: self.write(rd, 0)
+            else if funct3 == 3:
+                if a < b: self.write(rd, 1)
+                else: self.write(rd, 0)
+            else if funct3 == 4: self.write(rd, bit_xor(a, b))
+            else if funct3 == 5:
+                if funct7 == 0x20: self.write(rd, shift_right_arithmetic(a, bit_and(b, 31)))
+                else: self.write(rd, shift_right(a, bit_and(b, 31)))
+            else if funct3 == 6: self.write(rd, bit_or(a, b))
+            else: self.write(rd, bit_and(a, b))
+        else if opcode == 0x03:
+            address = mask32(a + sign_extend(field(word, 20, 12), 12))
+            if funct3 == 0: self.write(rd, sign_extend(self.load_byte(address), 8))
+            else if funct3 == 1: self.write(rd, sign_extend(self.load_half(address), 16))
+            else if funct3 == 2: self.write(rd, self.load_word(address))
+            else if funct3 == 4: self.write(rd, self.load_byte(address))
+            else: self.write(rd, self.load_half(address))
+        else if opcode == 0x23:
+            offset = sign_extend(bit_or(shift_left(field(word, 25, 7), 5), field(word, 7, 5)), 12)
+            address = mask32(a + offset)
+            if funct3 == 0: self.store(address, b, 1)
+            else if funct3 == 1: self.store(address, b, 2)
+            else: self.store(address, b, 4)
+        else if opcode == 0x63:
+            offset = sign_extend(bit_or(bit_or(shift_left(field(word, 31, 1), 12), shift_left(field(word, 7, 1), 11)), bit_or(shift_left(field(word, 25, 6), 5), shift_left(field(word, 8, 4), 1))), 13)
+            mutable taken = false
+            if funct3 == 0: taken = a == b
+            else if funct3 == 1: taken = a != b
+            else if funct3 == 4: taken = signed32(a) < signed32(b)
+            else if funct3 == 5: taken = signed32(a) >= signed32(b)
+            else if funct3 == 6: taken = a < b
+            else: taken = a >= b
+            if taken: next = mask32(self.pc + offset)
+        else if opcode == 0x37:
+            self.write(rd, bit_and(word, 0xFFFFF000))
+        else if opcode == 0x17:
+            self.write(rd, self.pc + bit_and(word, 0xFFFFF000))
+        else if opcode == 0x6F:
+            offset = sign_extend(bit_or(bit_or(shift_left(field(word, 31, 1), 20), shift_left(field(word, 12, 8), 12)), bit_or(shift_left(field(word, 20, 1), 11), shift_left(field(word, 21, 10), 1))), 21)
+            self.write(rd, self.pc + 4)
+            next = mask32(self.pc + offset)
+        else if opcode == 0x67:
+            target = bit_and(mask32(a + sign_extend(field(word, 20, 12), 12)), 0xFFFFFFFE)
+            self.write(rd, self.pc + 4)
+            next = target
+        else if opcode == 0x53:
+            self.write(rd, self.float_operation(funct7, funct3, rs2, a, b))
+        else if opcode == 0x43 or opcode == 0x47 or opcode == 0x4B or opcode == 0x4F:
+            c = self.read(field(word, 27, 5))
+            mutable x = a
+            mutable z = c
+            if opcode == 0x47 or opcode == 0x4F: z = negate_float(c)
+            if opcode == 0x4B or opcode == 0x4F: x = negate_float(a)
+            self.write(rd, f32_multiply_add(x, b, z))
+        else if opcode == 0x73:
+            if funct3 == 0:
+                self.exit_code = self.read(10)
+                self.halted = true
+            else:
+                self.write(rd, 0)
+        else if opcode != 0x0F:
+            print_error("illegal instruction " + string(word) + " at " + string(self.pc))
+            self.exit_code = 99
+            self.halted = true
+        self.pc = next
+
+    function multiply_divide(self, funct3: Int, a: Int, b: Int) -> Int:
+        if funct3 == 0: return a * b
+        if funct3 == 1: return shift_right(signed32(a) * signed32(b), 32)
+        if funct3 == 2: return shift_right(signed32(a) * b, 32)
+        if funct3 == 3: return multiply_high_unsigned(a, b)
+        if funct3 == 4:
+            if b == 0: return 0xFFFFFFFF
+            if a == 0x80000000 and b == 0xFFFFFFFF: return a
+            return signed32(a) / signed32(b)
+        if funct3 == 5:
+            if b == 0: return 0xFFFFFFFF
+            return a / b
+        if funct3 == 6:
+            if b == 0: return a
+            if a == 0x80000000 and b == 0xFFFFFFFF: return 0
+            return signed32(a) % signed32(b)
+        if b == 0: return a
+        return a % b
+
+    function float_operation(self, funct7: Int, funct3: Int, rs2: Int, a: Int, b: Int) -> Int:
+        if funct7 == 0x00: return f32_add(a, b)
+        if funct7 == 0x04: return f32_subtract(a, b)
+        if funct7 == 0x08: return f32_multiply(a, b)
+        if funct7 == 0x0C: return f32_divide(a, b)
+        if funct7 == 0x2C: return f32_sqrt(a)
+        if funct7 == 0x10:
+            magnitude = bit_and(a, 0x7FFFFFFF)
+            mutable sign = bit_and(b, 0x80000000)
+            if funct3 == 1: sign = bit_xor(sign, 0x80000000)
+            if funct3 == 2: sign = bit_xor(bit_and(a, 0x80000000), sign)
+            return bit_or(magnitude, sign)
+        if funct7 == 0x14:
+            if funct3 == 0: return f32_minimum(a, b)
+            return f32_maximum(a, b)
+        if funct7 == 0x60:
+            if rs2 == 0: return f32_to_int32(a)
+            return f32_to_uint32(a)
+        if funct7 == 0x68:
+            if rs2 == 0: return f32_from_int32(a)
+            return f32_from_uint32(a)
+        if funct7 == 0x50:
+            mutable result = false
+            if funct3 == 2: result = f32_equal(a, b)
+            else if funct3 == 1: result = f32_less(a, b)
+            else: result = f32_less_equal(a, b)
+            if result: return 1
+            return 0
+        if funct7 == 0x70: return classify_float(a)
+        print_error("unknown float instruction " + string(funct7))
+        return 0
+
+function machine(memory_words: Int) -> Machine:
+    mutable memory = List[Int]()
+    for i in 0 until memory_words:
+        memory.append(0)
+    mutable registers = List[Int]()
+    for i in 0 until 32:
+        registers.append(0)
+    return Machine(memory: memory, registers: registers, console: List[String]())
+
+function load_program(mutable m: Machine, program: String):
+    mutable i = 0
+    while i < program.length:
+        mutable word = 0
+        for k in 0 until 4:
+            if i + k < program.length: word = bit_or(word, shift_left(program.byte(i + k), 8 * k))
+        m.memory[shift_right(i, 2)] = word
+        i += 4

@@ -1,8 +1,6 @@
 # Reverse-mode differentiation with a tape. The compiler turns arithmetic on tracked numbers into
 # calls to these functions; `gradient of` resets the tape, runs the function, and sweeps backward.
 
-from library.math import sqrt, sin, cos, tan, pow
-
 # A tracked number: its value and its entry on the tape, or -1 for a constant.
 struct Real:
     value: Float
@@ -69,29 +67,8 @@ function real_negate(a: Real) -> Real:
     return real_unary(-a.value, a, -1.0)
 
 function real_sqrt(a: Real) -> Real:
-    root = sqrt(a.value)
+    root = square_root(a.value)
     return real_unary(root, a, 0.5 / root)
-
-function real_sin(a: Real) -> Real:
-    return real_unary(sin(a.value), a, cos(a.value))
-
-function real_cos(a: Real) -> Real:
-    return real_unary(cos(a.value), a, -sin(a.value))
-
-function real_tan(a: Real) -> Real:
-    t = tan(a.value)
-    return real_unary(t, a, 1.0 + t * t)
-
-function real_pow(a: Real, b: Real) -> Real:
-    result = pow(a.value, b.value)
-    mutable log_a = 0.0
-    if a.value > 0.0 and b.index >= 0: log_a = real_log_value(a.value)
-    return real_binary(result, a, b.value * pow(a.value, b.value - 1.0), b, result * log_a)
-
-external function log(x: Float) -> Float
-
-function real_log_value(x: Float) -> Float:
-    return log(x)
 
 # Propagates adjoints from `output` back to every entry it depends on.
 function tape_backward(output: Real):

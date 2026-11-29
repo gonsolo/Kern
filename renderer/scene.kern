@@ -45,7 +45,7 @@ function intersect_quad(q: Quad, ray: Ray, closest: Float) -> Float:
     denominator = q.normal.dot(ray.direction)
     if absolute(denominator) < 0.00000001: return -1.0
     t = (q.offset - q.normal.dot(ray.origin)) / denominator
-    if t < 0.0001 or t >= closest: return -1.0
+    if t < 0.01 or t >= closest: return -1.0
     planar = ray.at(t).minus(q.corner)
     alpha = q.w.dot(planar.cross(q.edge_v))
     beta = q.w.dot(q.edge_u.cross(planar))
@@ -110,7 +110,7 @@ struct Scene:
         distance = offset.length()
         ray = Ray(origin: from_point, direction: offset.times(1.0 / distance))
         for surface in self.surfaces:
-            if intersect_quad(surface.shape, ray, distance - 0.001) > 0.0: return true
+            if intersect_quad(surface.shape, ray, distance - 0.02) > 0.0: return true
         return false
 
 # u and v in [0, 1] across the image, v pointing up.

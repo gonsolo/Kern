@@ -1,0 +1,10 @@
+# A small Cornell box printed as PPM text, for comparing the host with the RV32 build.
+
+from renderer.cornell_scene import cornell_box, standard_walls
+from renderer.path_tracer import render
+from renderer.image import ppm_text
+
+function main(arguments: List[String]) -> Int:
+    size = 32
+    print(ppm_text(render(cornell_box(), standard_walls(), size, size, 4, 1), size, size))
+    return 0
