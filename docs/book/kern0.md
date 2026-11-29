@@ -92,8 +92,12 @@ program's defined meaning.
 
 - `Int` is 64-bit two's complement (`BitVec 64`), exactly as compiled: `absolute(x) >= 0` is false
   for x = -2^63, and Lean refutes it. Integer theorems are decided by bit-blasting (`bv_decide`).
-- `Float` is a parameter of the evaluator (`FloatOps`); proofs use ℝ. That machine floats
-  approximate the reals is an assumption, and the next step is to state it as an explicit relation.
+- `Float` is a parameter of the evaluator (`FloatOps`): any type with arithmetic, comparisons,
+  equality, literals and a square root. ℝ is an instance, and so is Lean's own IEEE `Float`.
+  Translated definitions, structs, agreement and safety theorems are generic in it, so a function
+  proved never to abort never aborts with machine floats, whatever their rounding: each safety
+  theorem is also instantiated at `Float`. Theorems about values (`x * x >= 0`) are about ℝ; that
+  machine floats approximate them is still an assumption, the next step is an error bound.
 - The evaluator is in Lean because theorems need Lean's kernel and Mathlib. It can later be mirrored
   as a Kern reference interpreter, and a proof kernel written in Kern could check Lean's exported
   terms, so that the trust moves to Kern.
@@ -151,13 +155,12 @@ program's defined meaning.
 - The renderer's own intersection code is proved never to abort (`renderer/scene_proofs.kern`):
   `intersect_quad` through the vector methods, and `Scene.intersect`, the closest-hit loop that
   indexes `self.surfaces[i]`, for every scene, and `Scene.occluded`, the shadow test that returns
-  from inside its loop. Floats are reals in these proofs; machine rounding is not covered yet, and
-  `square_root` is `Real.sqrt`, which gives 0 where the machine gives NaN.
+  from inside its loop. These proofs hold for every Float type, so for the machine's doubles.
 - A `return` inside a loop ends it early. The evaluator's loop state is `Except`: a returned
   value, or the variables to go on with. In proofs such a loop is `foldReturn`, a fold whose
   step returns `Except.error value` or `Except.ok state`, followed by a `match` on how it ended;
   `loopMeaning_return_agrees` and `loopMeaning_return_computes` relate the two
   (`tests/kern0/return_proofs.kern`, `false_safety_return.kern`). Such a loop may not be nested
   yet.
-- Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types, the gap between
-  Float and ℝ.
+- Not yet: `while`, `break`, recursion (needs `decreasing`), effects as types, error bounds
+  between machine floats and ℝ.

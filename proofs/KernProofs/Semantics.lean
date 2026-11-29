@@ -10,33 +10,48 @@ namespace Kern
 
 open KernProofs
 
-/-- What a Float must provide. ℝ is an instance; the machine's IEEE type is another, where
-`ofReal` rounds the uniform draws. -/
-class FloatOps (F : Type) where
+/-- What a Float must provide: arithmetic, comparisons and equality with Lean's usual notation,
+literals, square root, and how a uniform draw becomes a Float. ℝ is an instance; the machine's
+IEEE doubles are another. Definitions and safety theorems are generic in it, so a program proved
+never to abort never aborts with the machine's floats either. -/
+class FloatOps (F : Type) extends Add F, Sub F, Mul F, Div F, Neg F, LT F, LE F, BEq F, Inhabited F where
   ofLiteral : ℚ → F
   ofReal : ℝ → F
-  add : F → F → F
-  sub : F → F → F
-  mul : F → F → F
-  div : F → F → F
-  neg : F → F
   sqrt : F → F
-  lt : F → F → Bool
-  le : F → F → Bool
-  eq : F → F → Bool
+  decLt : ∀ a b : F, Decidable (a < b)
+  decLe : ∀ a b : F, Decidable (a ≤ b)
+
+instance {F : Type} [FloatOps F] (a b : F) : Decidable (a < b) := FloatOps.decLt a b
+instance {F : Type} [FloatOps F] (a b : F) : Decidable (a ≤ b) := FloatOps.decLe a b
 
 noncomputable instance : FloatOps ℝ where
+  toAdd := inferInstance
+  toSub := inferInstance
+  toMul := inferInstance
+  toDiv := inferInstance
+  toNeg := inferInstance
+  toLT := inferInstance
+  toLE := inferInstance
+  toBEq := instBEqOfDecidableEq
+  toInhabited := inferInstance
   ofLiteral q := q
   ofReal r := r
-  add := (· + ·)
-  sub := (· - ·)
-  mul := (· * ·)
-  div := (· / ·)
-  neg := (- ·)
   sqrt := Real.sqrt
-  lt a b := decide (a < b)
-  le a b := decide (a ≤ b)
-  eq a b := decide (a = b)
+  decLt := Real.decidableLT
+  decLe := Real.decidableLE
+
+/-- Lean's own IEEE 754 doubles, the machine's floats. Literals are rounded through the integer
+parts; uniform draws are not modelled here. -/
+instance : FloatOps Float where
+  ofLiteral q := Float.ofInt q.num / Float.ofNat q.den
+  ofReal _ := 0
+  sqrt := Float.sqrt
+  decLt := Float.decLt
+  decLe := Float.decLe
+
+@[simp] theorem ofLiteral_real (q : ℚ) : (FloatOps.ofLiteral q : ℝ) = q := rfl
+@[simp] theorem ofReal_real (r : ℝ) : (FloatOps.ofReal r : ℝ) = r := rfl
+@[simp] theorem sqrt_real (x : ℝ) : FloatOps.sqrt x = Real.sqrt x := rfl
 
 inductive Value (F : Type) where
   | int : BitVec 64 → Value F
@@ -294,16 +309,16 @@ def intBinary (op : BinaryOp) (a b : BitVec 64) : Option (Value F) :=
 
 def floatBinary (op : BinaryOp) (a b : F) : Option (Value F) :=
   match op with
-  | .add => some (.float (FloatOps.add a b))
-  | .sub => some (.float (FloatOps.sub a b))
-  | .mul => some (.float (FloatOps.mul a b))
-  | .div => some (.float (FloatOps.div a b))
-  | .eq => some (.bool (FloatOps.eq a b))
-  | .ne => some (.bool (!FloatOps.eq a b))
-  | .lt => some (.bool (FloatOps.lt a b))
-  | .le => some (.bool (FloatOps.le a b))
-  | .gt => some (.bool (FloatOps.lt b a))
-  | .ge => some (.bool (FloatOps.le b a))
+  | .add => some (.float (a + b))
+  | .sub => some (.float (a - b))
+  | .mul => some (.float (a * b))
+  | .div => some (.float (a / b))
+  | .eq => some (.bool (a == b))
+  | .ne => some (.bool (a != b))
+  | .lt => some (.bool (decide (a < b)))
+  | .le => some (.bool (decide (a ≤ b)))
+  | .gt => some (.bool (decide (a > b)))
+  | .ge => some (.bool (decide (a ≥ b)))
   | _ => none
 
 def boolBinary (op : BinaryOp) (a b : Bool) : Option (Value F) :=
@@ -322,7 +337,7 @@ def applyBinary (op : BinaryOp) : Value F → Value F → Option (Value F)
 
 def applyUnary : UnaryOp → Value F → Option (Value F)
   | .neg, .int a => some (.int (-a))
-  | .neg, .float a => some (.float (FloatOps.neg a))
+  | .neg, .float a => some (.float (-a))
   | .sqrt, .float a => some (.float (FloatOps.sqrt a))
   | .not, .bool a => some (.bool (!a))
   | _, _ => none
